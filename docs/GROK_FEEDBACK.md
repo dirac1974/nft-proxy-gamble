@@ -1,1 +1,1 @@
-$(cat /tmp/grok_updated.md)
+PLACEHOLDER_TO_BE_REPLACED
