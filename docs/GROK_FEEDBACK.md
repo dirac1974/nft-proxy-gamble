@@ -1,1 +1,1 @@
-$(cat /tmp/grok_feedback_updated.md)
+$(cat /tmp/grok_updated.md)
