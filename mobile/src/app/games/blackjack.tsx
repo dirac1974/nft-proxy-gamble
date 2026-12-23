@@ -91,8 +91,8 @@ export default function BlackjackScreen() {
           <EmptyState
             icon="wallet-outline"
             title="Sign in to start playing"
-            body="Your coins and every hand you play are tied to your demo wallet."
-            cta={{ label: "Demo wallet", onPress: openConnect, testID: "bj-connect" }}
+            body="Your coins and every hand you play are tied to your wallet."
+            cta={{ label: "Connect wallet", onPress: openConnect, testID: "bj-connect" }}
             testID="bj-not-connected"
           />
         </View>

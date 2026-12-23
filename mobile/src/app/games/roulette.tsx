@@ -480,8 +480,8 @@ export default function RouletteScreen() {
           <EmptyState
             icon="wallet-outline"
             title="Sign in to play"
-            body="Use your demo wallet to take a seat at the roulette table."
-            cta={{ label: "Demo wallet", onPress: openConnect, testID: "roulette-connect" }}
+            body="Connect a wallet to take a seat at the roulette table."
+            cta={{ label: "Connect wallet", onPress: openConnect, testID: "roulette-connect" }}
           />
         </View>
       </Screen>

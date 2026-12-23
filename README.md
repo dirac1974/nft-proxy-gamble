@@ -1,7 +1,7 @@
 # Aurum: licensed-gaming demo with auditable NFT vouchers
 
 > **Demo. No real money.** A live version of this product would be gambling and would need a gambling licence
-> wherever it is offered. This branch cannot take payments, connect to a public blockchain or pay out anything of value.
+> wherever it is offered. This branch cannot take payments, use a public blockchain or pay out anything of value.
 
 Aurum is a working proof of concept of an online casino whose cash-out vouchers are ERC-1155 NFTs. Each voucher
 carries its own on-chain metadata and the hash of a **play record**: every round played, every coin staked and won since
@@ -25,7 +25,7 @@ clean slate. `npm start -- --lan` also lets a phone on your network connect.
 
 ## The loop
 
-1. Create a demo wallet (a throwaway key made on your device).
+1. Create a demo wallet (a throwaway key made on your device), or connect MetaMask or another browser wallet.
 2. Pass three **simulated** licence checks: age, region, identity. Unlicensed regions are refused.
 3. Make a **simulated** purchase. 100 coins = 1.00 DEMO credit, always at par.
 4. Play video poker (three variants), blackjack, baccarat, European roulette, keno, keno x4, a 243-ways slot or a
@@ -33,6 +33,19 @@ clean slate. `npm start -- --lan` also lets a phone on your network connect.
 5. Cash out. The operator mints an ERC-1155 voucher. Its on-chain metadata holds your coins, the games and rounds played,
    coins staked and won, and the hash of your full play record.
 6. Verify the record, transfer the voucher, or redeem it for DEMO credits, which are worthless.
+
+## MetaMask and other wallets
+
+Open the web app at `http://localhost:3000`, press **Connect wallet** and pick your extension. Any wallet that supports
+EIP-6963 is listed (MetaMask, Rabby, Coinbase Wallet, Brave and others). It adds a test network, "Aurum demo (no real
+value)", that runs only on your computer. Gas is free, so the account needs no funds. **Use an account that holds nothing
+of value.**
+
+- MetaMask asks four times on the first connection: share the account, add the network, allow the account on that network,
+  sign in. After that, only to redeem or send.
+- Each `npm start` makes a new chain. Connect again and play on; NFTs and activity from the earlier run stay listed in the
+  wallet until you clear them there.
+- Smart-contract accounts can't sign in. The phone apps use the built-in demo wallet only.
 
 ## Layout
 
@@ -65,6 +78,7 @@ cd demo && npm run test:api      # full loop against a running demo
 cd demo && npm run test:browser  # the same loop through the real web app
 EDGE=1 npm run test:browser      # again at the smallest and largest sizes, reduced motion on
 npm run test:keyboard            # again with no mouse or touch
+npm run test:wallet              # connecting, cancelling and sending with stand-in browser wallets
 ```
 
 ## Before anything real

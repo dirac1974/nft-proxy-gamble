@@ -421,8 +421,8 @@ export default function VideoPokerScreen() {
             <EmptyState
               icon="wallet-outline"
               title="Sign in to start playing"
-              body="Your credits and every hand are tied to your demo wallet. You can look at the pays first."
-              cta={{ label: "Demo wallet", onPress: openConnect, testID: "connect-wallet" }}
+              body="Your credits and every hand are tied to your wallet. You can look at the pays first."
+              cta={{ label: "Connect wallet", onPress: openConnect, testID: "connect-wallet" }}
               testID="video-poker-locked"
             />
             <Button label="See pays" variant="ghost" icon="grid-outline" onPress={() => setPaytableOpen(true)} testID="paytable-button" />

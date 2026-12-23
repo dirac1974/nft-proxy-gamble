@@ -177,8 +177,8 @@ export default function DerbyScreen() {
           <EmptyState
             icon="wallet-outline"
             title="Sign in to play"
-            body="Use your demo wallet to bet on the races."
-            cta={{ label: "Demo wallet", onPress: openConnect, testID: "derby-connect" }}
+            body="Connect a wallet to bet on the races."
+            cta={{ label: "Connect wallet", onPress: openConnect, testID: "derby-connect" }}
           />
         </View>
       </Screen>

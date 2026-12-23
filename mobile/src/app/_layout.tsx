@@ -20,6 +20,7 @@ import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-c
 import { colors } from "@/theme";
 import { useWalletStore } from "@/stores/walletStore";
 import { useSettingsStore } from "@/stores/settingsStore";
+import { watchAccount } from "@/services/browserWallet";
 import { initSounds } from "@/services/soundService";
 import { FirstRunFlow } from "@/components/FirstRunFlow";
 import { GlobalSheets } from "@/components/GlobalSheets";
@@ -63,6 +64,7 @@ export default function RootLayout() {
     void hydrate();
     void hydrateSettings();
     void initSounds();
+    return watchAccount();
   }, [hydrate, hydrateSettings]);
 
   useEffect(() => {

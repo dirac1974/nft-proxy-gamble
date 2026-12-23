@@ -14,6 +14,7 @@ import { useUiStore } from "@/stores/uiStore";
 import { useCompliance } from "@/components/demo/ComplianceSheet";
 import { useTabBarPad } from "@/components/layout/useLayout";
 import { DEMO_WALLET_WARNING, signOut } from "@/services/demoWallet";
+import { showInWallet, useBrowserWallets, walletErrorText } from "@/services/browserWallet";
 import { useDemoStore } from "@/stores/demoStore";
 import { DEMO_NOTICE } from "@/config/brand";
 import { fonts, palette, spacing } from "@/theme";
@@ -45,7 +46,10 @@ function GoldSwitch({ value, onChange, label }: { value: boolean; onChange: (v: 
 }
 
 export default function ProfileScreen() {
-  const { address, isAuthenticated } = useWalletStore();
+  const { address, isAuthenticated, walletId } = useWalletStore();
+  const browserWallet = useBrowserWallets().find((w) => w.id === walletId);
+  const creditAddress = useDemoStore((s) => s.config?.creditAddress);
+  const [walletNote, setWalletNote] = useState<string | null>(null);
   const settings = useSettingsStore();
   const openConnect = useUiStore((s) => s.openConnect);
   const tabPad = useTabBarPad();
@@ -66,7 +70,9 @@ export default function ProfileScreen() {
   const handleDisconnect = () =>
     askConfirm({
       title: "Sign out?",
-      body: "Your demo key stays on this device, so signing in again brings back the same wallet and vouchers.",
+      body: walletId
+        ? "Your vouchers stay in your wallet. Connect the same account to come back to them."
+        : "Your demo key stays on this device, so signing in again brings back the same wallet and vouchers.",
       confirmLabel: "Sign out",
       danger: true,
       onConfirm: () => void signOut().then(() => qc.clear()),
@@ -78,6 +84,16 @@ export default function ProfileScreen() {
       haptic("success");
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
+    }
+  };
+
+  const listCredits = async () => {
+    if (!walletId || !creditAddress) return;
+    setWalletNote(null);
+    try {
+      await showInWallet(walletId, { type: "ERC20", options: { address: creditAddress, symbol: "DEMO", decimals: 6 } });
+    } catch (e) {
+      setWalletNote(walletErrorText(e) ?? "Your wallet didn't add the token.");
     }
   };
 
@@ -122,22 +138,31 @@ export default function ProfileScreen() {
             </View>
             <View style={styles.flex}>
               <AppText variant="heading3">Not signed in</AppText>
-              <AppText variant="bodySmall">A demo wallet signs you in to play and cash out.</AppText>
+              <AppText variant="bodySmall">A wallet signs you in to play and cash out.</AppText>
             </View>
-            <Button label="Demo wallet" size="sm" onPress={openConnect} testID="profile-connect" />
+            <Button label="Connect wallet" size="sm" onPress={openConnect} testID="profile-connect" />
           </View>
         )}
 
         {connected && (
-          <ListSection title="Demo wallet">
+          <ListSection title={walletId ? (browserWallet?.name ?? "Browser wallet") : "Demo wallet"}>
             <View style={styles.wallet}>
               <AppText style={styles.address} selectable testID="demo-address">
                 {address}
               </AppText>
               <AppText variant="bodySmall" tone="gold">
-                {DEMO_WALLET_WARNING}
+                {walletId ? "Used here only on the demo's test network. Demo tokens have no value." : DEMO_WALLET_WARNING}
               </AppText>
             </View>
+            {walletId && (
+              <ListRow
+                icon="add-circle-outline"
+                label="Show DEMO credits in this wallet"
+                detail={walletNote ?? undefined}
+                onPress={() => void listCredits()}
+                testID="wallet-add-credit"
+              />
+            )}
             <ListRow
               icon="shield-checkmark"
               label="Licence checks (simulated)"

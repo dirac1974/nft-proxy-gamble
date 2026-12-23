@@ -21,7 +21,7 @@ export function LobbyTopBar({ isAuthenticated, balance, onAddCoins, onConnect }:
       {isAuthenticated ? (
         <BalancePill amount={balance} onAdd={onAddCoins} />
       ) : (
-        <Button label="Demo wallet" size="sm" variant="secondary" icon="key-outline" onPress={onConnect} testID="topbar-connect" />
+        <Button label="Connect wallet" size="sm" variant="secondary" icon="wallet-outline" onPress={onConnect} testID="topbar-connect" />
       )}
     </View>
   );

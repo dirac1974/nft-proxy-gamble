@@ -4,17 +4,21 @@ import * as storage from "@/services/secureStorage";
 const JWT_KEY = "nfpg_jwt";
 const WALLET_KEY = "nfpg_wallet";
 const USERID_KEY = "nfpg_userid";
+const WALLET_ID_KEY = "nfpg_wallet_id";
+const KEYS = [JWT_KEY, WALLET_KEY, USERID_KEY, WALLET_ID_KEY];
 
 export type ConnectionStatus = "idle" | "connecting" | "connected" | "authenticated" | "error";
 
 interface WalletState {
   address: string | null;
+  /** The browser wallet that holds the key (see browserWallet.ts), or null for the demo key on this device. */
+  walletId: string | null;
   userId: string | null;
   jwtToken: string | null;
   isAuthenticated: boolean;
   connectionStatus: ConnectionStatus;
   connectionError: string | null;
-  connect: (address: string) => void;
+  connect: (address: string, walletId?: string | null) => void;
   setJwt: (token: string, userId?: string) => void;
   setStatus: (status: ConnectionStatus) => void;
   setConnectionError: (error: string | null) => void;
@@ -25,6 +29,7 @@ interface WalletState {
 
 const SIGNED_OUT = {
   address: null,
+  walletId: null,
   userId: null,
   jwtToken: null,
   isAuthenticated: false,
@@ -35,9 +40,10 @@ const SIGNED_OUT = {
 export const useWalletStore = create<WalletState>((set) => ({
   ...SIGNED_OUT,
 
-  connect: (address) => {
+  connect: (address, walletId = null) => {
     storage.setItem(WALLET_KEY, address).catch(() => null);
-    set({ address, connectionStatus: "connected" });
+    (walletId ? storage.setItem(WALLET_ID_KEY, walletId) : storage.deleteItem(WALLET_ID_KEY)).catch(() => null);
+    set({ address, walletId, connectionStatus: "connected" });
   },
 
   setJwt: (token, userId) => {
@@ -52,17 +58,17 @@ export const useWalletStore = create<WalletState>((set) => ({
 
   disconnect: async () => {
     await Promise.all(
-      [JWT_KEY, WALLET_KEY, USERID_KEY].map((k) => storage.deleteItem(k).catch(() => null)),
+      KEYS.map((k) => storage.deleteItem(k).catch(() => null)),
     );
     set(SIGNED_OUT);
   },
 
   hydrate: async () => {
-    const [token, address, userId] = await Promise.all(
-      [JWT_KEY, WALLET_KEY, USERID_KEY].map((k) => storage.getItem(k).catch(() => null)),
+    const [token, address, userId, walletId] = await Promise.all(
+      KEYS.map((k) => storage.getItem(k).catch(() => null)),
     );
     if (token && address && userId) {
-      set({ jwtToken: token, address, userId, isAuthenticated: true, connectionStatus: "authenticated" });
+      set({ jwtToken: token, address, userId, walletId: walletId ?? null, isAuthenticated: true, connectionStatus: "authenticated" });
     }
   },
 }));

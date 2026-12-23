@@ -2,6 +2,8 @@
 import type { Address, Hash } from "viem";
 import { DEMO_CHAIN_ID } from "@/config/demo";
 import { demoConfig } from "@/stores/demoStore";
+import { useWalletStore } from "@/stores/walletStore";
+import { browserWalletClient } from "./browserWallet";
 import { publicClient, walletClient } from "./demoWallet";
 
 export const VOUCHER_ABI = [
@@ -105,12 +107,16 @@ export async function readVoucher(tokenId: bigint, holder: Address | null): Prom
   return { status: name, recordHash, coinBalance: Number(coins), held: balance > 0n, metadata: parseTokenUri(uri) };
 }
 
-// The local chain charges no gas, so the demo wallet never needs funding. The price is set
+// The local chain charges no gas, so no wallet needs funding. The price is set
 // explicitly: a default tip would require a balance.
 async function prepared() {
-  const client = await walletClient();
+  const { walletId, address } = useWalletStore.getState();
+  const client = walletId && address ? await browserWalletClient(walletId, address as Address) : await walletClient();
   if ((await publicClient().getChainId()) !== DEMO_CHAIN_ID) throw new Error("Refusing to sign: not the demo chain.");
-  return client;
+  // Each demo start is a new chain with the same number, and a browser wallet goes on counting from the old one
+  // ("nonce too high"). This chain's own count is the right one, and MetaMask uses it when it is given.
+  const nonce = await publicClient().getTransactionCount({ address: client.account.address, blockTag: "pending" });
+  return { client, nonce };
 }
 
 async function mined(hash: Hash): Promise<Hash> {
@@ -120,7 +126,7 @@ async function mined(hash: Hash): Promise<Hash> {
 }
 
 export async function redeemVoucher(tokenId: bigint): Promise<Hash> {
-  const client = await prepared();
+  const { client, nonce } = await prepared();
   return mined(
     await client.writeContract({
       address: demoConfig().voucherAddress,
@@ -130,12 +136,13 @@ export async function redeemVoucher(tokenId: bigint): Promise<Hash> {
       // Demo wallets hold no ETH: zero fees must be explicit or viem suggests 1 gwei.
       maxFeePerGas: 0n,
       maxPriorityFeePerGas: 0n,
+      nonce,
     }),
   );
 }
 
 export async function transferVoucher(tokenId: bigint, to: Address): Promise<Hash> {
-  const client = await prepared();
+  const { client, nonce } = await prepared();
   return mined(
     await client.writeContract({
       address: demoConfig().voucherAddress,
@@ -145,6 +152,7 @@ export async function transferVoucher(tokenId: bigint, to: Address): Promise<Has
       // Demo wallets hold no ETH: zero fees must be explicit or viem suggests 1 gwei.
       maxFeePerGas: 0n,
       maxPriorityFeePerGas: 0n,
+      nonce,
     }),
   );
 }

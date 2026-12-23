@@ -749,8 +749,8 @@ export default function SlotScreen() {
           <EmptyState
             icon="wallet-outline"
             title="Sign in to play"
-            body="Use your demo wallet to light the lanterns."
-            cta={{ label: "Demo wallet", onPress: openConnect, testID: "slot-connect" }}
+            body="Connect a wallet to light the lanterns."
+            cta={{ label: "Connect wallet", onPress: openConnect, testID: "slot-connect" }}
           />
         </View>
       </Screen>

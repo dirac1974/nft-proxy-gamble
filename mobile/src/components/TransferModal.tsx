@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AppText, Button, Sheet } from "@/components/ui";
 import { pasteText } from "@/components/wallet/clipboard";
+import { walletErrorText } from "@/services/browserWallet";
 import { formatCredits, formatCoins } from "@/config/brand";
 import { fonts, palette, radius, spacing } from "@/theme";
 
@@ -13,11 +14,9 @@ interface TransferModalProps {
   onConfirm: (toAddress: string) => Promise<void>;
 }
 
-function friendlyTransferError(raw: string): string {
-  const msg = raw.toLowerCase();
-  if (msg.includes("reject") || msg.includes("denied") || msg.includes("cancel")) {
-    return "You cancelled the send. Nothing was sent.";
-  }
+function friendlyTransferError(e: unknown): string {
+  const known = walletErrorText(e);
+  if (known) return known;
   return "Send didn't go through. Your voucher is still yours. Try again.";
 }
 
@@ -39,7 +38,7 @@ export function TransferModal({ visible, coinAmount, onClose, onConfirm }: Trans
       setToAddress("");
       onClose();
     } catch (err) {
-      setError(friendlyTransferError((err as Error).message ?? ""));
+      setError(friendlyTransferError(err));
     } finally {
       setIsPending(false);
     }
@@ -62,12 +61,12 @@ export function TransferModal({ visible, coinAmount, onClose, onConfirm }: Trans
       visible={visible}
       onClose={handleClose}
       dismissable={!isPending}
-      title="Send voucher to another demo wallet"
+      title="Send voucher to another wallet"
       subtitle={`${formatCredits(coinAmount)} voucher · ${formatCoins(coinAmount)} coins`}
       testID="transfer-sheet"
     >
       <View style={styles.field}>
-        <AppText variant="overline">Their demo wallet address</AppText>
+        <AppText variant="overline">Their wallet address</AppText>
         <View style={[styles.inputRow, showHint && styles.inputRowError]}>
           <TextInput
             style={styles.input}

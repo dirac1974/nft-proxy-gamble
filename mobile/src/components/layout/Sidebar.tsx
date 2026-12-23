@@ -62,7 +62,7 @@ export function Sidebar({ state, descriptors, navigation }: BottomTabBarProps) {
             <BalancePill amount={balance} onAdd={openBuy} />
           </>
         ) : (
-          <Button label="Demo wallet" size="sm" icon="key-outline" onPress={openConnect} testID="topbar-connect" />
+          <Button label="Connect wallet" size="sm" icon="wallet-outline" onPress={openConnect} testID="topbar-connect" />
         )}
         <AppText variant="caption">{DEMO_NOTICE}</AppText>
       </View>

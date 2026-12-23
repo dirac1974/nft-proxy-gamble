@@ -11,7 +11,8 @@ worthless demo token. It exists so that a lawyer, regulator or licensed operator
 ### Hard rules
 
 1. **No real value, by construction.** Only chain id 31337 on a loopback RPC. No mainnet or public testnet
-   config, no real USDC addresses, no app-store purchases, no payment provider, no third-party wallet connection.
+   config, no real USDC addresses, no app-store purchases, no payment provider. Browser wallets may connect, but
+   only to chain 31337 through this server's `/rpc` (section 4).
    Live paths are *deleted*, not hidden behind a flag.
 2. **Presented honestly.** Staking coins on chance and cashing out is gambling, and the product says so. Never
    write "not gambling", "skill-based", "collectible", "entertainment only" or "regulatory-friendly" as a legal
@@ -83,6 +84,12 @@ worthless demo token. It exists so that a lawyer, regulator or licensed operator
 
 ## 4. Client (`mobile/`, one Expo codebase: web, Android, iOS)
 
+- **Browser wallets** (web, on localhost only; `mobile/src/services/browserWallet.ts`): MetaMask and any other extension
+  that announces itself through EIP-6963. They may hold real assets, so the client asks for the address, the demo's own
+  sign-in message, adding or switching to chain 31337, `redeem` / `safeTransferFrom` on the voucher contract, and listing
+  a demo token. No approvals, no typed data, nothing on another chain. Before every transaction it checks that the wallet
+  is on 31337 *and* sees a block this server's chain has, since 31337 is every developer's local chain.
+  No WalletConnect: it needs an outside relay, and phone wallets refuse a plain-http network that isn't on the phone.
 - Remove `expo-iap`, WalletConnect, Polygon chains, polygonscan links, EAS store/submit profiles, `E2E_*` hooks.
 - **Demo wallet**: key generated on device with a CSPRNG, kept in SecureStore (native) or localStorage (web), signs
   SIWE and transactions through viem on chain 31337 via `<api>/rpc`. No import of existing keys, no export prompt, with the

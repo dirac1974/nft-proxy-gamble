@@ -128,7 +128,7 @@ export function CashOutSheet({ visible, onClose }: CashOutSheetProps) {
           </AppText>
           <AppText variant="body" tone="dim" align="center" testID="cashout-success-copy">
             {minted
-              ? `Your ${formatCredits(cashed)} voucher is in your demo wallet. Redeem it or send it from Wallet.`
+              ? `Your ${formatCredits(cashed)} voucher is in your wallet. Redeem it or send it from Wallet.`
               : `Your ${formatCredits(cashed)} voucher is being minted. It will appear in Wallet shortly.`}
           </AppText>
         </View>
@@ -142,9 +142,9 @@ export function CashOutSheet({ visible, onClose }: CashOutSheetProps) {
     <Sheet visible={visible} onClose={onClose} dismissable={!busy} title="Cash out" testID="cashout-sheet">
       {!isAuthenticated ? (
         <View style={styles.below}>
-          <AppText variant="body">Sign in with your demo wallet to cash out your coins.</AppText>
+          <AppText variant="body">Connect a wallet to cash out your coins.</AppText>
           <Button
-            label="Demo wallet"
+            label="Connect wallet"
             onPress={() => useUiStore.getState().openConnect()}
             fullWidth
             style={styles.belowBtn}
@@ -226,8 +226,8 @@ export function CashOutSheet({ visible, onClose }: CashOutSheetProps) {
             <AppText variant="overline">What happens, start to finish</AppText>
             {[
               `${formatCoins(clamped)} coins leave your balance (${formatCoins(Math.floor(balance) - clamped)} remain).`,
-              "This casino mints a voucher to your demo wallet, with a record of your play since your last cash-out.",
-              "You can keep it or send it to another demo wallet.",
+              "This casino mints a voucher to your wallet, with a record of your play since your last cash-out.",
+              "You can keep it or send it to another wallet.",
               `Its holder redeems it with this same casino for ${formatCredits(clamped)} credits, which have no monetary value.`,
             ].map((line, i) => (
               <View key={line} style={styles.pathRow}>

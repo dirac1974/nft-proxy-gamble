@@ -490,8 +490,8 @@ export default function KenoScreen() {
           <EmptyState
             icon="wallet-outline"
             title="Sign in to play"
-            body="Use your demo wallet to play Midnight Keno. You can look at the pays first."
-            cta={{ label: "Demo wallet", onPress: openConnect, testID: "keno-connect" }}
+            body="Connect a wallet to play Midnight Keno. You can look at the pays first."
+            cta={{ label: "Connect wallet", onPress: openConnect, testID: "keno-connect" }}
             testID="keno-locked"
           />
           <Button label="See pays" variant="ghost" icon="grid-outline" onPress={() => setSheet("rules")} testID="keno-see-pays" />

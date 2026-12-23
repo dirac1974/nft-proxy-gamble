@@ -159,7 +159,7 @@ export default function VoucherScreen() {
           <View style={styles.statusRow} testID={`voucher-chain-status-${c.status}`}>
             <StatusPill status={status} />
             <AppText variant="bodySmall">
-              {c.status === "live" ? (c.held ? "Held by this demo wallet" : "Held by another wallet") : `Token is ${c.status}`}
+              {c.status === "live" ? (c.held ? "Held by your wallet" : "Held by another wallet") : `Token is ${c.status}`}
             </AppText>
           </View>
         )}

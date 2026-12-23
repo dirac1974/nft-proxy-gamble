@@ -119,7 +119,7 @@ export default function LobbyScreen() {
 
         {!isAuthenticated && (
           <AppText variant="caption" align="center">
-            Browse freely. Create a demo wallet when you're ready to play.
+            Browse freely. Connect a wallet when you're ready to play.
           </AppText>
         )}
       </ScrollView>

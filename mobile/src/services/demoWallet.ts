@@ -53,10 +53,15 @@ export async function walletClient() {
   return createWalletClient({ account: await demoAccount(), chain, transport: http() });
 }
 
-/** Sign-In with Ethereum. Signs only a message bound to this address, this nonce and the demo chain. */
-export async function signIn(): Promise<Address> {
-  const account = await demoAccount();
-  const { address } = account;
+/**
+ * Sign-In with Ethereum, for the demo key or a browser wallet (`walletId`). `sign` is only ever given a message bound
+ * to this address, this nonce and the demo chain.
+ */
+export async function signInAs(
+  address: Address,
+  walletId: string | null,
+  sign: (message: string) => Promise<`0x${string}`>,
+): Promise<Address> {
   const { nonce, message } = await authApi.nonce(address);
   if (
     !message ||
@@ -64,15 +69,21 @@ export async function signIn(): Promise<Address> {
     !message.includes(nonce) ||
     !message.includes(`Chain ID: ${DEMO_CHAIN_ID}\n`)
   ) {
-    throw new Error("Sign-in message didn't match this demo wallet.");
+    throw new Error("Sign-in message didn't match this wallet.");
   }
-  const signature = await account.signMessage({ message });
+  const signature = await sign(message);
   const { token, userId, serverSeedChainHash } = await authApi.verify(address, signature, message);
   // The first round is checked against the seed hash published at sign-in.
   await rememberCommitment(userId, serverSeedChainHash);
-  useWalletStore.getState().connect(address);
+  useWalletStore.getState().connect(address, walletId);
   useWalletStore.getState().setJwt(token, userId);
   return address;
+}
+
+/** Signs in with the key on this device. */
+export async function signIn(): Promise<Address> {
+  const account = await demoAccount();
+  return signInAs(account.address, null, (message) => account.signMessage({ message }));
 }
 
 export async function signOut(): Promise<void> {

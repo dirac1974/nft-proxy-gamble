@@ -104,8 +104,8 @@ export default function WalletScreen() {
           <EmptyState
             icon="wallet-outline"
             title="Sign in to see your wallet"
-            body="Your coins and vouchers appear here once your demo wallet is signed in."
-            cta={{ label: "Demo wallet", onPress: openConnect, testID: "wallet-connect" }}
+            body="Your coins and vouchers appear here once your wallet is signed in."
+            cta={{ label: "Connect wallet", onPress: openConnect, testID: "wallet-connect" }}
           />
         </View>
       </View>

@@ -144,8 +144,8 @@ export default function BaccaratScreen() {
           <EmptyState
             icon="wallet-outline"
             title="Sign in to play"
-            body="Use your demo wallet to take a seat at the baccarat table."
-            cta={{ label: "Demo wallet", onPress: openConnect, testID: "baccarat-connect" }}
+            body="Connect a wallet to take a seat at the baccarat table."
+            cta={{ label: "Connect wallet", onPress: openConnect, testID: "baccarat-connect" }}
           />
         </View>
       </Screen>
