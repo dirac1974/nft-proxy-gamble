@@ -8,7 +8,7 @@ module.exports = {
     version: "0.3.0",
     orientation: "portrait",
     icon: "./assets/icon.png",
-    userInterfaceStyle: "dark",
+    userInterfaceStyle: "dark", // Android needs expo-system-ui for this; it also darkens the navigation bar
     scheme: "aurumdemo",
     splash: {
       image: "./assets/splash.png",

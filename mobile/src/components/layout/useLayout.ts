@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 export const TABLET_WIDTH = 720;
 export const DESKTOP_WIDTH = 1024;
 export const SIDEBAR_WIDTH = 232;
-const TAB_BAR_HEIGHT = 56;
+/** The library default (49) cuts the labels off under the icon and dot. */
+export const TAB_BAR_HEIGHT = 62;
 
 export function useLayout() {
   const { width, height } = useWindowDimensions();

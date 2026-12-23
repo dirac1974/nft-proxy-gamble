@@ -6,7 +6,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { fonts, palette } from "@/theme";
 import { haptic } from "@/components/ui";
 import { Sidebar } from "@/components/layout/Sidebar";
-import { useLayout } from "@/components/layout/useLayout";
+import { TAB_BAR_HEIGHT, useLayout } from "@/components/layout/useLayout";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -21,6 +22,7 @@ function TabIcon({ focused, name, color }: { focused: boolean; name: IconName; c
 
 export default function TabsLayout() {
   const { isDesktop } = useLayout();
+  const { bottom } = useSafeAreaInsets();
   return (
     <Tabs
       tabBar={isDesktop ? (props) => <Sidebar {...props} /> : undefined}
@@ -32,7 +34,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: palette.gold,
         tabBarInactiveTintColor: palette.textFaint,
         tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11, marginTop: 2 },
-        tabBarStyle: styles.bar,
+        tabBarStyle: [styles.bar, { height: TAB_BAR_HEIGHT + bottom }],
         tabBarBackground: () => (
           <View style={StyleSheet.absoluteFill}>
             {Platform.OS === "ios" && <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />}
@@ -76,8 +78,6 @@ const styles = StyleSheet.create({
     borderTopColor: "rgba(233,196,106,0.25)",
     backgroundColor: "transparent",
     elevation: 0,
-    // The web default (49) cuts the labels off under the icon and dot.
-    ...(Platform.OS === "web" ? { minHeight: 62 } : null),
   },
   // Android BlurView does not blur by default, so the bar is solid there.
   barTint: { backgroundColor: Platform.OS === "ios" ? "rgba(7,9,15,0.78)" : "#07090F" },

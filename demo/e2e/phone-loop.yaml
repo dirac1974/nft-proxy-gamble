@@ -32,7 +32,8 @@ appId: com.example.aurumdemo
 - tapOn: { id: "coin-pack-5000" }
 - extendedWaitUntil: { visible: ".*5,000.*", timeout: 60000 }
 
-- scrollUntilVisible: { element: { id: "tile-blackjack" } }
+# Centred, because the tab bar covers the bottom of the lobby.
+- scrollUntilVisible: { element: { id: "tile-blackjack" }, centerElement: true }
 - tapOn: { id: "tile-blackjack" }
 - tapOn: { id: "chip-25" }
 - tapOn: { id: "bj-deal" }
