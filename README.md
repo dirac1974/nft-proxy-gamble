@@ -46,6 +46,12 @@ clean slate. `npm start -- --lan` also lets a phone on your network connect.
 The **Demo apps** GitHub Action builds an Android APK and an iOS *simulator* app as downloadable artifacts. Installing on a
 physical iPhone needs an Apple developer account and signing, which this repo does not include.
 
+The same Action then installs each app on an Android emulator and an iPhone simulator and plays the loop against the real
+stack (`demo/e2e/phone-loop.yaml`): sign up, licence checks, buy, blackjack, slot, cash out, verify. Its screenshots are in
+the `android-play` and `ios-play` artifacts.
+
+To use a real Android phone, install the APK, run `npm start -- --lan`, and enter the address it prints in the app.
+
 ## Tests
 
 ```bash
