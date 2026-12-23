@@ -6,14 +6,15 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
 const GAME = ethers.encodeBytes32String("slots");
+const RECORD = ethers.keccak256(ethers.toUtf8Bytes("{}"));
 const sess = (s: string) => ethers.keccak256(ethers.toUtf8Bytes(s));
-const usdc6 = (whole: string) => ethers.parseUnits(whole, 6);
+const demo6 = (whole: string) => ethers.parseUnits(whole, 6);
 const UNITS = 10_000n;
 
-describe("NFTProxyVoucher — 2026-10 hardening", function () {
+describe("DemoPlayVoucher — 2026-10 hardening", function () {
   let v: any;
   let vAddr: string;
-  let usdc: any;
+  let credit: any;
   let admin: HardhatEthersSigner;
   let minter: HardhatEthersSigner;
   let guardian: HardhatEthersSigner;
@@ -26,19 +27,19 @@ describe("NFTProxyVoucher — 2026-10 hardening", function () {
   let n = 0;
   const next = () => sess(`s-${n++}`);
 
-  const CAP = 300_000n; // coins / rolling 24h = 3,000 USDC
+  const CAP = 300_000n; // coins / rolling 24h = 3,000 DEMO
 
-  async function deploy(cap: bigint = CAP, floatUsdc = "50000") {
-    const Mock = await ethers.getContractFactory("MockERC20");
-    usdc = await Mock.deploy("USD Coin", "USDC", 6);
-    const V = await ethers.getContractFactory("NFTProxyVoucher");
-    v = await V.deploy(await usdc.getAddress(), admin.address, cap, minter.address, guardian.address);
+  async function deploy(cap: bigint = CAP, floatCredit = "50000") {
+    const Credit = await ethers.getContractFactory("DemoCredit");
+    credit = await Credit.deploy(admin.address);
+    const V = await ethers.getContractFactory("DemoPlayVoucher");
+    v = await V.deploy(await credit.getAddress(), admin.address, cap, minter.address, guardian.address);
     vAddr = await v.getAddress();
-    await usdc.mint(vAddr, usdc6(floatUsdc));
+    await credit.connect(admin).mint(vAddr, demo6(floatCredit));
   }
 
   async function mintTo(to: string, coins: bigint | number, signer = minter): Promise<bigint> {
-    const tx = await v.connect(signer).mint(to, coins, GAME, next());
+    const tx = await v.connect(signer).mint(to, coins, GAME, next(), RECORD);
     const r = await tx.wait();
     const ev = r.logs.map((l: any) => { try { return v.interface.parseLog(l); } catch { return null; } })
       .find((e: any) => e?.name === "VoucherMinted");
@@ -66,17 +67,17 @@ describe("NFTProxyVoucher — 2026-10 hardening", function () {
     it("admin can never become minter (propose to self reverts, constructor rejects admin==minter)", async function () {
       await expect(v.connect(admin).proposeRoleGrant(MINTER, admin.address))
         .to.be.revertedWithCustomError(v, "AdminCannotBeMinter");
-      const V = await ethers.getContractFactory("NFTProxyVoucher");
-      await expect(V.deploy(await usdc.getAddress(), admin.address, CAP, admin.address, guardian.address))
+      const V = await ethers.getContractFactory("DemoPlayVoucher");
+      await expect(V.deploy(await credit.getAddress(), admin.address, CAP, admin.address, guardian.address))
         .to.be.revertedWithCustomError(v, "AdminCannotBeMinter");
     });
 
     it("PoC1 replay: admin-controlled minter cannot drain inside the old 24h window, nor touch user liabilities", async function () {
-      const honest = await mintTo(user.address, 100_000); // 1,000 USDC owed to user
+      const honest = await mintTo(user.address, 100_000); // 1,000 DEMO owed to user
       await v.connect(admin).proposeRoleGrant(MINTER, attacker.address);
       await expect(v.connect(admin).executeRoleGrant(MINTER, attacker.address))
         .to.be.revertedWithCustomError(v, "RoleGrantNotReady");
-      await expect(v.connect(attacker).mint(attacker.address, 100_000, GAME, next()))
+      await expect(v.connect(attacker).mint(attacker.address, 100_000, GAME, next(), RECORD))
         .to.be.revertedWithCustomError(v, "AccessControlUnauthorizedAccount");
       // Guardian vetoes during the window.
       await expect(v.connect(guardian).cancelRoleGrant(MINTER, attacker.address))
@@ -85,7 +86,7 @@ describe("NFTProxyVoucher — 2026-10 hardening", function () {
       await expect(v.connect(admin).executeRoleGrant(MINTER, attacker.address))
         .to.be.revertedWithCustomError(v, "NoPendingRoleGrant");
       await v.connect(user).redeem(honest);
-      expect(await usdc.balanceOf(user.address)).to.equal(usdc6("1000"));
+      expect(await credit.balanceOf(user.address)).to.equal(demo6("1000"));
     });
   });
 
@@ -99,12 +100,12 @@ describe("NFTProxyVoucher — 2026-10 hardening", function () {
         await v.connect(attacker).redeem(id);
         drained += 100_000n * UNITS;
       }
-      await expect(v.connect(minter).mint(attacker.address, 100, GAME, next()))
+      await expect(v.connect(minter).mint(attacker.address, 100, GAME, next(), RECORD))
         .to.be.revertedWith("Daily mint cap exceeded");
-      expect(await usdc.balanceOf(attacker.address)).to.equal(drained); // 2,000 USDC of 50,000
+      expect(await credit.balanceOf(attacker.address)).to.equal(drained); // 2,000 DEMO of 50,000
       expect(await v.outstandingCoins()).to.equal(100_000n);
       await v.connect(user).redeem(honest);
-      expect(await usdc.balanceOf(user.address)).to.equal(usdc6("1000"));
+      expect(await credit.balanceOf(user.address)).to.equal(demo6("1000"));
     });
 
     it("with an oversized cap the minter is still bounded by free liquidity, never by user liabilities", async function () {
@@ -114,11 +115,11 @@ describe("NFTProxyVoucher — 2026-10 hardening", function () {
         const id = await mintTo(attacker.address, 100_000);
         await v.connect(attacker).redeem(id);
       }
-      await expect(v.connect(minter).mint(attacker.address, 100, GAME, next()))
+      await expect(v.connect(minter).mint(attacker.address, 100, GAME, next(), RECORD))
         .to.be.revertedWith("Insufficient backing");
       expect(await v.freeLiquidity()).to.equal(0n);
       await v.connect(user).redeem(honest);
-      expect(await usdc.balanceOf(user.address)).to.equal(usdc6("1000"));
+      expect(await credit.balanceOf(user.address)).to.equal(demo6("1000"));
     });
   });
 
@@ -128,13 +129,13 @@ describe("NFTProxyVoucher — 2026-10 hardening", function () {
       await mintTo(user.address, 100_000);
       await mintTo(user.address, 100_000);
       expect(await v.mintBudgetAvailable()).to.be.lt(100n); // drains ~3.5 coins/s between blocks
-      await expect(v.connect(minter).mint(user.address, 100, GAME, next()))
+      await expect(v.connect(minter).mint(user.address, 100, GAME, next(), RECORD))
         .to.be.revertedWith("Daily mint cap exceeded");
       await time.increase(12 * HOUR);
       const half = await v.mintBudgetAvailable();
       expect(half).to.be.closeTo(CAP / 2n, 100n);
       await mintTo(user.address, 100_000);
-      await expect(v.connect(minter).mint(user.address, 100_000, GAME, next()))
+      await expect(v.connect(minter).mint(user.address, 100_000, GAME, next(), RECORD))
         .to.be.revertedWith("Daily mint cap exceeded");
       await time.increase(DAY);
       expect(await v.mintBudgetAvailable()).to.equal(CAP);
@@ -143,7 +144,7 @@ describe("NFTProxyVoucher — 2026-10 hardening", function () {
     it("decrease is instant (0 = kill switch); increase waits 24h; guardian can cancel; decrease cancels pending", async function () {
       await expect(v.connect(attacker).setDailyMintCap(1)).to.be.revertedWithCustomError(v, "AccessControlUnauthorizedAccount");
       await expect(v.connect(admin).setDailyMintCap(0)).to.emit(v, "DailyMintCapChanged").withArgs(CAP, 0);
-      await expect(v.connect(minter).mint(user.address, 100, GAME, next())).to.be.revertedWith("Daily mint cap exceeded");
+      await expect(v.connect(minter).mint(user.address, 100, GAME, next(), RECORD)).to.be.revertedWith("Daily mint cap exceeded");
 
       await expect(v.connect(admin).setDailyMintCap(CAP * 2n)).to.emit(v, "DailyMintCapIncreaseProposed");
       expect(await v.dailyMintCapCoins()).to.equal(0n);
@@ -164,8 +165,8 @@ describe("NFTProxyVoucher — 2026-10 hardening", function () {
     });
 
     it("constructor rejects zero cap", async function () {
-      const V = await ethers.getContractFactory("NFTProxyVoucher");
-      await expect(V.deploy(await usdc.getAddress(), admin.address, 0, minter.address, guardian.address))
+      const V = await ethers.getContractFactory("DemoPlayVoucher");
+      await expect(V.deploy(await credit.getAddress(), admin.address, 0, minter.address, guardian.address))
         .to.be.revertedWith("Zero mint cap");
     });
   });
@@ -175,35 +176,35 @@ describe("NFTProxyVoucher — 2026-10 hardening", function () {
       await deploy(CAP, "1500"); // backs 150,000 coins
       const a = await mintTo(user.address, 100_000);
       expect(await v.outstandingCoins()).to.equal(100_000n);
-      expect(await v.totalLiabilitiesUsdc()).to.equal(usdc6("1000"));
-      expect(await v.freeLiquidity()).to.equal(usdc6("500"));
-      await expect(v.connect(minter).mint(user.address, 50_001, GAME, next())).to.be.revertedWith("Insufficient backing");
+      expect(await v.totalLiabilitiesCredits()).to.equal(demo6("1000"));
+      expect(await v.freeLiquidity()).to.equal(demo6("500"));
+      await expect(v.connect(minter).mint(user.address, 50_001, GAME, next(), RECORD)).to.be.revertedWith("Insufficient backing");
       await mintTo(user.address, 50_000);
       expect(await v.freeLiquidity()).to.equal(0n);
       await v.connect(user).redeem(a);
       expect(await v.outstandingCoins()).to.equal(50_000n);
-      expect(await usdc.balanceOf(vAddr)).to.equal(await v.totalLiabilitiesUsdc());
+      expect(await credit.balanceOf(vAddr)).to.equal(await v.totalLiabilitiesCredits());
     });
   });
 
   describe("idempotent mint (H-2 / L-4)", function () {
     it("a reused sessionId reverts; lookup returns the original token", async function () {
       const sid = sess("8f14e45f-ceea-467a-9575-7a1b2c3d4e5f"); // full UUID, no truncation
-      await v.connect(minter).mint(user.address, 500, GAME, sid);
-      await expect(v.connect(minter).mint(user.address, 500, GAME, sid)).to.be.revertedWith("Session id already used");
+      await v.connect(minter).mint(user.address, 500, GAME, sid, RECORD);
+      await expect(v.connect(minter).mint(user.address, 500, GAME, sid, RECORD)).to.be.revertedWith("Session id already used");
       expect(await v.usedSessionId(sid)).to.equal(true);
       expect(await v.tokenIdForSession(sid)).to.equal(0n);
       expect(await v.usedSessionId(sess("other"))).to.equal(false);
       await expect(v.tokenIdForSession(sess("other"))).to.be.revertedWith("Unknown session id");
       // Session survives redeem: cannot be replayed after burn either.
       await v.connect(user).redeem(0);
-      await expect(v.connect(minter).mint(user.address, 500, GAME, sid)).to.be.revertedWith("Session id already used");
+      await expect(v.connect(minter).mint(user.address, 500, GAME, sid, RECORD)).to.be.revertedWith("Session id already used");
     });
 
     it("a reverted mint does not consume the sessionId", async function () {
       const sid = sess("retry-me");
       await v.connect(admin).setDailyMintCap(0);
-      await expect(v.connect(minter).mint(user.address, 500, GAME, sid)).to.be.revertedWith("Daily mint cap exceeded");
+      await expect(v.connect(minter).mint(user.address, 500, GAME, sid, RECORD)).to.be.revertedWith("Daily mint cap exceeded");
       expect(await v.usedSessionId(sid)).to.equal(false);
     });
   });
@@ -256,6 +257,8 @@ describe("NFTProxyVoucher — 2026-10 hardening", function () {
       await v.connect(guardian).pause();
       await expect(v.connect(guardian).quarantine(99)).to.be.revertedWithCustomError(v, "InvalidQuarantineRange");
       await expect(v.connect(guardian).quarantine(b1)).to.emit(v, "QuarantineSet").withArgs(b1, b2 + 1n);
+      const [from, to, since] = await v.quarantineRange();
+      expect([from, to, since]).to.deep.equal([b1, b2 + 1n, BigInt(await time.latest())]);
       expect(await v.isFrozen(before)).to.equal(false);
       expect(await v.isFrozen(b1)).to.equal(true);
       await expect(v.connect(attacker).safeBatchTransferFrom(attacker.address, user.address, [b1, b2], [1, 1], "0x"))
@@ -292,7 +295,7 @@ describe("NFTProxyVoucher — 2026-10 hardening", function () {
 
     it("revoke stays instant", async function () {
       await v.connect(admin).revokeRole(MINTER, minter.address);
-      await expect(v.connect(minter).mint(user.address, 100, GAME, next())).to.be.revertedWithCustomError(v, "AccessControlUnauthorizedAccount");
+      await expect(v.connect(minter).mint(user.address, 100, GAME, next(), RECORD)).to.be.revertedWithCustomError(v, "AccessControlUnauthorizedAccount");
     });
   });
 
@@ -330,23 +333,23 @@ describe("NFTProxyVoucher — 2026-10 hardening", function () {
       await expect(v.connect(admin).executeEmergencyWithdrawal()).to.be.revertedWith("Exceeds free liquidity");
       await v.connect(guardian).cancelEmergencyWithdrawal();
       await v.connect(user).redeem(id);
-      const bal = await usdc.balanceOf(vAddr);
+      const bal = await credit.balanceOf(vAddr);
       expect(await v.freeLiquidity()).to.equal(bal);
       await v.connect(admin).initiateEmergencyWithdrawal(bal, admin.address);
       await time.increase(DAY);
       await v.connect(admin).executeEmergencyWithdrawal();
-      expect(await usdc.balanceOf(vAddr)).to.equal(0n);
+      expect(await credit.balanceOf(vAddr)).to.equal(0n);
     });
   });
 
-  it("gas report: mint and redeem within 150k / 80k budgets", async function () {
+  it("gas report: mint and redeem within 175k / 80k budgets", async function () {
     // solidity-coverage instruments the bytecode and inflates gas; budgets only
-    // apply to the real build (same guard as the gas snapshot in NFTProxyVoucher.test.ts).
+    // apply to the real build (same guard as the gas snapshot in DemoPlayVoucher.test.ts).
     if ((hre as unknown as { __SOLIDITY_COVERAGE_RUNNING?: boolean }).__SOLIDITY_COVERAGE_RUNNING) this.skip();
-    const r1 = await (await v.connect(minter).mint(user.address, 500, GAME, next())).wait();
+    const r1 = await (await v.connect(minter).mint(user.address, 500, GAME, next(), RECORD)).wait();
     const r2 = await (await v.connect(user).redeem(0)).wait();
     console.log(`      mint gas ${r1.gasUsed}, redeem gas ${r2.gasUsed}`);
-    expect(r1.gasUsed).to.be.lt(150_000n);
+    expect(r1.gasUsed).to.be.lt(175_000n);
     expect(r2.gasUsed).to.be.lt(80_000n);
   });
 });

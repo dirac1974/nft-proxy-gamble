@@ -2,25 +2,28 @@ import { HardhatUserConfig } from "hardhat/config";
 import "@nomicfoundation/hardhat-toolbox";
 import "solidity-coverage";
 
-import * as dotenv from "dotenv";
-dotenv.config();
+/**
+ * Local only, by construction. The contracts revert on any chain other than 31337, and this config has
+ * no public network, no block-explorer key and no private key. A live version would need a gambling licence.
+ */
+const DEMO_CHAIN_ID = 31337;
 
-// Only attach the deployer key to live networks if it looks like a real 32-byte hex key.
-// Placeholder values (e.g. PLACEHOLDER_FILL_ME_IN) or blanks would otherwise crash
-// hardhat at config-load time, blocking `compile` / `test` for anyone who hasn't filled in .env.
-const PRIVATE_KEY = process.env.PRIVATE_KEY?.trim();
-const HEX_KEY = /^0x[0-9a-fA-F]{64}$/;
-const accounts =
-  PRIVATE_KEY && HEX_KEY.test(PRIVATE_KEY.startsWith("0x") ? PRIVATE_KEY : `0x${PRIVATE_KEY}`)
-    ? [PRIVATE_KEY.startsWith("0x") ? PRIVATE_KEY : `0x${PRIVATE_KEY}`]
-    : [];
+/** CHAIN_RPC may move the local node to another port, never to another machine. */
+function loopbackRpc(): string {
+  const url = process.env.CHAIN_RPC?.trim() || "http://127.0.0.1:8545";
+  const { hostname, protocol } = new URL(url);
+  if (protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(hostname)) {
+    throw new Error(`CHAIN_RPC must be an http loopback address, got "${hostname}"`);
+  }
+  return url;
+}
 
 const config: HardhatUserConfig = {
   solidity: {
     version: "0.8.24",
     settings: {
       optimizer: { enabled: true, runs: 200 },
-      // OZ v5 utils/Arrays.sol uses `mcopy` (Cancun). Polygon PoS supports Cancun.
+      // OZ v5 utils/Arrays.sol uses `mcopy` (Cancun).
       evmVersion: "cancun",
     },
   },
@@ -28,40 +31,23 @@ const config: HardhatUserConfig = {
     sources: "./src",
   },
   networks: {
-    hardhat: {},
-    amoy: {
-      url: process.env.POLYGON_AMOY_RPC || "https://rpc-amoy.polygon.technology",
-      accounts,
+    // Also what `hardhat node` serves. Zero base fee + zero gas price: wallets never need funding.
+    // The base fee can only rise after a block fuller than half its gas limit. One transaction is
+    // capped at 2^24 gas (EIP-7825), so this limit keeps it at zero whatever a client submits.
+    hardhat: {
+      chainId: DEMO_CHAIN_ID,
+      gasPrice: 0,
+      initialBaseFeePerGas: 0,
+      blockGasLimit: 1_000_000_000,
     },
-    polygon: {
-      url: process.env.POLYGON_RPC || "https://polygon-rpc.com",
-      accounts,
+    localhost: {
+      url: loopbackRpc(),
+      chainId: DEMO_CHAIN_ID,
+      gasPrice: 0,
     },
-  },
-  etherscan: {
-    apiKey: process.env.POLYGONSCAN_API_KEY || "",
-    customChains: [
-      {
-        network: "amoy",
-        chainId: 80002,
-        urls: {
-          apiURL: "https://api.etherscan.io/v2/api?chainid=80002",
-          browserURL: "https://amoy.polygonscan.com",
-        },
-      },
-      {
-        network: "polygon",
-        chainId: 137,
-        urls: {
-          apiURL: "https://api.etherscan.io/v2/api?chainid=137",
-          browserURL: "https://polygonscan.com",
-        },
-      },
-    ],
   },
   gasReporter: {
     enabled: process.env.REPORT_GAS === "true",
-    currency: "USD",
     outputFile: process.env.GAS_REPORT_FILE || undefined,
   },
 };

@@ -7,18 +7,25 @@ import "@openzeppelin/contracts/utils/Pausable.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import "./LocalChainGuard.sol";
+import "./VoucherRenderer.sol";
 
-/// @title NFT Proxy Voucher - ERC-1155 with on-chain coin balance for secure redemption
-/// @notice Minted on cashout, redeemable for USDC at 100 coins = 1 USDC.
-/// @dev Hardened 2026-10 (docs/CONTRACT_HARDENING_2026-10.md):
+/// @title Demo Play Voucher - ERC-1155 cash-out voucher and audit record for the licensed-gaming demo
+/// @notice Minted by the operator when a player cashes out, redeemable from the same operator for
+///         worthless DEMO credit at 100 coins = 1 DEMO. Simulated value only; runs only on local chain
+///         31337. Staking coins on chance and cashing out is gambling: a live version would need a
+///         gambling licence.
+/// @dev Each voucher commits to its play record (recordHash = keccak256 of the canonical JSON), and that
+///      commitment stays readable after redemption or voiding.
+///      Hardened 2026-10 (docs/CONTRACT_HARDENING_2026-10.md):
 ///      C-1  MINTER/PAUSER grants go through a 24h cancellable queue; admin handover uses
 ///           AccessControlDefaultAdminRules with a >=48h delay floor; admin can never hold MINTER.
 ///      C-2  rolling (leaky-bucket) daily mint cap + solvency invariant: a minter can only ever
-///           mint against USDC that is not already owed to voucher holders.
+///           mint against credit that is not already owed to voucher holders.
 ///      H-2  sessionId is single-use on-chain (idempotent mint).
 ///      M-1  outstandingCoins liability tracking; emergency withdrawal limited to free liquidity.
 ///      M-2  guardian freeze / quarantine / void for incident response.
-contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
+contract DemoPlayVoucher is LocalChainGuard, ERC1155, AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     bytes32 public constant MINTER_ROLE = keccak256("MINTER_ROLE");
@@ -27,9 +34,9 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
 
     uint256 public constant MAX_COIN_BALANCE = 100_000;
     uint256 public constant MIN_COIN_BALANCE = 100;
-    uint256 public constant COINS_PER_USDC = 100;
-    /// @dev 100 coins = 1 USDC (6 dp) => 10_000 raw USDC units per coin. Exact math, no truncation.
-    uint256 public constant USDC_UNITS_PER_COIN = 10_000;
+    uint256 public constant COINS_PER_CREDIT = 100;
+    /// @dev 100 coins = 1 DEMO (6 dp) => 10_000 raw DEMO units per coin. Exact math, no truncation.
+    uint256 public constant CREDIT_UNITS_PER_COIN = 10_000;
 
     uint256 public constant EMERGENCY_WITHDRAWAL_DELAY = 24 hours;
     uint256 public constant ROLE_GRANT_DELAY = 24 hours;
@@ -37,13 +44,23 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
     /// @dev Leaky-bucket window: the full daily cap refills linearly over this period.
     uint256 public constant MINT_WINDOW = 24 hours;
     /// @dev A token must have been explicitly frozen this long before it can be voided, giving the
-    ///      admin Safe time to unfreeze tokens frozen by a mistaken or compromised guardian.
+    ///      admin time to unfreeze tokens frozen by a mistaken or compromised guardian.
     uint256 public constant VOID_DELAY = 24 hours;
     uint48 public constant MIN_DEFAULT_ADMIN_DELAY = 48 hours;
 
     uint8 private constant FLAG_FROZEN = 1;
+    uint8 private constant FLAG_REDEEMED = 2;
+    uint8 private constant FLAG_VOIDED = 4;
+    uint8 private constant FLAG_CLOSED = FLAG_REDEEMED | FLAG_VOIDED;
 
-    IERC20 public immutable usdcToken;
+    uint8 public constant STATUS_NONE = 0;
+    uint8 public constant STATUS_LIVE = 1;
+    uint8 public constant STATUS_REDEEMED = 2;
+    uint8 public constant STATUS_VOIDED = 3;
+    uint8 public constant STATUS_FROZEN = 4;
+
+    IERC20 public immutable creditToken;
+    VoucherRenderer public immutable renderer;
 
     /// @dev Global hot state packed into one slot (read+written once per mint). 216 bits.
     struct Accounting {
@@ -63,7 +80,8 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
     }
     Config private _cfg;
 
-    /// @dev Per-token state packed into one slot. coinBalance/mintedTimestamp getters preserved.
+    /// @dev Per-token state packed into one slot. `coins` is the amount at mint and is never cleared:
+    ///      a closed voucher is marked by FLAG_REDEEMED / FLAG_VOIDED so it stays auditable.
     struct VoucherData {
         uint32 coins;
         uint40 mintedAt;
@@ -72,6 +90,8 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
     }
     mapping(uint256 => VoucherData) private _vouchers;
     mapping(uint256 => bytes32) public gameType;
+    /// @dev keccak256 of the voucher's canonical play record. Written once at mint, never cleared.
+    mapping(uint256 => bytes32) private _recordHashes;
     /// @dev sessionId => tokenId + 1 (0 = unused). Never cleared: a session can mint at most once, ever.
     mapping(bytes32 => uint256) private _sessionTokenIdPlusOne;
 
@@ -100,14 +120,15 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
         address indexed to,
         uint256 coinAmount,
         bytes32 indexed gameType,
-        bytes32 sessionId
+        bytes32 sessionId,
+        bytes32 recordHash
     );
-    event VoucherRedeemed(uint256 indexed tokenId, address indexed redeemer, uint256 usdcAmount);
+    event VoucherRedeemed(uint256 indexed tokenId, address indexed redeemer, uint256 creditAmount);
     event EmergencyWithdrawal(address indexed to, uint256 amount);
     event EmergencyWithdrawalInitiated(address indexed to, uint256 amount, uint256 unlockTime);
     event EmergencyWithdrawalCancelled(address indexed to, uint256 amount);
     event EmergencyWithdrawalExecuted(address indexed to, uint256 amount);
-    event PurchaseCommitted(address indexed user, uint256 coinsAdded, bytes32 receiptHash, uint256 timestamp);
+    event SimulatedPurchaseCommitted(address indexed user, uint256 coinsAdded, bytes32 receiptHash, uint256 timestamp);
 
     event RoleGrantProposed(bytes32 indexed role, address indexed account, address indexed proposer, uint256 eta);
     event RoleGrantCancelled(bytes32 indexed role, address indexed account, address indexed canceller);
@@ -139,26 +160,28 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
     error VoidTooEarly(uint256 unlockTime);
     error InvalidQuarantineRange();
     error NotHolder();
+    error ZeroValueTransfer();
 
-    /// @param _usdcToken          USDC (6 dp)
-    /// @param initialAdmin        DEFAULT_ADMIN (production: Gnosis Safe). Deployer never needs a role.
+    /// @param _creditToken        DemoCredit (6 dp)
+    /// @param initialAdmin        DEFAULT_ADMIN (never the deployer). The deployer never needs a role.
     /// @param _dailyMintCapCoins  rolling 24h mint budget in coins (> 0)
     /// @param initialMinter       optional (zero = none); granted at deploy, all later grants are timelocked
     /// @param initialPauser       optional (zero = none); guardian
     constructor(
-        address _usdcToken,
+        address _creditToken,
         address initialAdmin,
         uint256 _dailyMintCapCoins,
         address initialMinter,
         address initialPauser
     )
-        ERC1155("https://api.nftproxygamble.com/metadata/{id}.json")
+        ERC1155("")
         AccessControlDefaultAdminRules(MIN_DEFAULT_ADMIN_DELAY, initialAdmin)
     {
-        require(_usdcToken != address(0), "USDC address required");
+        require(_creditToken != address(0), "Credit token required");
         require(_dailyMintCapCoins > 0, "Zero mint cap");
         if (_dailyMintCapCoins > type(uint64).max) revert CapTooLarge();
-        usdcToken = IERC20(_usdcToken);
+        creditToken = IERC20(_creditToken);
+        renderer = new VoucherRenderer();
         _cfg.dailyMintCapCoins = uint64(_dailyMintCapCoins);
         // Non-zero from deploy so the first mint pays a warm 5k SSTORE, not 20k.
         _acct.bucketUpdatedAt = uint40(block.timestamp);
@@ -173,16 +196,19 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
     /// @param sessionId  Backend session id as bytes32. Single-use: a retry with the same id reverts
     ///                   "Session id already used" (look up tokenIdForSession for the original).
     ///                   Use keccak256(utf8(sessionUuid)) — encodeBytes32String truncates/rejects >31 bytes.
+    /// @param recordHash keccak256(utf8(canonical play record JSON)). Required: no voucher without a record.
     function mint(
         address to,
         uint256 coinAmount,
         bytes32 _gameType,
-        bytes32 sessionId
-    ) external onlyRole(MINTER_ROLE) whenNotPaused returns (uint256 tokenId) {
+        bytes32 sessionId,
+        bytes32 recordHash
+    ) external onlyLocalChain onlyRole(MINTER_ROLE) whenNotPaused returns (uint256 tokenId) {
         require(coinAmount >= MIN_COIN_BALANCE, "Below min coin balance");
         require(coinAmount <= MAX_COIN_BALANCE, "Above max coin balance");
         require(_gameType != bytes32(0), "Invalid game type");
         require(sessionId != bytes32(0), "Invalid session id");
+        require(recordHash != bytes32(0), "Invalid record hash");
         require(_sessionTokenIdPlusOne[sessionId] == 0, "Session id already used");
 
         Accounting memory a = _acct;
@@ -191,7 +217,7 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
 
         uint256 newOutstanding = uint256(a.outstandingCoins) + coinAmount;
         require(
-            usdcToken.balanceOf(address(this)) >= newOutstanding * USDC_UNITS_PER_COIN,
+            creditToken.balanceOf(address(this)) >= newOutstanding * CREDIT_UNITS_PER_COIN,
             "Insufficient backing"
         );
 
@@ -209,48 +235,69 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
             flags: 0
         });
         gameType[tokenId] = _gameType;
+        _recordHashes[tokenId] = recordHash;
         _sessionTokenIdPlusOne[sessionId] = tokenId + 1;
 
         _mint(to, tokenId, 1, "");
 
-        emit VoucherMinted(tokenId, to, coinAmount, _gameType, sessionId);
+        emit VoucherMinted(tokenId, to, coinAmount, _gameType, sessionId, recordHash);
     }
 
-    /// @notice Redeem voucher for USDC. Burns NFT, sends coins * 1e4 raw USDC units.
-    function redeem(uint256 tokenId) external nonReentrant whenNotPaused {
+    /// @notice Redeem voucher for demo credit. Burns the NFT, sends coins * 1e4 raw DEMO units.
+    ///         The voucher's play data stays readable; coinBalance drops to 0.
+    function redeem(uint256 tokenId) external onlyLocalChain nonReentrant whenNotPaused {
         require(balanceOf(msg.sender, tokenId) == 1, "Not owner or already redeemed");
         VoucherData memory d = _vouchers[tokenId];
         uint256 coins = d.coins;
-        require(coins > 0, "Invalid voucher");
         if (_isFrozen(tokenId, d.flags)) revert TokenIsFrozen(tokenId);
 
-        uint256 usdcAmount = coins * USDC_UNITS_PER_COIN;
-        require(usdcToken.balanceOf(address(this)) >= usdcAmount, "Insufficient USDC liquidity");
+        uint256 creditAmount = coins * CREDIT_UNITS_PER_COIN;
+        require(creditToken.balanceOf(address(this)) >= creditAmount, "Insufficient credit liquidity");
 
         _burn(msg.sender, tokenId, 1);
-        delete _vouchers[tokenId];
-        delete gameType[tokenId];
+        _vouchers[tokenId].flags = FLAG_REDEEMED;
         _acct.outstandingCoins -= uint64(coins);
 
-        usdcToken.safeTransfer(msg.sender, usdcAmount);
+        creditToken.safeTransfer(msg.sender, creditAmount);
 
-        emit VoucherRedeemed(tokenId, msg.sender, usdcAmount);
+        emit VoucherRedeemed(tokenId, msg.sender, creditAmount);
     }
 
-    /// @notice Record an IAP purchase commitment on-chain for audit trail (event only).
-    function commitPurchase(address user, uint256 coinsAdded, bytes32 receiptHash) external onlyRole(MINTER_ROLE) {
+    /// @notice Record a simulated coin purchase on-chain for the audit trail (event only).
+    function commitPurchase(address user, uint256 coinsAdded, bytes32 receiptHash) external onlyLocalChain onlyRole(MINTER_ROLE) {
         require(user != address(0), "Zero user address");
         require(coinsAdded > 0, "Zero coins");
         require(receiptHash != bytes32(0), "Empty receipt hash");
-        emit PurchaseCommitted(user, coinsAdded, receiptHash, block.timestamp);
+        emit SimulatedPurchaseCommitted(user, coinsAdded, receiptHash, block.timestamp);
     }
 
     // ------------------------------------------------------------------
     // Views
     // ------------------------------------------------------------------
 
+    /// @notice Coins still redeemable: 0 once the voucher has been redeemed or voided.
     function coinBalance(uint256 tokenId) external view returns (uint256) {
+        VoucherData memory d = _vouchers[tokenId];
+        return d.flags & FLAG_CLOSED == 0 ? d.coins : 0;
+    }
+
+    /// @notice Coins the voucher was minted with. Never cleared (audit).
+    function originalCoinAmount(uint256 tokenId) external view returns (uint256) {
         return _vouchers[tokenId].coins;
+    }
+
+    /// @notice Hash of the voucher's canonical play record; zero only if the token was never minted.
+    function recordHashOf(uint256 tokenId) external view returns (bytes32) {
+        return _recordHashes[tokenId];
+    }
+
+    /// @notice 0 none, 1 live, 2 redeemed, 3 voided, 4 frozen (explicitly or by quarantine).
+    function statusOf(uint256 tokenId) public view returns (uint8) {
+        VoucherData memory d = _vouchers[tokenId];
+        if (d.coins == 0) return STATUS_NONE;
+        if (d.flags & FLAG_REDEEMED != 0) return STATUS_REDEEMED;
+        if (d.flags & FLAG_VOIDED != 0) return STATUS_VOIDED;
+        return _isFrozen(tokenId, d.flags) ? STATUS_FROZEN : STATUS_LIVE;
     }
 
     function mintedTimestamp(uint256 tokenId) external view returns (uint256) {
@@ -265,15 +312,15 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
         return _acct.outstandingCoins;
     }
 
-    /// @notice USDC (raw units) owed to holders of all live vouchers.
-    function totalLiabilitiesUsdc() public view returns (uint256) {
-        return uint256(_acct.outstandingCoins) * USDC_UNITS_PER_COIN;
+    /// @notice DEMO (raw units) owed to holders of all live vouchers.
+    function totalLiabilitiesCredits() public view returns (uint256) {
+        return uint256(_acct.outstandingCoins) * CREDIT_UNITS_PER_COIN;
     }
 
-    /// @notice USDC (raw units) not owed to anyone — the only amount mint or emergency-withdraw can consume.
+    /// @notice DEMO (raw units) not owed to anyone — the only amount mint or emergency-withdraw can consume.
     function freeLiquidity() public view returns (uint256) {
-        uint256 bal = usdcToken.balanceOf(address(this));
-        uint256 liab = totalLiabilitiesUsdc();
+        uint256 bal = creditToken.balanceOf(address(this));
+        uint256 liab = totalLiabilitiesCredits();
         return bal > liab ? bal - liab : 0;
     }
 
@@ -429,7 +476,7 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
         for (uint256 i; i < tokenIds.length; ++i) _freeze(tokenIds[i]);
     }
 
-    /// @notice Admin (Safe) reverses a freeze — the check on a mistaken/compromised guardian.
+    /// @notice Admin reverses a freeze — the check on a mistaken/compromised guardian.
     function unfreezeToken(uint256 tokenId) external onlyRole(DEFAULT_ADMIN_ROLE) {
         VoucherData storage d = _vouchers[tokenId];
         if (d.flags & FLAG_FROZEN == 0) revert TokenNotFrozen(tokenId);
@@ -469,8 +516,7 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
         if (balanceOf(holder, tokenId) != 1) revert NotHolder();
 
         _burn(holder, tokenId, 1);
-        delete _vouchers[tokenId];
-        delete gameType[tokenId];
+        _vouchers[tokenId].flags = FLAG_VOIDED;
         _acct.outstandingCoins -= uint64(d.coins);
         emit VoucherVoided(tokenId, holder, d.coins);
     }
@@ -479,11 +525,7 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
     // Admin
     // ------------------------------------------------------------------
 
-    function setURI(string memory newuri) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        _setURI(newuri);
-    }
-
-    /// @notice Step 1/2 — queue an emergency USDC withdrawal. Limited to freeLiquidity(): USDC owed to
+    /// @notice Step 1/2 — queue an emergency credit withdrawal. Limited to freeLiquidity(): credit owed to
     ///         voucher holders can never be withdrawn.
     function initiateEmergencyWithdrawal(uint256 amount, address to) external onlyRole(DEFAULT_ADMIN_ROLE) {
         require(to != address(0), "Zero recipient");
@@ -505,7 +547,7 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
 
         delete pendingWithdrawal;
 
-        usdcToken.safeTransfer(p.to, p.amount);
+        creditToken.safeTransfer(p.to, p.amount);
         emit EmergencyWithdrawal(p.to, p.amount);
         emit EmergencyWithdrawalExecuted(p.to, p.amount);
     }
@@ -519,8 +561,24 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
         emit EmergencyWithdrawalCancelled(p.to, p.amount);
     }
 
+    /// @notice Fully on-chain metadata: data:application/json;base64 with an inline SVG. No external URL,
+    ///         and no setter: metadata always reflects contract state. Reverts for unminted ids.
+    /// @dev Coins and credit value are the amounts at mint; Status says whether they are still redeemable.
     function uri(uint256 tokenId) public view override returns (string memory) {
-        return super.uri(tokenId);
+        uint8 status = statusOf(tokenId);
+        if (status == STATUS_NONE) revert InvalidToken(tokenId);
+        VoucherData memory d = _vouchers[tokenId];
+        return renderer.tokenURI(
+            VoucherRenderer.Voucher({
+                tokenId: tokenId,
+                coins: d.coins,
+                creditCents: uint256(d.coins) * 100 / COINS_PER_CREDIT,
+                mintedAt: d.mintedAt,
+                gameType: gameType[tokenId],
+                recordHash: _recordHashes[tokenId],
+                status: status
+            })
+        );
     }
 
     function supportsInterface(bytes4 interfaceId)
@@ -538,14 +596,21 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
 
     /// @dev Frozen/quarantined tokens cannot be transferred. Mints (from == 0) and burns (to == 0:
     ///      redeem checks frozen itself; void requires frozen) pass through. Transfers of healthy tokens
-    ///      remain allowed while paused so users keep custody.
-    function _update(address from, address to, uint256[] memory ids, uint256[] memory values) internal override {
+    ///      remain allowed while paused so users keep custody. Zero-value transfers are rejected: anyone
+    ///      could otherwise emit TransferSingle for a voucher they do not hold and mislead an indexer.
+    function _update(address from, address to, uint256[] memory ids, uint256[] memory values)
+        internal
+        override
+        onlyLocalChain
+    {
+        // First, so OpenZeppelin's own length and balance checks apply before values[i] is read.
+        super._update(from, to, ids, values);
         if (from != address(0) && to != address(0)) {
             for (uint256 i; i < ids.length; ++i) {
+                if (values[i] == 0) revert ZeroValueTransfer();
                 if (isFrozen(ids[i])) revert TokenIsFrozen(ids[i]);
             }
         }
-        super._update(from, to, ids, values);
     }
 
     function _isFrozen(uint256 tokenId, uint8 flags) private view returns (bool) {
@@ -556,7 +621,7 @@ contract NFTProxyVoucher is ERC1155, AccessControlDefaultAdminRules, Pausable, R
 
     function _freeze(uint256 tokenId) private {
         VoucherData storage d = _vouchers[tokenId];
-        if (d.coins == 0) revert InvalidToken(tokenId);
+        if (d.coins == 0 || d.flags & FLAG_CLOSED != 0) revert InvalidToken(tokenId);
         if (d.flags & FLAG_FROZEN != 0) return;
         d.flags |= FLAG_FROZEN;
         d.frozenAt = uint40(block.timestamp);
