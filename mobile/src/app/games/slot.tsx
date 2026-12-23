@@ -2,7 +2,7 @@ import { FEATURE_OPTIONS } from "@/components/slot/slotMath";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { commitmentFor, fairStatus } from "@/services/commitment";
 import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
-import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Animated, {
   Easing,
@@ -153,9 +153,8 @@ export default function SlotScreen() {
   const win = useWindowDimensions();
   // JS-side insets (same commit as first layout) instead of native SafeAreaView padding,
   // which lagged a frame and let the header sit under the status bar on mount.
-  const rawInsets = useSafeAreaInsets();
-  const insetTop = rawInsets.top || initialWindowMetrics?.insets.top || 0;
-  const insetBottom = rawInsets.bottom || initialWindowMetrics?.insets.bottom || 0;
+  // The top inset is 0 on phones: the demo ribbon above already covers the notch.
+  const { top: insetTop, bottom: insetBottom } = useSafeAreaInsets();
   const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
   const openBuy = useUiStore((s) => s.openBuy);
   const openConnect = useUiStore((s) => s.openConnect);
