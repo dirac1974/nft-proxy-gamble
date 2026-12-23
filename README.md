@@ -56,6 +56,7 @@ cd mobile && npm test
 cd demo && npm run test:api      # full loop against a running demo
 cd demo && npm run test:browser  # the same loop through the real web app
 EDGE=1 npm run test:browser      # again at the smallest and largest sizes, reduced motion on
+npm run test:keyboard            # again with no mouse or touch
 ```
 
 ## Before anything real

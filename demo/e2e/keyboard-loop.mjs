@@ -1,0 +1,51 @@
+// The web app with no mouse or touch: sign up, licence checks, buy, spin, play roulette and cash out using only
+// Tab, Shift+Tab, Enter, Space and Escape. Every control on the way must be reachable and show a visible focus ring.
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+const BASE = process.env.DEMO_URL ?? "http://localhost:3000";
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
+const noRing = new Set();
+const focused = () => page.evaluate(() => {
+  const e = document.activeElement; if (!e || e === document.body) return null;
+  const s = getComputedStyle(e), r = e.getBoundingClientRect();
+  return { id: e.dataset.testid ?? "", label: e.getAttribute("aria-label") ?? e.textContent?.slice(0, 40), ring: (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== "none", seen: r.width > 0 && r.bottom > 0 && r.top < innerHeight };
+});
+// Tab until the wanted control has focus, then press a key on it.
+async function go(id, key = "Enter", max = 140) {
+  await page.locator(`[data-testid="${id}"]:visible`).last().waitFor({ timeout: 20_000 });
+  const trail = [];
+  for (let i = 0; i < max; i++) {
+    const f = await focused();
+    if (f?.id === id) { assert.ok(f.seen, `${id} has focus but is off screen`); if (!f.ring) noRing.add(id); if (key) await page.keyboard.press(key); return; }
+    trail.push(f?.id || f?.label || "-");
+    await page.keyboard.press("Tab");
+  }
+  throw new Error(`${id} cannot be reached with Tab. Last stops: ${trail.slice(-12).join(" > ")}`);
+}
+const enabled = (id) => page.locator(`[data-testid="${id}"]:not([aria-disabled="true"]):visible`).last().waitFor({ timeout: 25_000 });
+const t = Date.now(); let code = 0;
+try {
+  await page.goto(BASE);
+  for (const id of ["age-yes", "onboarding-skip", "topbar-connect", "create-demo-wallet", "lobby-compliance", "compliance-age", "compliance-region-DEMO-A", "compliance-identity", "compliance-done", "buy-coins-button"]) await go(id);
+  await page.locator('[data-testid="coin-pack-5000"]:visible').waitFor();
+  await page.waitForTimeout(400); // the sheet takes keys once its opening animation has finished
+  await page.keyboard.press("Escape");
+  await page.locator('[data-testid="coin-pack-5000"]:visible').waitFor({ state: "hidden" });
+  await go("buy-coins-button"); await go("coin-pack-5000");
+  await page.waitForFunction(() => /5,?000/.test([...document.querySelectorAll('[data-testid="balance-amount"]')].map((e) => e.textContent).join()));
+  console.log("ok   sign up, checks, Escape closes a sheet, buy");
+  await go("featured-slot"); await enabled("slot-spin"); await go("slot-spin", "Space");
+  await page.getByText("Fairness verified").last().waitFor({ timeout: 30_000 });
+  console.log("ok   slot");
+  await page.goto(BASE); await go("tile-roulette"); await go("bet-number-17"); await go("roulette-spin");
+  await page.locator('[data-testid="roulette-net"]:visible').waitFor({ timeout: 30_000 });
+  console.log("ok   roulette");
+  await page.goto(BASE); await go("tab-wallet"); await go("cashout-button"); await go("cashout-confirm"); await go("cashout-view-wallet");
+  await page.locator('[data-testid^="voucher-open-"]:visible').first().waitFor({ timeout: 45_000 });
+  console.log("ok   cash out");
+  if (noRing.size) throw new Error(`No visible focus ring on: ${[...noRing].join(", ")}`);
+} catch (e) { code = 1; console.log(`FAIL ${String(e.message).split("\n").slice(0, 4).join("\n     ")}`); await page.screenshot({ path: "e2e/shots/keyboard-FAILED.png" }).catch(() => {}); }
+await browser.close();
+console.log(code ? "FAILED" : "PASS", `${Math.round((Date.now() - t) / 1000)}s`);
+process.exit(code);
