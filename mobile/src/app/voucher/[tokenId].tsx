@@ -63,6 +63,9 @@ function Artwork({ image }: { image: string }) {
 }
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "Start of account");
+// Display only. The raw values are in the token's JSON.
+const readable = (v: string) =>
+  v === "wallet-cashout" ? "Wallet cash-out" : /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(v) ? when(v) : v;
 const signed = (n: number) => `${n > 0 ? "+" : ""}${formatCoins(n)}`;
 
 function RecordView({ record }: { record: PlayRecord }) {
@@ -118,6 +121,7 @@ export default function VoucherScreen() {
   const { isDesktop } = useLayout();
   const insets = useSafeAreaInsets();
   const [showJson, setShowJson] = useState(false);
+  const [acted, setActed] = useState(false);
 
   const read = () => readVoucher(BigInt(tokenId!), (address as `0x${string}` | null) ?? null);
   const chain = useQuery({ queryKey: ["voucher", tokenId, "chain", address], queryFn: read, enabled: !!tokenId });
@@ -160,18 +164,20 @@ export default function VoucherScreen() {
           </View>
         )}
         {c.metadata?.attributes.map((a) => (
-          <Row key={a.trait_type} label={a.trait_type} value={String(a.value)} mono={String(a.value).startsWith("0x")} />
+          <Row key={a.trait_type} label={a.trait_type} value={readable(String(a.value))} mono={String(a.value).startsWith("0x")} />
         ))}
         <Row label="Token" value={`#${tokenId}`} />
         <Row label="Contract" value={contract ?? ""} mono />
       </Panel>
-      {c.status === "live" && c.held && (
+      {((c.status === "live" && c.held) || acted) && (
         <Panel title="Redeem or send">
-          <AppText variant="bodySmall">
-            Redeeming burns the voucher and pays {formatCredits(c.coinBalance)} credits from this casino. They have no monetary
-            value.
-          </AppText>
-          <VoucherActions tokenId={tokenId!} coins={c.coinBalance || originalCoins} />
+          {c.status === "live" && c.held && (
+            <AppText variant="bodySmall">
+              Redeeming burns the voucher and pays {formatCredits(c.coinBalance)} credits from this casino. They have no
+              monetary value.
+            </AppText>
+          )}
+          <VoucherActions tokenId={tokenId!} coins={c.coinBalance || originalCoins} onStart={() => setActed(true)} />
         </Panel>
       )}
     </>

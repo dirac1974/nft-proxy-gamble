@@ -1,0 +1,69 @@
+# The installed phone app against the real local stack. The same flow drives the Android emulator and the iOS simulator:
+#   maestro test demo/e2e/phone-loop.yaml
+appId: com.example.aurumdemo
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil: { visible: { id: "age-yes" }, timeout: 120000 }
+- takeScreenshot: 01-age
+- tapOn: { id: "age-yes" }
+- tapOn: { id: "onboarding-skip" }
+- tapOn: { id: "topbar-connect" }
+- tapOn: { id: "create-demo-wallet" }
+- extendedWaitUntil: { visible: { id: "lobby-compliance" }, timeout: 60000 }
+- takeScreenshot: 02-lobby
+
+# An unlicensed region is refused, a licensed one passes.
+- tapOn: { id: "lobby-compliance" }
+- tapOn: { id: "compliance-age" }
+- scrollUntilVisible: { element: { id: "compliance-region-DEMO-X" } }
+- tapOn: { id: "compliance-region-DEMO-X" }
+- scrollUntilVisible: { element: { id: "compliance-region-blocked" } }
+- takeScreenshot: 03-unlicensed-region
+- tapOn: { id: "compliance-region-DEMO-A" }
+- scrollUntilVisible: { element: { id: "compliance-identity" }, direction: UP }
+- tapOn: { id: "compliance-identity" }
+- scrollUntilVisible: { element: { id: "compliance-done" } }
+- tapOn: { id: "compliance-done" }
+
+- tapOn: { id: "buy-coins-button" }
+- scrollUntilVisible: { element: { id: "coin-pack-5000" } }
+- tapOn: { id: "coin-pack-5000" }
+- extendedWaitUntil: { visible: ".*5,000.*", timeout: 60000 }
+
+- scrollUntilVisible: { element: { id: "tile-blackjack" } }
+- tapOn: { id: "tile-blackjack" }
+- tapOn: { id: "chip-25" }
+- tapOn: { id: "bj-deal" }
+# A hand may offer insurance, may give the player a turn, or may settle at once on a blackjack.
+- extendedWaitUntil: { visible: { id: "bj-insurance-no|bj-stand|bj-result-0" }, timeout: 30000 }
+- tapOn: { id: "bj-insurance-no", optional: true }
+- tapOn: { id: "bj-stand", enabled: true, optional: true }
+- extendedWaitUntil: { visible: { id: "bj-result-0" }, timeout: 30000 }
+- takeScreenshot: 04-blackjack
+
+- launchApp # signed in and funded after a restart
+- extendedWaitUntil: { visible: { id: "featured-slot" }, timeout: 60000 }
+- tapOn: { id: "featured-slot" }
+- extendedWaitUntil: { visible: { id: "slot-spin" }, timeout: 30000 }
+- tapOn: { id: "slot-spin" }
+- extendedWaitUntil: { visible: ".*Fairness verified.*", timeout: 60000 }
+- takeScreenshot: 05-slot
+
+- launchApp
+- extendedWaitUntil: { visible: { id: "tab-wallet" }, timeout: 60000 }
+- tapOn: { id: "tab-wallet" }
+- tapOn: { id: "cashout-button" }
+- scrollUntilVisible: { element: { id: "cashout-confirm" } }
+- takeScreenshot: 06-cash-out
+- tapOn: { id: "cashout-confirm" }
+- extendedWaitUntil: { visible: { id: "cashout-view-wallet" }, timeout: 60000 }
+- tapOn: { id: "cashout-view-wallet" }
+- extendedWaitUntil: { visible: { id: "voucher-open-.*" }, timeout: 60000 }
+- takeScreenshot: 07-wallet
+- tapOn: { id: "voucher-open-.*" }
+- scrollUntilVisible: { element: { id: "verify-record" }, timeout: 60000 }
+- tapOn: { id: "verify-record" }
+- scrollUntilVisible: { element: { id: "verify-result-ok" }, timeout: 60000 }
+- takeScreenshot: 08-voucher-verified

@@ -232,10 +232,11 @@ jobs:
         run: |
           npm start > "$RUNNER_TEMP/demo.log" 2>&1 &
           for i in $(seq 180); do curl -fsS http://localhost:3000/demo/config >/dev/null 2>&1 && break; sleep 2; done
-          npm run test:api && npm run test:browser || { tail -200 "$RUNNER_TEMP/demo.log"; exit 1; }
+          # Both tests sign people in from one address. The pause lets the sign-in rate limit (per minute) reset.
+          npm run test:api && sleep 61 && npm run test:browser && sleep 61 && EDGE=1 npm run test:browser || { tail -200 "$RUNNER_TEMP/demo.log"; exit 1; }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: browser-test-screenshots
-          path: demo/e2e/shots
+          path: demo/e2e/shots*
           if-no-files-found: ignore

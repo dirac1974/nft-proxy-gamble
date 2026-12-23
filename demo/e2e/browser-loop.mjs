@@ -1,0 +1,222 @@
+// The whole demo through the real web app in a real browser, against the real local stack.
+// Three people at three screen sizes, side by side. Each plays every game, cashes out, verifies the record on the
+// page and sends the voucher to the next person, who redeems it. Screenshots go to e2e/shots.
+// EDGE=1 repeats it at the smallest and largest supported sizes with the system's reduced-motion setting on.
+import assert from "node:assert/strict";
+import { mkdirSync, rmSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+const BASE = process.env.DEMO_URL ?? "http://localhost:3000";
+const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), process.env.EDGE === "1" ? "shots-edge" : "shots");
+rmSync(SHOTS, { recursive: true, force: true });
+mkdirSync(SHOTS, { recursive: true });
+
+const EDGE = process.env.EDGE === "1";
+const PEOPLE = EDGE ? [
+  { name: "small-phone", viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  { name: "landscape-tablet", viewport: { width: 1180, height: 820 }, hasTouch: true },
+  { name: "large-desktop", viewport: { width: 1920, height: 1080 } },
+] : [
+  { name: "phone", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  { name: "tablet", viewport: { width: 820, height: 1180 } },
+  { name: "desktop", viewport: { width: 1440, height: 900 } },
+];
+const NOISE = [/^Failed to load resource/ /* the response listener reports these, with the server's reason */, /expo-av.*deprecated/i, /navigate.*deprecat/i, /"shadow\*" style props are deprecated/i, /pointerEvents is deprecated/i];
+
+const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
+
+class Person {
+  constructor(cfg) { Object.assign(this, cfg); this.problems = []; this.count = { n: 0 }; this.staleSeeds = { n: 0 }; }
+  async open() {
+    const options = this;
+    this.ctx = await browser.newContext({ viewport: options.viewport, hasTouch: options.hasTouch, isMobile: options.isMobile, deviceScaleFactor: options.deviceScaleFactor, reducedMotion: EDGE ? "reduce" : "no-preference" });
+    await this.newPage();
+    await this.page.goto(BASE);
+  }
+  async newPage() {
+    const { problems } = this;
+    this.page = await this.ctx.newPage();
+    this.page.setDefaultTimeout(20_000);
+    this.page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
+    this.page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !NOISE.some((r) => r.test(m.text()))) problems.push(`console ${m.type()}: ${m.text().slice(0, 300)}`); });
+    this.page.on("response", async (r) => {
+      if (r.status() < 400) return;
+      const code = await r.json().then((b) => b.code ?? b.error?.code ?? JSON.stringify(b).slice(0, 120), () => "no JSON");
+      // Two tabs share one seed chain, so one can find its commitment already used. The app must refetch and carry on.
+      if (r.status() === 409 && code === "SEED_COMMITMENT_STALE") this.staleSeeds.n++;
+      else problems.push(`HTTP ${r.status()} ${code} ${new URL(r.url()).pathname}`);
+    });
+    this.page.on("request", (r) => { if (!r.url().startsWith(BASE) && !/^(data|blob):/.test(r.url())) problems.push(`request left the demo: ${r.url()}`); });
+  }
+  // A second tab signed in to the same account.
+  async tab() { const t = Object.create(this); await t.newPage(); return t; }
+  // Screens stay mounted under others in React Navigation, so always act on the visible copy.
+  el(id) { return this.page.locator(`[data-testid="${id}"]:visible`).last(); }
+  async tap(id, opts) { await this.el(id).click(opts); }
+  async see(id, timeout) { await this.el(id).waitFor({ state: "visible", timeout }); return this.el(id); }
+  async visible(id, ms = 1500) { return this.el(id).waitFor({ state: "visible", timeout: ms }).then(() => true, () => false); }
+  /** Waits until one of these is on screen and usable, and says which. Earlier names win. */
+  async firstEnabled(...ids) {
+    const usable = (id) => `[data-testid="${id}"]:not([aria-disabled="true"]):visible`;
+    await this.page.locator(ids.map(usable).join(", ")).first().waitFor();
+    for (const id of ids) if (await this.page.locator(usable(id)).count()) return id;
+    return this.firstEnabled(...ids);
+  }
+  async shot(label) { await this.page.waitForTimeout(350); await this.page.screenshot({ path: path.join(SHOTS, `${this.name}-${String(++this.count.n).padStart(2, "0")}-${label}.png`) }); }
+  async lobby() { await this.page.goto(BASE); await this.see("lobby-scroll"); }
+
+  async start() {
+    await this.open();
+    await this.shot("age");
+    await this.tap("age-yes");
+    if (await this.visible("onboarding-skip")) { await this.shot("onboarding"); await this.tap("onboarding-skip"); }
+    await this.see("demo-ribbon");
+    await this.tap("topbar-connect");
+    await this.shot("create-wallet");
+    await this.tap("create-demo-wallet");
+    await this.see("lobby-compliance");
+    await this.shot("lobby");
+    await this.tap("lobby-compliance");
+    await this.tap("compliance-age");
+    await this.tap("compliance-region-DEMO-X");
+    await this.see("compliance-region-blocked");
+    await this.shot("unlicensed-region");
+    await this.tap("compliance-region-DEMO-A");
+    await this.tap("compliance-identity");
+    await this.tap("compliance-done");
+    await this.tap("buy-coins-button");
+    await this.shot("buy");
+    await this.tap("coin-pack-5000");
+    await this.page.waitForFunction(() => /5,?000/.test([...document.querySelectorAll('[data-testid="balance-amount"]')].map((e) => e.textContent).join()), null, { timeout: 20_000 });
+  }
+
+  async open_(tile) { await this.lobby(); await this.tap(tile); }
+
+  // Two tabs at once, so the account's shared seed chain and balance are contested as well.
+  async play() {
+    const second = await this.tab();
+    await Promise.all([this.playCards(), second.playNumbers()]);
+    await second.noOverflow();
+    await second.page.close();
+  }
+  async playCards() {
+    await this.open_("featured-slot");
+    await this.see("slot-spin");
+    for (let i = 0; i < 2; i++) { await this.spinSlot(); }
+    await this.shot("slot");
+    await this.open_("tile-video-poker");
+    await this.tap("deal-button");
+    await this.see("draw-button");
+    await this.tap("hold-0");
+    await this.shot("video-poker");
+    await this.tap("draw-button");
+    await this.see("deal-button");
+    await this.shot("video-poker-result");
+    await this.open_("tile-blackjack");
+    await this.tap("chip-25");
+    await this.tap("bj-deal");
+    // A hand may offer insurance, may give the player a turn, or may settle at once on a blackjack.
+    for (let next = ""; next !== "bj-result-0";) {
+      next = await this.firstEnabled("bj-result-0", "bj-insurance-no", "bj-stand");
+      if (next === "bj-result-0") break;
+      if (next === "bj-stand") await this.shot("blackjack");
+      await this.tap(next);
+      await this.page.waitForFunction((id) => { const e = [...document.querySelectorAll(`[data-testid="${id}"]`)].pop(); return !e || !e.offsetParent || e.getAttribute("aria-disabled") === "true"; }, next);
+    }
+    await this.shot("blackjack-result");
+  }
+  async playNumbers() {
+    await this.open_("tile-roulette");
+    await this.tap("bet-number-17");
+    await this.shot("roulette");
+    await this.tap("roulette-spin");
+    await this.see("roulette-net");
+    await this.shot("roulette-result");
+    for (const [tile, label] of [["tile-keno", "keno"], ["tile-keno-quad", "keno-quad"]]) {
+      await this.open_(tile);
+      if (await this.visible("keno-coach-skip")) await this.tap("keno-coach-skip");
+      await this.tap((await this.visible("keno-qp-all", 800)) ? "keno-qp-all" : "keno-qp");
+      await this.tap("keno-play");
+      await this.see("keno-result-banner");
+      await this.shot(label);
+    }
+  }
+  async spinSlot() {
+    const done = this.page.waitForResponse((r) => r.url().endsWith("/slots/spin") && r.request().method() === "POST");
+    await this.tap("slot-spin");
+    const { feature } = await (await done).json();
+    if (feature?.triggered) { await this.tap(`slot-option-${feature.defaultOption}`); await this.see("slot-fg-outro", 60_000); await this.lobby(); await this.tap("featured-slot"); }
+    await this.page.waitForFunction(() => { const b = [...document.querySelectorAll('[data-testid="slot-spin"]')].pop(); return b && b.getAttribute("aria-disabled") !== "true"; });
+    await this.page.waitForTimeout(400);
+  }
+
+  async cashOut() {
+    await this.lobby();
+    await this.tap("tab-wallet");
+    this.address = await this.page.evaluate(() => Object.values(localStorage).join().match(/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/)?.[0]);
+    assert.ok(this.address, "the demo wallet has an address");
+    await this.tap("cashout-button");
+    await this.see("cashout-path");
+    await this.shot("cash-out");
+    await this.tap("cashout-confirm");
+    await this.tap("cashout-view-wallet");
+    const row = this.page.locator('[data-testid^="voucher-open-"]:visible').first();
+    await row.waitFor({ timeout: 45_000 });
+    this.token = (await row.getAttribute("data-testid")).replace("voucher-open-", "");
+    await this.shot("wallet");
+    await row.click();
+    await this.tap("verify-record");
+    await this.see("verify-result-ok");
+    await this.shot("voucher-verified");
+  }
+
+  async sendTo(other) {
+    await this.tap(`transfer-${this.token}`);
+    await this.el("transfer-address-input").fill(other.address);
+    await this.shot("transfer");
+    await this.tap("transfer-confirm");
+    await this.see("transfer-done");
+    await this.shot("transfer-done");
+  }
+  async redeemReceived(token) {
+    await this.lobby();
+    await this.tap("tab-wallet");
+    await this.tap(`voucher-open-${token}`, { timeout: 45_000 });
+    await this.tap(`redeem-${token}`);
+    if (await this.visible("confirm-yes", 1500)) await this.tap("confirm-yes");
+    await this.see("redeem-done");
+    await this.shot("redeemed");
+    await this.lobby();
+    await this.tap("tab-profile");
+    await this.shot("profile");
+  }
+  async noOverflow() {
+    const wide = await this.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(wide <= 1, `${this.name}: page scrolls sideways by ${wide}px`);
+  }
+}
+
+const t = Date.now();
+const people = PEOPLE.map((p) => new Person(p));
+const step = async (label, fn) => {
+  const r = await Promise.allSettled(people.map(fn));
+  const bad = r.flatMap((x, i) => (x.status === "rejected" ? [[people[i], x.reason]] : []));
+  for (const [p, e] of bad) { await p.shot(`FAILED-${label}`).catch(() => {}); console.log(`FAIL ${p.name} at ${label}: ${String(e.message).split("\n").slice(0, 6).join("\n     ")}`); }
+  if (bad.length) throw new Error(`${label} failed`);
+  console.log(`ok   ${label} (${Math.round((Date.now() - t) / 1000)}s)`);
+};
+let code = 0;
+try {
+  await step("sign up, licence checks, buy", (p) => p.start());
+  await step("play all games", async (p) => { await p.play(); await p.noOverflow(); });
+  await step("cash out and verify", (p) => p.cashOut());
+  await step("send voucher", (p, i) => p.sendTo(people[(i + 1) % people.length]));
+  await step("redeem received voucher", (p, i) => p.redeemReceived(people[(i + people.length - 1) % people.length].token));
+  for (const p of people) for (const x of new Set(p.problems)) { console.log(`FAIL ${p.name}: ${x}`); code = 1; }
+} catch (e) { console.log(e.message); code = 1; for (const p of people) for (const x of new Set(p.problems)) console.log(`note ${p.name}: ${x}`); }
+await browser.close();
+console.log(`stale seed commitments recovered from: ${people.reduce((n, p) => n + p.staleSeeds.n, 0)}`);
+console.log(code ? "FAILED" : "PASS", `${Math.round((Date.now() - t) / 1000)}s`);
+process.exit(code);

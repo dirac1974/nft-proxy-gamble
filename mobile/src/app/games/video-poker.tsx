@@ -7,6 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fonts, motion, spacing } from "@/theme";
+import { TABLET_WIDTH } from "@/components/layout/useLayout";
 import { AppText, Button, CARD_RATIO, EmptyState, FairnessBadge, PlayingCard, Toast, haptic, type FairnessState, type ToastTone } from "@/components/ui";
 import { WinOverlay } from "@/components/WinOverlay";
 import { useRgBlock } from "@/components/shell/RgBlockNotice";
@@ -134,7 +135,7 @@ export default function VideoPokerScreen() {
 
   const { width: screenW } = useWindowDimensions();
   const [bodyH, setBodyH] = useState<number | null>(null);
-  const { cardWidth, rowHeight } = cabinetLayout(Math.min(screenW, CABINET_MAX_W), bodyH, PAYTABLES[variant].length, screenW >= 1024 ? 150 : 96);
+  const { cardWidth, rowHeight } = cabinetLayout(Math.min(screenW, CABINET_MAX_W), bodyH, PAYTABLES[variant].length, screenW >= TABLET_WIDTH ? 150 : 96);
 
   // ---- DEAL chains start-session → deal: a fresh seed commitment for every hand ----
   const dealMutation = useMutation({

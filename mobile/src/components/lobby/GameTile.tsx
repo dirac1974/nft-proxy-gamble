@@ -62,8 +62,9 @@ export function GameTile({ game, onPress }: GameTileProps) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { ...shadows.e1 },
+  wrap: { flexGrow: 1, ...shadows.e1 }, // tiles in a row share the tallest one's height
   tile: {
+    flexGrow: 1,
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: palette.surface,

@@ -12,7 +12,7 @@ import { C } from "./artKit";
 export const SlotBackdrop = memo(function SlotBackdrop({ width, height, sceneTop = 0 }: { width: number; height: number; sceneTop?: number }) {
   const uid = useSvgId();
   const glowR = Math.min(width, height) * 0.16;
-  const moonY = sceneTop > 0 ? sceneTop + glowR * 0.45 : height * 0.07;
+  const moonY = sceneTop > 0 ? sceneTop + glowR * 1.02 : height * 0.07;
   const stars = [
     [0.08, 0.06], [0.22, 0.14], [0.36, 0.04], [0.55, 0.1], [0.68, 0.03], [0.9, 0.12], [0.14, 0.3], [0.82, 0.26], [0.45, 0.22],
   ];

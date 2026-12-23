@@ -4,7 +4,6 @@ import { roulettePaysMatch } from "@/services/payouts";
 import { useLayout } from "@/components/layout/useLayout";
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import Animated, {
   Easing,
   FadeIn,
@@ -82,7 +81,6 @@ const BANNER_MS = 300;
 const HISTORY_KEEP = 100;
 const COLOR_NAME = { red: "Red", black: "Black", green: "Green" } as const;
 const DEFAULT_HINT = "Tap a number · tap a line to split · tap a corner for four";
-const NBRS_TIP_KEY = "roulette.nbrsTip.v1";
 const NBRS_A11Y_OFF = "Neighbours bets, off. When on, tapping a number also bets the two pockets either side of it on the wheel";
 const NBRS_A11Y_ON = "Neighbours bets, on. Tapping a number bets it plus the two pockets either side of it on the wheel";
 // Dark enough that the board doesn't show through the travelling wheel.
@@ -128,7 +126,6 @@ export default function RouletteScreen() {
   const [lastFair, setLastFair] = useState<FairSpin | null>(null);
   const [sheet, setSheet] = useState<"fair" | "rules" | "stats" | null>(null);
   const [layout, setLayout] = useState({ w: 0, h: 0, bandY: 0, boardH: 0 });
-  const [nbrsTip, setNbrsTip] = useState(false);
 
   const wheelRef = useRef<RouletteWheelHandle>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -196,23 +193,6 @@ export default function RouletteScreen() {
       void playVoice("vo_place_bets");
     }
   }, [sessionState]);
-
-  // One-time explainer for the "Nbrs" control.
-  useEffect(() => {
-    let alive = true;
-    AsyncStorage.getItem(NBRS_TIP_KEY)
-      .then((v) => {
-        if (alive && v !== "done") setNbrsTip(true);
-      })
-      .catch(() => null);
-    return () => {
-      alive = false;
-    };
-  }, []);
-  const dismissNbrsTip = useCallback(() => {
-    setNbrsTip(false);
-    AsyncStorage.setItem(NBRS_TIP_KEY, "done").catch(() => null);
-  }, []);
 
   // --- wheel expand / collapse ---------------------------------------------
   const expand = useSharedValue(0);
@@ -589,29 +569,13 @@ export default function RouletteScreen() {
               a11yLabel={neighbours ? NBRS_A11Y_ON : NBRS_A11Y_OFF}
               sound="ui_toggle"
               onPress={() => {
-                if (nbrsTip) dismissNbrsTip();
                 setNeighbours((v) => !v);
-                setHint(neighbours ? DEFAULT_HINT : "Neighbours on · tap a number for it + 2 either side");
+                setHint(neighbours ? DEFAULT_HINT : "Neighbours on · tap a number to bet it + 2 either side on the wheel");
               }}
               active={neighbours}
               disabled={spinning}
               testID="roulette-neighbours"
             />
-            {nbrsTip && !spinning ? (
-              <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)} style={styles.tip}>
-                <Pressable
-                  onPress={dismissNbrsTip}
-                  accessibilityRole="button"
-                  accessibilityLabel="Neighbours tip. Nbrs bets a number plus the two pockets either side of it on the wheel. Tap to dismiss"
-                  testID="roulette-nbrs-tip"
-                >
-                  <AppText style={styles.tipTitle}>Nbrs · Neighbours</AppText>
-                  <AppText style={styles.tipBody}>Bets a number + the 2 pockets either side of it on the wheel (5 chips).</AppText>
-                  <AppText style={styles.tipDismiss}>Got it</AppText>
-                </Pressable>
-                <View style={styles.tipArrow} />
-              </Animated.View>
-            ) : null}
           </View>
         </View>
         <View style={styles.actionRow}>
@@ -804,34 +768,6 @@ const styles = StyleSheet.create({
   },
   lastMedalText: { fontFamily: fonts.heavy, fontSize: 16, color: palette.ivory, fontVariant: ["tabular-nums"] },
   resultTitle: { fontFamily: fonts.display, fontSize: 15, color: palette.text, letterSpacing: 0.4 },
-  tip: {
-    position: "absolute",
-    right: 0,
-    bottom: 64,
-    width: 200,
-    padding: spacing.sm,
-    borderRadius: 10,
-    backgroundColor: "rgba(7,9,15,0.96)",
-    borderWidth: 1,
-    borderColor: palette.gold,
-    zIndex: 10,
-    elevation: 10,
-  },
-  tipTitle: { fontFamily: fonts.bold, fontSize: 12, color: palette.goldLight },
-  tipBody: { fontFamily: fonts.medium, fontSize: 11, lineHeight: 15, color: palette.text, marginTop: 2 },
-  tipDismiss: { fontFamily: fonts.bold, fontSize: 11, color: palette.gold, marginTop: 6, alignSelf: "flex-end" },
-  tipArrow: {
-    position: "absolute",
-    bottom: -6,
-    right: 18,
-    width: 10,
-    height: 10,
-    backgroundColor: "rgba(7,9,15,0.96)",
-    borderRightWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: palette.gold,
-    transform: [{ rotate: "45deg" }],
-  },
   boardArea: { flex: 1 },
   status: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 6 },
   hint: { flex: 1, color: palette.goldLight, opacity: 0.85 },

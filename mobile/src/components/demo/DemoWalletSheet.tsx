@@ -33,8 +33,10 @@ export function DemoWalletSheet({ visible, onClose }: { visible: boolean; onClos
     setBusy(true);
     setError(null);
     try {
-      await signIn();
+      // Before, not after: signing in starts the balance and licence requests, and clearing the cache then would
+      // drop them in flight and leave the lobby without data until the next poll.
       qc.clear();
+      await signIn();
       onClose();
     } catch (e) {
       setError(friendlyError(e instanceof Error ? e.message : String(e)));

@@ -41,6 +41,7 @@ import {
   type Shown,
   type Step,
 } from "@/components/blackjack/bjLogic";
+import { TABLET_WIDTH } from "@/components/layout/useLayout";
 import { useDealTimeline } from "@/components/blackjack/useDealTimeline";
 import { CardFan, type FanCard } from "@/components/blackjack/CardFan";
 import { HandValueBadge } from "@/components/blackjack/HandValueBadge";
@@ -69,10 +70,10 @@ const PRINT_MIN_H = 96;
 
 // Card width from the table height measured in the betting layout (the tallest footer),
 // so cards grow ~30% on tall phones and never resize mid-round.
-export function blackjackCardWidth(tableH: number | null, compact: boolean): number {
+export function blackjackCardWidth(tableH: number | null, compact: boolean, maxCard = 88): number {
   if (!tableH) return compact ? 56 : 64;
   const w = (tableH - TABLE_FIXED_H - PRINT_MIN_H) / (2 * CARD_RATIO);
-  return Math.round(Math.max(52, Math.min(88, w)));
+  return Math.round(Math.max(52, Math.min(maxCard, w)));
 }
 
 export default function BlackjackScreen() {
@@ -125,7 +126,7 @@ function BlackjackTable() {
   const compact = screenH < 760;
   const [tableH, setTableH] = useState<number | null>(null);
   const [printH, setPrintH] = useState<number | null>(null);
-  const bigCard = blackjackCardWidth(tableH, compact);
+  const bigCard = blackjackCardWidth(tableH, compact, screenW >= TABLET_WIDTH ? 132 : 88);
   const reduceMotion = useSettingsStore((s) => s.reduceMotion);
   const openBuy = useUiStore((s) => s.openBuy);
   const { data: balanceData } = useQuery({ queryKey: ["balance"], queryFn: balanceApi.get });

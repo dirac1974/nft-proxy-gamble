@@ -20,7 +20,9 @@ async function otherNetwork(forkUrl?: string): Promise<EthereumProvider> {
   const hardhat = {
     ...hre.config.networks.hardhat,
     chainId: OTHER_CHAIN_ID,
-    forking: forkUrl ? { enabled: true, url: forkUrl, httpHeaders: {} } : undefined,
+    // Pin the block. By default Hardhat forks some blocks behind the head, so whether this contract existed yet
+    // depended on how many blocks earlier test files had mined, and their order differs between Windows and Linux.
+    forking: forkUrl ? { enabled: true, url: forkUrl, httpHeaders: {}, blockNumber: await ethers.provider.getBlockNumber() } : undefined,
   };
   return createProvider(
     { ...hre.config, networks: { ...hre.config.networks, hardhat } } as typeof hre.config,

@@ -78,7 +78,7 @@ export default function KenoScreen() {
   const quad = mode === "quad";
 
   const qc = useQueryClient();
-  const { isDesktop } = useLayout();
+  const { isDesktop, width: screenW } = useLayout();
   const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
   const openBuy = useUiStore((s) => s.openBuy);
   const openConnect = useUiStore((s) => s.openConnect);
@@ -711,7 +711,7 @@ export default function KenoScreen() {
               <AppText style={styles.qpCountLabel}>SPOTS</AppText>
               <AppText style={styles.qpCountText}>{qpCount}</AppText>
             </Pressable>
-            <Ctl icon="shuffle" label="Quick Pick" onPress={onQuickPick} disabled={locked} testID="keno-qp" flex />
+            <Ctl icon="shuffle" label={quad && screenW < 480 ? (screenW < 380 ? "" : "Pick") : "Quick Pick"} a11y="Quick Pick" onPress={onQuickPick} disabled={locked} testID="keno-qp" flex />
             <Ctl
               icon="backspace-outline"
               label="Clear"

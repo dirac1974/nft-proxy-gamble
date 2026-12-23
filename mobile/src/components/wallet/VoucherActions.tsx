@@ -11,8 +11,12 @@ import { palette, spacing } from "@/theme";
 
 type TxStatus = "idle" | "pending" | "redeemed" | "sent" | "failed";
 
-/** Redeem with the casino, or send to another demo wallet. Both are on-chain transactions. */
-export function VoucherActions({ tokenId, coins, onChanged }: { tokenId: string; coins: number; onChanged?: () => void }) {
+/**
+ * Redeem with the casino, or send to another demo wallet. Both are on-chain transactions.
+ * `onStart` fires before either one. The parent must keep this mounted from then on: the voucher stops being
+ * "ready" the moment it succeeds, and unmounting here would take the confirmation away with it.
+ */
+export function VoucherActions({ tokenId, coins, onStart }: { tokenId: string; coins: number; onStart: () => void }) {
   const [status, setStatus] = useState<TxStatus>("idle");
   const [transferOpen, setTransferOpen] = useState(false);
   const qc = useQueryClient();
@@ -22,10 +26,10 @@ export function VoucherActions({ tokenId, coins, onChanged }: { tokenId: string;
     await Promise.all(
       [["nfts"], ["voucher", tokenId]].map((queryKey) => qc.invalidateQueries({ queryKey })),
     );
-    onChanged?.();
   };
 
   const redeem = async () => {
+    onStart();
     setStatus("pending");
     try {
       await redeemVoucher(BigInt(tokenId));
@@ -38,6 +42,7 @@ export function VoucherActions({ tokenId, coins, onChanged }: { tokenId: string;
   };
 
   const send = async (to: string) => {
+    onStart();
     await transferVoucher(BigInt(tokenId), to as Address);
     setStatus("sent");
     await changed();

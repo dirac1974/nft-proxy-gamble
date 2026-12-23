@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -11,6 +11,7 @@ import { VoucherActions } from "./VoucherActions";
 
 export function VoucherCard({ item }: { item: Voucher }) {
   const status = voucherDisplayStatus(item.mintStatus, item.status);
+  const [acted, setActed] = useState(false);
   const credits = formatCredits(item.coinBalance);
   const date = new Date(item.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
@@ -53,7 +54,9 @@ export function VoucherCard({ item }: { item: Voucher }) {
           {status === "failed" && <AppText variant="bodySmall">This voucher couldn't be minted.</AppText>}
           {status === "refunded" && <AppText variant="bodySmall">It couldn't be minted, so the coins went back to your balance.</AppText>}
           {item.statusError && <AppText variant="bodySmall">{item.statusError.message}</AppText>}
-          {status === "ready" && item.tokenId != null && <VoucherActions tokenId={item.tokenId} coins={item.coinBalance} />}
+          {(status === "ready" || acted) && item.tokenId != null && (
+            <VoucherActions tokenId={item.tokenId} coins={item.coinBalance} onStart={() => setActed(true)} />
+          )}
           {item.tokenId != null && status !== "gone" && (
             <Button
               label="View record and verify"

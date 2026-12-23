@@ -60,3 +60,5 @@ contracts/deployments/*.local.json
 # Demo stack runtime data
 demo/.data/
 demo/e2e/shots/
+demo/e2e/shots-edge/
+phone-results/
