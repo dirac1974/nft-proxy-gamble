@@ -149,6 +149,7 @@ jobs:
         with:
           name: android-play
           path: phone-results
+          include-hidden-files: true # Maestro keeps its screenshots under .maestro
           if-no-files-found: ignore
 
   ios-play:
@@ -180,4 +181,5 @@ jobs:
         with:
           name: ios-play
           path: phone-results
+          include-hidden-files: true # Maestro keeps its screenshots under .maestro
           if-no-files-found: ignore

@@ -19,7 +19,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { playVoice } from "@/services/soundService";
 import { AppText, Button, ChipGraphic, CoinIcon, PlayingCard } from "@/components/ui";
 import { BRAND, DEMO_NOTICE } from "@/config/brand";
-import { ModalRibbon } from "@/components/demo/DemoRibbon";
+import { ModalRoot } from "@/components/demo/DemoRibbon";
 import { fonts, gradients, palette, radius, spacing } from "@/theme";
 
 export const JURISDICTION_DECLARATION =
@@ -186,6 +186,7 @@ export function FirstRunFlow() {
 
   return (
     <Modal visible={visible} animationType="fade" statusBarTranslucent onRequestClose={() => undefined}>
+      <ModalRoot>
       <View style={styles.root}>
         <LinearGradient colors={gradients.screen} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={styles.flex} edges={["top", "bottom"]}>
@@ -245,8 +246,8 @@ export function FirstRunFlow() {
 
           {step === "onboarding" && <Onboarding onDone={finish} />}
         </SafeAreaView>
-        <ModalRibbon />
       </View>
+      </ModalRoot>
     </Modal>
   );
 }

@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { palette, radius, spacing } from "@/theme";
 import { AppText } from "./AppText";
-import { ModalRibbon } from "@/components/demo/DemoRibbon";
+import { ModalRoot } from "@/components/demo/DemoRibbon";
 import { useLayout } from "@/components/layout/useLayout";
 
 interface SheetProps {
@@ -43,6 +43,7 @@ export function Sheet({
       statusBarTranslucent
       onRequestClose={dismissable ? onClose : undefined}
     >
+      <ModalRoot>
       <View style={[styles.root, isWide && styles.rootWide]} testID={testID}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -92,8 +93,8 @@ export function Sheet({
           )}
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </View>
-        <ModalRibbon />
       </View>
+      </ModalRoot>
     </Modal>
   );
 }

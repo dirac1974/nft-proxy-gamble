@@ -13,6 +13,7 @@ import { evaluateHand } from "@/components/videopoker/handEval";
 jest.mock("react-native-reanimated", () => require("react-native-reanimated/mock"));
 jest.mock("expo-blur", () => ({ BlurView: () => null }));
 jest.mock("react-native-safe-area-context", () => ({
+  SafeAreaProvider: ({ children }: { children: unknown }) => children,
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 

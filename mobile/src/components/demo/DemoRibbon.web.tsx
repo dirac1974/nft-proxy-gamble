@@ -1,4 +1,5 @@
 import React from "react";
+import { StyleSheet, View } from "react-native";
 import { createPortal } from "react-dom";
 import { DEMO_RIBBON } from "@/config/brand";
 import { fonts, palette } from "@/theme";
@@ -41,6 +42,7 @@ export function DemoRibbon() {
   );
 }
 
-export function ModalRibbon() {
-  return null;
+/** The bar above already covers modals, and browsers have no notch to avoid. */
+export function ModalRoot({ children }: { children: React.ReactNode }) {
+  return <View style={StyleSheet.absoluteFill}>{children}</View>;
 }

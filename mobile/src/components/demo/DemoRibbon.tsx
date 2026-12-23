@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { SafeAreaInsetsContext } from "react-native-safe-area-context";
+import { SafeAreaInsetsContext, SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
 import { DEMO_RIBBON } from "@/config/brand";
 import { fonts, palette } from "@/theme";
 
@@ -25,8 +25,22 @@ export function DemoRibbon() {
   return <Bar top={useTopInset()} />;
 }
 
-/** Native modals are drawn above the app, so each one carries its own copy. */
-export function ModalRibbon() {
+const METRICS = initialWindowMetrics ?? { frame: { x: 0, y: 0, width: 0, height: 0 }, insets: { top: 0, right: 0, bottom: 0, left: 0 } };
+
+/**
+ * The outermost element of every native Modal. A modal covers the whole display, so it measures its own safe area
+ * (screens inherit one that starts below the ribbon, with no top inset) and carries its own copy of the ribbon.
+ */
+export function ModalRoot({ children }: { children: React.ReactNode }) {
+  return (
+    <SafeAreaProvider initialMetrics={METRICS}>
+      {children}
+      <ModalRibbon />
+    </SafeAreaProvider>
+  );
+}
+
+function ModalRibbon() {
   const top = useTopInset();
   return (
     <View style={styles.overlay} pointerEvents="none">
