@@ -1,0 +1,204 @@
+{
+ "hashes": {
+  "backend/src/services/videoPoker.ts": "194f083747086fa1",
+  "backend/src/services/pokerVariants.ts": "3053aa8ef1fedc9d",
+  "backend/src/services/blackjack.ts": "246f9f2b5fe47df0",
+  "backend/src/services/roulette.ts": "0d3799abe1c22725",
+  "backend/src/services/keno.ts": "a83605c5c48a47cc",
+  "backend/src/services/slots.ts": "f0b6ed281aa9c3d9",
+  "backend/src/services/serverSeedChain.ts": "53b5c7a68b63765b",
+  "mobile/src/services/provablyFair.ts": "1877960c3844a49b",
+  "mobile/src/services/kenoFair.ts": "751855ebe349fdc4",
+  "mobile/src/services/slotFair.ts": "633aad5c7226f918",
+  "mobile/src/components/videopoker/handEval.ts": "57d1da9874800793",
+  "mobile/src/components/videopoker/pokerData.ts": "adf7c9a181ac913e",
+  "mobile/src/components/slot/slotMath.ts": "4e12f899002406d4",
+  "mobile/src/components/keno/kenoModel.ts": "ac0ddb789246d367",
+  "mobile/src/components/blackjack/bjLogic.ts": "ce52e9d1d67d8490",
+  "mobile/src/components/roulette/rouletteModel.ts": "26cc12057ff2880d"
+ },
+ "legalBets": 157,
+ "coverOrPayoutMismatches": 0,
+ "groupsTested": 81495,
+ "legalityMismatches": 0,
+ "clientMismatches": 0,
+ "clientTapIllegalBets": 0,
+ "spins": 20000000,
+ "chi": 41.50899609999999,
+ "chiZ": 0.6972486035410234,
+ "serialChiZ": 1.9027615577751087,
+ "worstPocketZ": 2.4083197473665923,
+ "clientSpinBad": 0,
+ "clientSpinsChecked": 500000,
+ "sim": [
+  {
+   "type": "straight",
+   "bets": 37,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.02702702702702703,
+   "sd": 5.837837837837839,
+   "firstBetSimRtp": 0.9724734,
+   "se": 0.00130538022470258,
+   "z": -0.3827030343490972,
+   "meanAllBetsRtp": 0.972972972972973
+  },
+  {
+   "type": "split",
+   "bets": 60,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.05405405405405406,
+   "sd": 4.07023796692253,
+   "firstBetSimRtp": 0.9715923,
+   "se": 0.0009101328778639317,
+   "z": -1.5170015352192106,
+   "meanAllBetsRtp": 0.9729311700000001
+  },
+  {
+   "type": "corner",
+   "bets": 23,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.10810810810810811,
+   "sd": 2.794652098315798,
+   "firstBetSimRtp": 0.9723483,
+   "se": 0.0006249032065296549,
+   "z": -0.9996315692506033,
+   "meanAllBetsRtp": 0.9729052826086956
+  },
+  {
+   "type": "street",
+   "bets": 14,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.08108108108108109,
+   "sd": 3.275515115144458,
+   "firstBetSimRtp": 0.971805,
+   "se": 0.0007324274458791059,
+   "z": -1.5946603032756668,
+   "meanAllBetsRtp": 0.9728250857142857
+  },
+  {
+   "type": "line",
+   "bets": 11,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.16216216216216217,
+   "sd": 2.2115970319436524,
+   "firstBetSimRtp": 0.9720822,
+   "se": 0.000494528130226278,
+   "z": -1.8012584492725103,
+   "meanAllBetsRtp": 0.9730526181818182
+  },
+  {
+   "type": "red",
+   "bets": 1,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.4864864864864865,
+   "sd": 0.9996347031841584,
+   "firstBetSimRtp": 0.973247,
+   "se": 0.00022352511489876035,
+   "z": 1.2259339499772068,
+   "meanAllBetsRtp": 0.973247
+  },
+  {
+   "type": "black",
+   "bets": 1,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.4864864864864865,
+   "sd": 0.9996347031841584,
+   "firstBetSimRtp": 0.9727267,
+   "se": 0.00022352511489876035,
+   "z": -1.1017686897712342,
+   "meanAllBetsRtp": 0.9727267
+  },
+  {
+   "type": "odd",
+   "bets": 1,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.4864864864864865,
+   "sd": 0.9996347031841584,
+   "firstBetSimRtp": 0.9730493,
+   "se": 0.00022352511489876035,
+   "z": 0.3414695796557321,
+   "meanAllBetsRtp": 0.9730493
+  },
+  {
+   "type": "even",
+   "bets": 1,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.4864864864864865,
+   "sd": 0.9996347031841584,
+   "firstBetSimRtp": 0.9729244,
+   "se": 0.00022352511489876035,
+   "z": -0.21730431944975964,
+   "meanAllBetsRtp": 0.9729244
+  },
+  {
+   "type": "low",
+   "bets": 1,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.4864864864864865,
+   "sd": 0.9996347031841584,
+   "firstBetSimRtp": 0.9728387,
+   "se": 0.00022352511489876035,
+   "z": -0.6007064263624119,
+   "meanAllBetsRtp": 0.9728387
+  },
+  {
+   "type": "high",
+   "bets": 1,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.4864864864864865,
+   "sd": 0.9996347031841584,
+   "firstBetSimRtp": 0.973135,
+   "se": 0.00022352511489876035,
+   "z": 0.7248716865678876,
+   "meanAllBetsRtp": 0.973135
+  },
+  {
+   "type": "dozen",
+   "bets": 3,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.32432432432432434,
+   "sd": 1.4043655196504412,
+   "firstBetSimRtp": 0.97271475,
+   "se": 0.0003140256767195203,
+   "z": -0.8222989141225664,
+   "meanAllBetsRtp": 0.97298685
+  },
+  {
+   "type": "column",
+   "bets": 3,
+   "exact": [
+    "36/37"
+   ],
+   "hit": 0.32432432432432434,
+   "sd": 1.4043655196504412,
+   "firstBetSimRtp": 0.9736803,
+   "se": 0.0003140256767195203,
+   "z": 2.2524496544873096,
+   "meanAllBetsRtp": 0.97298685
+  }
+ ]
+}

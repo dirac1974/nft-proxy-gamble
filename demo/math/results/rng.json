@@ -1,0 +1,68 @@
+{
+ "hashes": {
+  "backend/src/services/videoPoker.ts": "194f083747086fa1",
+  "backend/src/services/pokerVariants.ts": "3053aa8ef1fedc9d",
+  "backend/src/services/blackjack.ts": "246f9f2b5fe47df0",
+  "backend/src/services/roulette.ts": "0d3799abe1c22725",
+  "backend/src/services/keno.ts": "a83605c5c48a47cc",
+  "backend/src/services/slots.ts": "f0b6ed281aa9c3d9",
+  "backend/src/services/serverSeedChain.ts": "53b5c7a68b63765b",
+  "mobile/src/services/provablyFair.ts": "1877960c3844a49b",
+  "mobile/src/services/kenoFair.ts": "751855ebe349fdc4",
+  "mobile/src/services/slotFair.ts": "633aad5c7226f918",
+  "mobile/src/components/videopoker/handEval.ts": "57d1da9874800793",
+  "mobile/src/components/videopoker/pokerData.ts": "adf7c9a181ac913e",
+  "mobile/src/components/slot/slotMath.ts": "4e12f899002406d4",
+  "mobile/src/components/keno/kenoModel.ts": "ac0ddb789246d367",
+  "mobile/src/components/blackjack/bjLogic.ts": "ce52e9d1d67d8490",
+  "mobile/src/components/roulette/rouletteModel.ts": "26cc12057ff2880d"
+ },
+ "moduloBias": {
+  "worstN": 312,
+  "relativeBiasUpperBound": 2.6944845891894667e-75,
+  "slotAndKeno": "32-bit rejection sampling: zero bias given uniform digests"
+ },
+ "rejectionLimitBad": 0,
+ "kenoFirstTwoOrdered": {
+  "distinct": 6320,
+  "expected": 6320,
+  "allOnce": true
+ },
+ "chain": {
+  "sequential": 20000,
+  "concurrentGroupsOf4": 1000,
+  "duplicateSeeds": 0,
+  "hashMismatches": 0,
+  "continuityBreaks": 0,
+  "retriesExhausted": 0
+ },
+ "clientSeedEffect": {
+  "N": 20000,
+  "sameNumber": 552,
+  "expected": 540.5405405405405,
+  "z": 0.49968879203849453
+ },
+ "separatorRejected": {
+  "chain": true,
+  "keno": true,
+  "slots": true,
+  "newline": true
+ },
+ "tamper": {
+  "rouletteWrongNumberCaught": true,
+  "wrongHashCaught": true,
+  "kenoSwappedOrderCaught": true,
+  "slotHonestAccepted": true,
+  "slotChangedStopCaught": true,
+  "slotWrongMultiplierCaught": true,
+  "slotMissingMultiplierAccepted": true,
+  "slotTruncatedFeatureAccepted": true,
+  "slotWrongPayoutAccepted": true,
+  "blackjackForgedHitCardsAccepted": true
+ },
+ "lateCommitGrinding": {
+  "rounds": 2000,
+  "redBetWins": 0,
+  "clientSaysVerified": 2000
+ }
+}

@@ -1,15 +1,15 @@
 # Game Rules - 9/6 Jacks or Better Video Poker
 
 ## Overview
-Standard single-hand video poker. Player bets 1 to 5 coins per hand. Goal: Make the best 5-card poker hand according to the paytable. Higher bets scale payouts linearly (except some royals in real casinos, here fixed for simplicity).
+Standard single-hand video poker. Player bets 1 to 5 coins per hand. Goal: Make the best 5-card poker hand according to the paytable. Payouts scale with the bet, except the royal flush, which pays 800x at the 5-coin bet.
 
-**House Edge / RTP**: ~0.46% house edge (99.54% RTP) - one of the best player odds in casino games. Perfect for our "entertainment + collectible" positioning.
+**RTP with optimal play**: 99.54% at a 5-coin bet; 98.37% at 1 to 4 coins, because the 800x royal needs 5 coins. Verified in `demo/math/RESULTS.md`.
 
 ## Paytable (9/6 Jacks or Better)
 
 | Hand              | Payout (per 1 coin bet) | 5 Coin Bet Example |
 |-------------------|--------------------------|--------------------|
-| Royal Flush      | 250                     | 1,250             |
+| Royal Flush      | 250 (800 at 5 coins)    | 4,000             |
 | Straight Flush   | 50                      | 250               |
 | Four of a Kind   | 25                      | 125               |
 | Full House       | 9                       | 45                |
@@ -20,7 +20,7 @@ Standard single-hand video poker. Player bets 1 to 5 coins per hand. Goal: Make 
 | Jacks or Better  | 1                       | 5                 |
 | Nothing          | 0                       | 0                 |
 
-**Note**: Payouts are multiplied by coins bet. Royal Flush on 5 coins often has bonus in real VP (4000+), but here we use 250x for simplicity and predictability. Can be upgraded later to progressive.
+**Note**: Payouts are multiplied by coins bet.
 
 ## Hand Rankings (Standard Poker)
 1. Royal Flush: A-K-Q-J-10 same suit
@@ -117,8 +117,7 @@ HTTP 400.
 4. The app **verifies** on-device that `keccak256(serverSeed) == serverSeedHash`
    and that the number recomputes from the seeds. A failed check is shown as a
    red "verification FAILED" banner.
-5. Winnings can be cashed out to an on-chain USDC voucher via the normal
-   `/game/cashout` path (100 coins = 1 USDC).
+5. Winnings can be cashed out to a demo voucher from the wallet (100 coins = 1.00 DEMO, no real value).
 
 One spin per session: after the seed is revealed a new session must be started
 for the next spin (prevents outcome prediction — see `docs/PROVABLY_FAIR.md`).
@@ -133,7 +132,7 @@ start with `{ variant: "jacks-or-better" | "bonus-poker" | "deuces-wild" }`
 (default Jacks or Better). Only hand evaluation + paytable differ
 (`backend/src/services/pokerVariants.ts`). Royal pays 800× on a 5-coin max bet.
 
-## Bonus Poker (`bonus-poker-8-5`, ~99.2% EV)
+## Bonus Poker (`bonus-poker-8-5`, RTP 99.17% at 5 coins, 97.93% at 1 to 4)
 Jacks-or-Better ranks, but four-of-a-kind is split by rank:
 
 | Hand | × bet |
@@ -150,7 +149,7 @@ Jacks-or-Better ranks, but four-of-a-kind is split by rank:
 | Two Pair | 2 |
 | Jacks or Better | 1 |
 
-## Deuces Wild (`deuces-wild-nsud`, "Not So Ugly", ~99.7% EV)
+## Deuces Wild (`deuces-wild-nsud`, "Not So Ugly", RTP 99.73% at 5 coins, 98.50% at 1 to 4)
 All four **2s are wild** and stand in for any card. Minimum paying hand is three
 of a kind. A 21… (blackjack aside) a royal made with a wild is a *Wild Royal*; a
 royal with no wild is a *Natural Royal*.
@@ -178,8 +177,8 @@ Provably fair identically to Jacks or Better — reproduce the deck from the rev
 ## Overview
 Standard casino blackjack against the dealer. Provably fair: the entire shoe is
 a committed permutation derived from `(serverSeed, clientSeed)`, revealed at the
-end of the round so the player can reproduce every card. House edge ≈ **0.5%**
-with basic strategy (6 decks, dealer hits soft 17, blackjack pays 3:2, double on
+end of the round so the player can reproduce every card. House edge **0.62%**
+(RTP 99.38%) with basic strategy on even bets; odd bets return less because 3:2 is rounded down (6 decks, dealer hits soft 17, blackjack pays 3:2, double on
 any two, split to 4 hands, split aces one card).
 
 Game type id: `blackjack-6deck-h17-1-0`. Engine: `backend/src/services/blackjack.ts`.
@@ -213,7 +212,7 @@ Game type id: `blackjack-6deck-h17-1-0`. Engine: `backend/src/services/blackjack
    is done, then the dealer plays and the round **settles**.
 4. On settle the server reveals `serverSeed` + `numDecks`; the app reproduces the shoe
    and verifies the dealt cards (`verifyBlackjackDeal`). A failed check shows a red banner.
-5. Winnings credit to the coin balance; cash out via `/game/cashout` (100 coins = 1 USDC).
+5. Winnings credit to the coin balance; cash out from the wallet (100 coins = 1.00 DEMO, no real value).
 
 One round per session: the revealed seed can never be re-dealt (outcome-prediction
 defense — the same C-1 class rule as video poker and roulette).
