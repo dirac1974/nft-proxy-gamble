@@ -8,7 +8,7 @@ module.exports = {
     version: "0.3.0",
     orientation: "portrait",
     icon: "./assets/icon.png",
-    userInterfaceStyle: "dark", // Android needs expo-system-ui for this; it also darkens the navigation bar
+    userInterfaceStyle: "dark", // Android needs expo-system-ui for this, and withDarkFromStart for its navigation bar
     scheme: "aurumdemo",
     splash: {
       image: "./assets/splash.png",
@@ -49,7 +49,7 @@ module.exports = {
       backgroundColor: "#07090F",
       themeColor: "#07090F",
     },
-    plugins: ["expo-router", "expo-secure-store", "./plugins/withLocalCleartext"],
+    plugins: ["expo-router", "expo-secure-store", "./plugins/withLocalCleartext", "./plugins/withDarkFromStart"],
     experiments: {
       typedRoutes: true,
     },
