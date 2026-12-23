@@ -59,7 +59,9 @@ export function ComplianceSheet({ visible, onClose }: { visible: boolean; onClos
   const regions = useDemoStore((s) => s.config?.regions) ?? [];
   const qc = useQueryClient();
   const status = useCompliance(visible);
+  // One queue, in the order pressed. Switching the choices off during a save would silently drop a quick press.
   const run = useMutation({
+    scope: { id: "compliance" },
     mutationFn: ({ step, region }: { step: ComplianceStep; region?: string }) => complianceApi.simulate(step, region),
     onSuccess: async () => {
       haptic("select");
@@ -67,7 +69,6 @@ export function ComplianceSheet({ visible, onClose }: { visible: boolean; onClos
     },
   });
   const s = status.data;
-  const busy = run.isPending;
   const complete = !!s && s.identity && s.age && s.regionLicensed;
 
   return (
@@ -91,12 +92,12 @@ export function ComplianceSheet({ visible, onClose }: { visible: boolean; onClos
         <>
           <StepCard index={1} title="Identity check (simulated)" body="Stands in for ID verification." done={s.identity} testID="compliance-step-identity">
             {!s.identity && (
-              <Button label="Simulate identity check" size="sm" variant="secondary" disabled={busy} onPress={() => run.mutate({ step: "identity" })} testID="compliance-identity" />
+              <Button label="Simulate identity check" size="sm" variant="secondary" onPress={() => run.mutate({ step: "identity" })} testID="compliance-identity" />
             )}
           </StepCard>
           <StepCard index={2} title="Age check (simulated)" body="Stands in for proof that you are 18 or older." done={s.age} testID="compliance-step-age">
             {!s.age && (
-              <Button label="Simulate age check" size="sm" variant="secondary" disabled={busy} onPress={() => run.mutate({ step: "age" })} testID="compliance-age" />
+              <Button label="Simulate age check" size="sm" variant="secondary" onPress={() => run.mutate({ step: "age" })} testID="compliance-age" />
             )}
           </StepCard>
           <StepCard index={3} title="Region check (simulated)" body="Pick a fictional region. Only licensed regions can play." done={s.regionLicensed} testID="compliance-step-region">
@@ -107,9 +108,8 @@ export function ComplianceSheet({ visible, onClose }: { visible: boolean; onClos
                   <Pressable
                     key={r.code}
                     onPress={() => run.mutate({ step: "region", region: r.code })}
-                    disabled={busy}
                     accessibilityRole="radio"
-                    accessibilityState={{ checked: selected, disabled: busy }}
+                    accessibilityState={{ checked: selected }}
                     accessibilityLabel={r.name}
                     testID={`compliance-region-${r.code}`}
                     style={[styles.region, selected && (r.licensed ? styles.regionOk : styles.regionNo)]}

@@ -27,7 +27,15 @@ const enabled = (id) => page.locator(`[data-testid="${id}"]:not([aria-disabled="
 const t = Date.now(); let code = 0;
 try {
   await page.goto(BASE);
-  for (const id of ["age-yes", "onboarding-skip", "topbar-connect", "create-demo-wallet", "lobby-compliance", "compliance-age", "compliance-region-DEMO-A", "compliance-identity", "compliance-done", "buy-coins-button"]) await go(id);
+  for (const id of ["age-yes", "onboarding-skip", "topbar-connect", "create-demo-wallet", "lobby-compliance"]) await go(id);
+  // Choose a region while the age check is still being saved: a quick press must not be dropped.
+  await page.route("**/compliance/simulate", async (r) => { await new Promise((ok) => setTimeout(ok, 500)); await r.continue(); });
+  await go("compliance-region-DEMO-A", null);
+  await page.evaluate(() => document.querySelector('[data-testid="compliance-age"]').click());
+  await page.waitForTimeout(100);
+  await page.keyboard.press("Enter");
+  await page.locator('[data-testid="compliance-step-region"]:visible', { hasText: "Passed" }).waitFor({ timeout: 8000 });
+  for (const id of ["compliance-identity", "compliance-done", "buy-coins-button"]) await go(id);
   await page.locator('[data-testid="coin-pack-5000"]:visible').waitFor();
   // The sheet takes keys once its opening animation has finished, which a slow machine stretches.
   for (let i = 0; ; i++) {
