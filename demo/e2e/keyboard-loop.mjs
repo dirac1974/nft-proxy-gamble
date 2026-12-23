@@ -1,4 +1,4 @@
-// The web app with no mouse or touch: sign up, licence checks, buy, spin, play roulette and cash out using only
+// The web app with no mouse or touch: sign up, licence checks, buy, spin, play the tables and the derby, and cash out using only
 // Tab, Shift+Tab, Enter, Space and Escape. Every control on the way must be reachable and show a visible focus ring.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
@@ -29,9 +29,13 @@ try {
   await page.goto(BASE);
   for (const id of ["age-yes", "onboarding-skip", "topbar-connect", "create-demo-wallet", "lobby-compliance", "compliance-age", "compliance-region-DEMO-A", "compliance-identity", "compliance-done", "buy-coins-button"]) await go(id);
   await page.locator('[data-testid="coin-pack-5000"]:visible').waitFor();
-  await page.waitForTimeout(400); // the sheet takes keys once its opening animation has finished
-  await page.keyboard.press("Escape");
-  await page.locator('[data-testid="coin-pack-5000"]:visible').waitFor({ state: "hidden" });
+  // The sheet takes keys once its opening animation has finished, which a slow machine stretches.
+  for (let i = 0; ; i++) {
+    await page.waitForTimeout(400);
+    await page.keyboard.press("Escape");
+    if (await page.locator('[data-testid="coin-pack-5000"]:visible').waitFor({ state: "hidden", timeout: 800 }).then(() => true, () => false)) break;
+    assert.ok(i < 8, "Escape does not close the buy sheet");
+  }
   await go("buy-coins-button"); await go("coin-pack-5000");
   await page.waitForFunction(() => /5,?000/.test([...document.querySelectorAll('[data-testid="balance-amount"]')].map((e) => e.textContent).join()));
   console.log("ok   sign up, checks, Escape closes a sheet, buy");
@@ -41,6 +45,11 @@ try {
   await page.goto(BASE); await go("tile-roulette"); await go("bet-number-17"); await go("roulette-spin");
   await page.locator('[data-testid="roulette-net"]:visible').waitFor({ timeout: 30_000 });
   console.log("ok   roulette");
+  await page.goto(BASE); await go("tile-baccarat"); await go("baccarat-bet-player"); await go("baccarat-deal");
+  await page.locator('[data-testid="baccarat-net"]:visible').waitFor({ timeout: 30_000 });
+  await page.goto(BASE); await go("tile-derby"); await enabled("derby-bet-win-3"); await go("derby-bet-win-3"); await go("derby-start");
+  await page.locator('[data-testid="derby-net"]:visible').waitFor({ timeout: 30_000 });
+  console.log("ok   baccarat, derby");
   await page.goto(BASE); await go("tab-wallet"); await go("cashout-button"); await go("cashout-confirm"); await go("cashout-view-wallet");
   await page.locator('[data-testid^="voucher-open-"]:visible').first().waitFor({ timeout: 45_000 });
   console.log("ok   cash out");

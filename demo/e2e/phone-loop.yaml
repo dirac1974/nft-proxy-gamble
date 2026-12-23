@@ -44,6 +44,26 @@ appId: com.example.aurumdemo
 - extendedWaitUntil: { visible: { id: "bj-result-0" }, timeout: 30000 }
 - takeScreenshot: 04-blackjack
 
+- launchApp
+- extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
+- scrollUntilVisible: { element: { id: "tile-baccarat" }, centerElement: true }
+- tapOn: { id: "tile-baccarat" }
+- extendedWaitUntil: { visible: { id: "baccarat-bet-banker" }, timeout: 30000 }
+- tapOn: { id: "baccarat-bet-banker" }
+- tapOn: { id: "baccarat-deal" }
+- extendedWaitUntil: { visible: { id: "baccarat-net" }, timeout: 30000 }
+- takeScreenshot: 04b-baccarat
+
+- launchApp
+- extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
+- scrollUntilVisible: { element: { id: "tile-derby" }, centerElement: true }
+- tapOn: { id: "tile-derby" }
+- extendedWaitUntil: { visible: { id: "derby-bet-win-2", enabled: true }, timeout: 30000 }
+- tapOn: { id: "derby-bet-win-2" }
+- tapOn: { id: "derby-start" }
+- extendedWaitUntil: { visible: { id: "derby-result" }, timeout: 60000 }
+- takeScreenshot: 04c-derby
+
 - launchApp # signed in and funded after a restart
 - extendedWaitUntil: { visible: { id: "featured-slot" }, timeout: 60000 }
 - tapOn: { id: "featured-slot" }

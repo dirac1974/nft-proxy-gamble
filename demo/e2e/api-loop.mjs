@@ -22,7 +22,7 @@ const provider = new JsonRpcProvider(`${BASE}/rpc`, net, { staticNetwork: net, b
 const VOUCHER = [
   "function redeem(uint256)", "function safeTransferFrom(address,address,uint256,uint256,bytes)",
   "function balanceOf(address,uint256) view returns (uint256)", "function coinBalance(uint256) view returns (uint256)",
-  "function recordHashOf(uint256) view returns (bytes32)", "function statusOf(uint256) view returns (uint8)", "function uri(uint256) view returns (string)",
+  "function recordHashOf(uint256) view returns (bytes32)", "function playSummaryOf(uint256) view returns (bytes32)", "function statusOf(uint256) view returns (uint8)", "function uri(uint256) view returns (string)",
 ];
 const credit = new Contract(cfg.creditAddress, ["function balanceOf(address) view returns (uint256)"], provider);
 
@@ -87,7 +87,18 @@ const GAMES = {
     const r = await p.post("/slots/spin", { sessionId, betLevel: 1 });
     if (r.feature.triggered) await p.post("/slots/feature", { sessionId, option: r.feature.defaultOption });
   },
+  baccarat: async (p) => {
+    const { sessionId } = await start(p, "/baccarat/start-session");
+    await p.post("/baccarat/play", { sessionId, bets: [{ type: "banker", amount: 10 }, { type: "tie", amount: 1 }] });
+  },
+  derby: async (p) => {
+    const { sessionId, weights } = await start(p, "/derby/start-session");
+    const favourite = weights.indexOf(Math.max(...weights)) + 1;
+    await p.post("/derby/play", { sessionId, bets: [{ type: "win", horses: [favourite], amount: 10 }] });
+  },
 };
+
+const GAME_NAMES = { "video-poker": "Video poker", blackjack: "Blackjack", roulette: "Roulette", keno: "Keno", slot: "Slot", baccarat: "Baccarat", derby: "Horse racing" };
 
 async function until(what, fn, ms = 45_000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(500)) { const v = await fn(); if (v) return v; }
@@ -136,6 +147,11 @@ async function loop(name, games) {
   assert.ok(!canonical.toLowerCase().includes(p.wallet.address.slice(2).toLowerCase()), "record must not contain the wallet");
   const meta = JSON.parse(Buffer.from((await p.voucher.uri(v.tokenId)).split(",")[1], "base64").toString());
   assert.match(meta.description, /no monetary value/i);
+  // What was played is in the token's own metadata, on chain, and equals the record.
+  const trait = Object.fromEntries(meta.attributes.map((a) => [a.trait_type, a.value]));
+  assert.deepEqual([trait.Coins, trait["Rounds played"], trait["Coins staked"], trait["Coins won"], trait["Record hash"]], [coins, record.totals.rounds, record.totals.staked, record.totals.won, recordHash]);
+  assert.deepEqual(trait["Games played"].split(", ").sort(), games.map((g) => GAME_NAMES[g]).sort());
+  assert.equal(BigInt(await p.voucher.playSummaryOf(v.tokenId)) >> 224n, BigInt(record.totals.rounds));
 
   // Transfer to a second wallet, which redeems. Neither wallet ever holds gas money.
   const friend = new Player(`${name}-friend`);
@@ -158,7 +174,7 @@ for (const method of ["hardhat_setBalance", "evm_mine", "eth_sendTransaction", "
 const t = Date.now();
 const results = await Promise.allSettled([
   // Four players, not one per game: sign-in is limited to 10 requests a minute per address and each needs two.
-  loop("cards", ["video-poker", "blackjack"]), loop("numbers", ["roulette", "keno"]), loop("slot", ["slot"]), loop("mixed", Object.keys(GAMES)),
+  loop("cards", ["video-poker", "blackjack", "baccarat"]), loop("numbers", ["roulette", "keno", "derby"]), loop("slot", ["slot"]), loop("mixed", Object.keys(GAMES)),
 ]);
 for (const r of results) console.log(r.status === "fulfilled" ? `PASS ${r.value}` : `FAIL ${r.reason.stack}`);
 console.log(`${Math.round((Date.now() - t) / 1000)}s`);

@@ -126,6 +126,15 @@ class Person {
       await this.page.waitForFunction((id) => { const e = [...document.querySelectorAll(`[data-testid="${id}"]`)].pop(); return !e || !e.offsetParent || e.getAttribute("aria-disabled") === "true"; }, next);
     }
     await this.shot("blackjack-result");
+    await this.open_("tile-baccarat");
+    await this.tap("chip-25");
+    await this.tap("baccarat-bet-banker");
+    await this.tap("baccarat-bet-tie");
+    await this.shot("baccarat");
+    await this.tap("baccarat-deal");
+    await this.see("baccarat-net");
+    await this.closeBigWin();
+    await this.shot("baccarat-result");
   }
   async playNumbers() {
     await this.open_("tile-roulette");
@@ -142,13 +151,36 @@ class Person {
       await this.see("keno-result-banner");
       await this.shot(label);
     }
+    await this.open_("tile-derby");
+    await this.tap("derby-bet-win-1");
+    await this.shot("derby");
+    await this.tap("derby-kind-quinella");
+    await this.tap("derby-bet-quinella-1-2");
+    await this.shot("derby-quinella");
+    await this.tap("derby-kind-exacta");
+    await this.tap("derby-bet-exacta-2-1");
+    await this.tap("derby-start");
+    await this.page.waitForTimeout(3500);
+    await this.shot("derby-racing");
+    await this.see("derby-result");
+    await this.closeBigWin();
+    await this.shot("derby-result");
+    await this.tap("derby-next");
+  }
+  /** A win of five times the bet opens a notice over the table. It closes on a tap, or by itself. */
+  async closeBigWin() {
+    const notice = this.page.getByText("Tap to continue").last();
+    if (!(await notice.waitFor({ timeout: 1200 }).then(() => true, () => false))) return;
+    await notice.click({ timeout: 2000 }).catch(() => {});
+    await notice.waitFor({ state: "hidden" });
   }
   async spinSlot() {
     const done = this.page.waitForResponse((r) => r.url().endsWith("/slots/spin") && r.request().method() === "POST");
     await this.tap("slot-spin");
     const { feature } = await (await done).json();
     if (feature?.triggered) { await this.tap(`slot-option-${feature.defaultOption}`); await this.see("slot-fg-outro", 60_000); await this.lobby(); await this.tap("featured-slot"); }
-    await this.page.waitForFunction(() => { const b = [...document.querySelectorAll('[data-testid="slot-spin"]')].pop(); return b && b.getAttribute("aria-disabled") !== "true"; });
+    // A big win holds the reels until it is tapped away.
+    if ((await this.firstEnabled("slot-bigwin", "slot-spin")) === "slot-bigwin") { await this.tap("slot-bigwin"); await this.firstEnabled("slot-spin"); }
     await this.page.waitForTimeout(400);
   }
 
