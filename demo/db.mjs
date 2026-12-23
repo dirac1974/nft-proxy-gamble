@@ -1,5 +1,5 @@
 // Self-contained Postgres for the demo and for local tests. No install, no admin rights.
-//   node db.mjs [--port 5432] [--dir .data/pg]
+//   node db.mjs [--port 5432] [--dir .data/pg] [--with-parent]
 // Creates the nftp role plus the demo and test databases, then stays in the foreground.
 import EmbeddedPostgres from "embedded-postgres";
 import { existsSync } from "node:fs";
@@ -53,7 +53,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const db = await startDb({ port, dir: path.resolve(here, arg("--dir", ".data/pg")) });
   console.log(`Postgres ready on 127.0.0.1:${port} (${DATABASES.join(", ")})`);
   const stop = async () => { await db.stop(); process.exit(0); };
-  process.on("SIGINT", stop);
+  // Under start.mjs, stdin is a pipe that closes when the launcher goes away for any reason, such as a closed terminal
+  // window. Stopping from here is a clean shutdown; Postgres left on its own would keep its port and folder.
+  // Ctrl+C reaches this process too, but the launcher stops the API and chain first, then closes the pipe.
+  if (process.argv.includes("--with-parent")) {
+    process.on("SIGINT", () => {});
+    process.stdin.on("error", () => {}).on("close", stop).resume();
+  } else process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
   setInterval(() => {}, 1 << 30);
 }
