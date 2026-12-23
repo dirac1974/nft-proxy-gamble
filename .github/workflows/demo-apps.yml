@@ -1,7 +1,7 @@
 name: Demo apps
 
 # Builds installable demo apps, then installs and plays them on a virtual phone. Nothing here signs for or uploads to
-# an app store. An app is rebuilt only when mobile/ changes (raise v1 in the cache key to force it).
+# an app store. An app is rebuilt only when mobile/ changes (raise the v number in the cache key to force it).
 on:
   push:
     branches: ["demo/**"]
@@ -77,7 +77,7 @@ jobs:
         id: built
         with:
           path: ${{ runner.temp }}/aurum-demo-ios-simulator.zip
-          key: ios-v1-${{ hashFiles('mobile/**') }}
+          key: ios-v2-${{ hashFiles('mobile/**') }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.built.outputs.cache-hit != 'true'
         with:
@@ -92,7 +92,7 @@ jobs:
       - name: Install pods
         if: steps.built.outputs.cache-hit != 'true'
         run: cd ios && pod install
-      # Simulator build: needs no Apple account or signing identity.
+      # Simulator build: signed "to run locally", which needs no Apple account. Unsigned apps cannot use the Keychain.
       - name: Build
         if: steps.built.outputs.cache-hit != 'true'
         run: |
@@ -100,9 +100,9 @@ jobs:
           WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
           set -o pipefail
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGN_IDENTITY=- \
             ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build | xcbeautify --quiet
-          cd build/Build/Products/Release-iphonesimulator && ditto -c -k --keepParent *.app "$RUNNER_TEMP/aurum-demo-ios-simulator.zip"
+          cd build/Build/Products/Release-iphonesimulator && codesign --verify --verbose *.app && ditto -c -k --keepParent *.app "$RUNNER_TEMP/aurum-demo-ios-simulator.zip"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: aurum-demo-ios-simulator
@@ -138,7 +138,9 @@ jobs:
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
-          target: google_apis
+          target: default # no Google apps: lighter on a CI machine
+          cores: 4
+          ram-size: 4096M
           arch: x86_64
           profile: pixel_6
           disable-animations: true

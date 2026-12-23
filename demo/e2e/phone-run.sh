@@ -18,10 +18,12 @@ case "$1" in
     for _ in $(seq 90); do curl -fsS http://localhost:3000/demo/config >/dev/null 2>&1 && exit 0; sleep 2; done
     tail -100 "$OUT/demo.log"; exit 1 ;;
   android)
-    adb install -r app/*.apk
+    adb shell settings put global hide_error_dialogs 1 # a slow system app must not cover the screen; ours is checked below
+    adb logcat -G 8M; adb install -r app/*.apk
     code=0; (cd "$OUT" && maestro test ../demo/e2e/phone-loop.yaml --debug-output "$OUT/debug") || code=$?
     adb exec-out screencap -p > "$OUT/last-screen.png" || true
-    adb logcat -d -b crash,main '*:E' | tail -400 > "$OUT/device.log" || true
+    adb logcat -d -b crash,main,system > "$OUT/device.log" || true
+    if grep -E "ANR in com.example.aurumdemo|FATAL EXCEPTION|Process: com.example.aurumdemo" "$OUT/device.log" | grep aurumdemo; then echo "The app crashed or stalled"; code=1; fi
     exit $code ;;
   ios)
     ditto -x -k app/aurum-demo-ios-simulator.zip "$TMP/app"
@@ -30,6 +32,7 @@ case "$1" in
     xcrun simctl install "$UDID" "$TMP"/app/*.app
     code=0; (cd "$OUT" && maestro --device "$UDID" test ../demo/e2e/phone-loop.yaml --debug-output "$OUT/debug") || code=$?
     xcrun simctl io "$UDID" screenshot "$OUT/last-screen.png" || true
+    xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'process CONTAINS "Aurum"' 2>/dev/null | tail -3000 > "$OUT/device.log" || true
     cp ~/Library/Logs/DiagnosticReports/*.ips "$OUT/" 2>/dev/null || true
     exit $code ;;
 esac
