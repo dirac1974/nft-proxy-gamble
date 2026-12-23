@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT="$PWD/phone-results"; TMP="${RUNNER_TEMP:-/tmp}"; mkdir -p "$OUT"
-export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=180000 PATH="$TMP/maestro/bin:$PATH"
+export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=360000 PATH="$TMP/maestro/bin:$PATH"
 
 case "$1" in
   prepare)
