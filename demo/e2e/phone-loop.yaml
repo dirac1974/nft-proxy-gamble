@@ -46,7 +46,9 @@ appId: com.example.aurumdemo
 
 - launchApp
 - extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
-- scrollUntilVisible: { element: { id: "tile-baccarat" }, centerElement: true }
+# The last tile cannot be centred: find it, then go to the end of the list so the tab bar does not cover it.
+- scrollUntilVisible: { element: { id: "tile-baccarat" } }
+- scroll
 - tapOn: { id: "tile-baccarat" }
 - extendedWaitUntil: { visible: { id: "baccarat-bet-banker" }, timeout: 30000 }
 - tapOn: { id: "baccarat-bet-banker" }
