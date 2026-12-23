@@ -80,7 +80,7 @@ describe("POST /rpc", () => {
   it("nothing in the request changes the upstream, and only checked fields are sent", async () => {
     await request(app)
       .post("/rpc/?url=http://evil.example")
-      .set({ Host: "evil.example", "X-Forwarded-Host": "evil.example", Cookie: "a=b", Authorization: "Bearer secret" })
+      .set({ Host: "10.9.8.7:1234", "X-Forwarded-Host": "evil.example", Cookie: "a=b", Authorization: "Bearer secret" })
       .send({ ...call("eth_chainId"), url: "http://evil.example", chainRpc: "http://evil.example" });
     expect(seen).toHaveLength(1);
     expect(seen[0].url).toBe("/");

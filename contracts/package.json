@@ -7,7 +7,7 @@
     "test": "hardhat test",
     "coverage": "hardhat coverage",
     "gas": "REPORT_GAS=true hardhat test",
-    "node": "hardhat node --hostname 127.0.0.1",
+    "node": "node -r hardhat/register scripts/demo-node.cjs",
     "deploy:demo": "hardhat run scripts/deploy-demo.ts --network localhost"
   },
   "devDependencies": {

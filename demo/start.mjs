@@ -3,7 +3,7 @@
 // Every start is a clean slate: the chain is in memory, so the database is reset to match it.
 //
 //   --rebuild      rebuild the web app even if a build exists
-//   --no-web       API only, for development (skips the web build)
+//   --no-web       API only, for development with `npx expo start --web` on port 8081
 //   --lan          let phones on your network connect to the API (chain and database stay on loopback)
 //   --port N       web/API port (default 3000)
 //   --chain-port N --db-port N   (defaults 8545, 54329)
@@ -115,7 +115,9 @@ async function main() {
   await Promise.all([
     startDb({ port: DB_PORT, dir: path.join(here, ".data", `demo-${DB_PORT}`) }).then((d) => { db = d; }).then(() =>
       node("schema", [prisma, "db", "push", "--force-reset"], { cwd: dirs.backend, env: { DATABASE_URL: databaseUrl }, prefix: false })),
-    node("chain", [hardhat, "node", "--hostname", "127.0.0.1", "--port", String(CHAIN_PORT)], { cwd: dirs.contracts, prefix: false, until: /Started HTTP/ })
+    node("compile", [hardhat, "compile"], { cwd: dirs.contracts, prefix: false })
+      // Not "hardhat node": that one answers any web page open in the browser. See the script.
+      .then(() => node("chain", ["-r", "hardhat/register", "scripts/demo-node.cjs", "--port", String(CHAIN_PORT)], { cwd: dirs.contracts, env: { HARDHAT_NETWORK: "hardhat" }, prefix: false, until: /Demo chain ready/ }))
       .then(() => node("deploy", [hardhat, "run", "scripts/deploy-demo.ts", "--network", "localhost"], { cwd: dirs.contracts, env: { CHAIN_RPC: RPC }, prefix: false })),
     needWeb
       ? node("web", [path.join(dirs.mobile, "node_modules/expo/bin/cli"), "export", "--platform", "web", "--output-dir", "dist"], { cwd: dirs.mobile, env: { CI: "1" }, prefix: false })
@@ -130,7 +132,7 @@ async function main() {
     env: {
       NODE_ENV: "development", PORT: String(PORT), DATABASE_URL: databaseUrl, JWT_SECRET: randomBytes(48).toString("hex"),
       CHAIN_RPC: RPC, CONTRACT_ADDRESS: dep.voucher, CREDIT_ADDRESS: dep.credit, MINTER_PRIVATE_KEY: minterKey(dep.minter),
-      SIWE_DOMAIN: `localhost:${PORT}`, SIWE_URI: origin, ...(noWeb ? {} : { WEB_DIST }), DEMO_LAN: String(flag("--lan")), MINT_WORKER_INTERVAL_MS: "2000",
+      SIWE_DOMAIN: `localhost:${PORT}`, SIWE_URI: origin, ...(noWeb ? { CORS_ORIGINS: "http://localhost:8081" } : { WEB_DIST }), DEMO_LAN: String(flag("--lan")), MINT_WORKER_INTERVAL_MS: "2000",
     },
   });
   const cfg = await (await waitForHttp(`${origin}/demo/config`)).json();

@@ -26,11 +26,14 @@ import { getPendingBatchSize } from "./services/purchaseCommitmentService.js";
 import { userOrIpKey } from "./middleware/attestationRateLimit.js";
 import { cspDirectives, loadWebBuild, serveWebBuild } from "./web.js";
 
-// Development default when CORS_ORIGINS is unset: an Expo dev server on this
-// machine or on the local network. Other web pages open in the same browser must
-// not be able to drive the API just because it is on localhost.
-const LOCAL_ORIGIN =
-  /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/;
+// DNS rebinding: a page on evil.example can point its own name at 127.0.0.1 and
+// become "same origin" with this server, which CORS does not stop. The Host header
+// still carries the name, so only localhost, a bare IP address (which cannot be
+// rebound; phones and the Android emulator use one) or SIWE_DOMAIN is served.
+const LOCAL_HOST = /^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:.]+\])(:\d+)?$/i;
+export function isExpectedHost(host: string | undefined): boolean {
+  return host !== undefined && (LOCAL_HOST.test(host) || host.toLowerCase() === config.SIWE_DOMAIN.toLowerCase());
+}
 
 export function createApp(): express.Application {
   const app = express();
@@ -40,6 +43,11 @@ export function createApp(): express.Application {
   // DEMO_LAN, so X-Forwarded-For from a directly connected client is ignored and
   // cannot be used to dodge a limit. Never "true".
   app.set("trust proxy", config.TRUST_PROXY);
+
+  app.use((req, res, next) => {
+    if (isExpectedHost(req.headers.host)) return next();
+    res.status(421).json({ error: "This demo is only served on localhost or this machine's own address", code: "UNEXPECTED_HOST" });
+  });
 
   const web = config.WEB_DIST ? loadWebBuild(config.WEB_DIST) : null;
   app.use(
@@ -53,9 +61,9 @@ export function createApp(): express.Application {
     }),
   );
 
-  const corsOrigin: cors.CorsOptions["origin"] =
-    config.CORS_ORIGINS_SET || config.NODE_ENV === "production" ? config.CORS_ORIGINS : LOCAL_ORIGIN;
-  app.use(cors({ origin: corsOrigin }));
+  // The web app is served from this origin and native apps send none, so no other
+  // origin is allowed unless CORS_ORIGINS names it (an Expo dev server, say).
+  app.use(cors({ origin: config.CORS_ORIGINS }));
 
   // Before the general JSON parser: the RPC proxy has its own, smaller body cap.
   app.use("/rpc", rpcRoutes);

@@ -74,8 +74,8 @@ const schema = z.object({
   // Reverse-proxy hops in front of the app (express "trust proxy"). Default 0:
   // clients connect directly, so X-Forwarded-For is client-supplied and ignored.
   TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
-  // Comma-separated browser origins allowed by CORS. Unset: loopback and private
-  // LAN origins in development, none in production. Native apps send no Origin.
+  // Comma-separated browser origins allowed by CORS. Unset: none. The web
+  // app is same-origin and native apps send no Origin.
   CORS_ORIGINS: z.string().optional(),
 
   // EIP-4361 (Sign-In with Ethereum). SIWE_DOMAIN is required in production.
@@ -122,7 +122,6 @@ export const config = {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
-  CORS_ORIGINS_SET: raw.CORS_ORIGINS !== undefined,
   SIWE_DOMAIN: siweDomain,
   SIWE_URI: raw.SIWE_URI ?? `https://${siweDomain}`,
 };

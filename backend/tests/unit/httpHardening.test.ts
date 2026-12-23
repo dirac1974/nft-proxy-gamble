@@ -12,7 +12,6 @@ jest.mock("../../src/config/index.js", () => {
       NODE_ENV: "production",
       TRUST_PROXY: 1,
       CORS_ORIGINS: ["https://admin.casino.example"],
-      CORS_ORIGINS_SET: true,
     },
   };
 });
