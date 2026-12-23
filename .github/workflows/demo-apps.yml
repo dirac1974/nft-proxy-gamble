@@ -43,6 +43,8 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         if: steps.built.outputs.cache-hit != 'true'
+        with:
+          cache-read-only: false # keep downloads for this branch too: Maven Central rate-limits GitHub's runners
       - run: npm ci
         if: steps.built.outputs.cache-hit != 'true'
       - name: Generate the native project
@@ -51,7 +53,11 @@ jobs:
       # x86_64 for emulators, arm64 for phones. Signed with the public debug key: installable, not publishable.
       - name: Build APK
         if: steps.built.outputs.cache-hit != 'true'
-        run: cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+        run: |
+          cd android
+          # Fetch dependencies first, with retries for HTTP 429 from Maven Central. The build itself runs once.
+          for wait in 60 120 180 0; do ./gradlew :app:dependencies --no-daemon -q > /dev/null && break; [ $wait = 0 ] && exit 1; sleep $wait; done
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: aurum-demo-android

@@ -22,6 +22,7 @@ const SOURCES = {
   cFair: "mobile/src/services/provablyFair.ts",
   cKeno: "mobile/src/services/kenoFair.ts",
   cSlot: "mobile/src/services/slotFair.ts",
+  cReplay: "mobile/src/services/blackjackReplay.ts",
   cHand: "mobile/src/components/videopoker/handEval.ts",
   cPoker: "mobile/src/components/videopoker/pokerData.ts",
   cSlotMath: "mobile/src/components/slot/slotMath.ts",

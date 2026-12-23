@@ -1,36 +1,55 @@
 # Game maths and fairness: results
 
 Run on 2026-12-22 against the engines in `backend/src/services` and their client copies in `mobile/src`.
-Each JSON file in `results/` stores the source hashes it was run on. (`poker.json` predates a wording change in two client files; pays were rechecked after it.) The database, routes and UI were read, not run.
+Rerun in full the same day after M1 to M6 were fixed; the figures below are from the rerun unless marked. Each JSON file in
+`results/` stores the hashes of the sources it was run on. The database, routes and UI were read, not run.
 
 RTP is return per coin of the initial bet. Hit frequency counts any return above zero, including pushes. SD is per coin bet, per round. z = (simulated - exact) / SE.
-Rule used: |z| > 3 is a flag, > 4 a defect. **No z passed 3 on the final samples.**
+Rule used: |z| > 3 is a flag, > 4 a defect. One event passed 3 and was followed up with new samples; see "One flag, resolved".
 
 ## Summary
 
 | Game | Exact RTP | Simulated RTP | SE | z | Rounds | Hit frequency | SD | Stated RTP | Verdict |
 |---|---|---|---|---|---|---|---|---|---|
 | Jacks or Better 9/6, bet 5 | 99.5439% | 99.5850% | 0.0312% | 1.32 | 200M | 45.46% | 4.42 | 99.54% | Correct |
-| Jacks or Better 9/6, bets 1-4 | 98.3735% | not simulated | | | | about the same | 2.22 | 99.54% in GAME_RULES.md | Doc wrong (M4) |
+| Jacks or Better 9/6, bets 1-4 | 98.3735% | not simulated | | | | about the same | 2.22 | 98.37% | Correct (was M4) |
 | Bonus Poker 8/5, bet 5 | 99.1660% | 99.2000% | 0.0323% | 1.05 | 200M | 45.51% | 4.57 | 99.17% | Correct |
-| Bonus Poker 8/5, bets 1-4 | 97.9315% | not simulated | | | | about the same | 2.51 | ~99.2% in GAME_RULES.md | Doc wrong (M4) |
+| Bonus Poker 8/5, bets 1-4 | 97.9315% | not simulated | | | | about the same | 2.51 | 97.93% | Correct (was M4) |
 | Deuces Wild NSUD, bet 5 | 99.7283% | 99.7498% | 0.0359% | 0.60 | 200M | 44.28% | 5.08 | 99.73% | Correct |
-| Deuces Wild NSUD, bets 1-4 | 98.5018% | not simulated | | | | about the same | 3.53 | ~99.7% in GAME_RULES.md | Doc wrong (M4) |
-| Blackjack, even bets | 99.3819% | 99.3825% | 0.0062% | 0.11 | 354M | 52.22% | 1.16 | about 99.5% | Engine correct, claim slightly high (M3) |
-| Blackjack, 1 coin | 97.1157% | rounding checked at every bet | | | | same | | about 99.5% | Claim wrong at small odd bets (M3) |
+| Deuces Wild NSUD, bets 1-4 | 98.5018% | not simulated | | | | about the same | 3.53 | 98.50% | Correct (was M4) |
+| Blackjack, even bets | 99.3819% | 99.3773% | 0.0067% | -0.68 | 302M | 52.22% | 1.16 | up to 99.38% | Correct (was M3) |
+| Blackjack, 1 coin | 97.1157% | rounding checked at every bet | | | | same | | up to 99.38% | Correct (was M3) |
 | Roulette, all 157 bets | 97.2973% (36/37) | table below | | | 20M | 2.7% to 48.6% | 1.00 to 5.84 | 97.3% | Correct |
 | Keno, 1 to 10 spots | 92.500% to 94.352% | table below | | | 30M | 6.0% to 25.9% | 1.6 to 33.2 | 92.5 to 94.4% | Correct |
 | Keno x4, bets 10 | same as keno | same engine path | | | | | | 92.5 to 94.4% | Correct |
-| Keno x4, overlapping cards, bets 20 and 50 | down to 90.9% | exact only | | | | | | 92.5 to 94.4% | Claim wrong (M2) |
-| Slot, base game | 74.2944% | 74.3880% | 0.0795% | 1.18 | 7.86M | 31.12% | 2.23 | 74.294% | Correct |
-| Slot, Jade | 95.4993% | 95.58% | 0.148% | 0.57 | 7.86M | 31.12% | 4.15 | 95.499% | Correct |
-| Slot, Ruby | 95.5075% | 95.61% | 0.154% | 0.66 | 7.86M | 31.12% | 4.31 | 95.508% | Correct |
-| Slot, Gold | 95.4896% | 95.58% | 0.166% | 0.56 | 7.86M | 31.12% | 4.65 | 95.489% | Correct |
-| Slot, Imperial | 95.4887% | 95.59% | 0.196% | 0.54 | 7.86M | 31.12% | 5.48 | 95.489% | Correct |
+| Keno x4, overlapping cards, bets 20 and 50 | same as keno | exact only | | | | | | 92.5 to 94.4% | Correct (was M2) |
+| Slot, base game | 74.2944% | 74.3914% | 0.0839% | 1.16 | 7.06M | 31.12% | 2.23 | 74.294% | Correct |
+| Slot, Jade | 95.4993% | 95.56% | 0.156% | 0.41 | 7.06M | 31.12% | 4.15 | 95.499% | Correct |
+| Slot, Ruby | 95.5075% | 95.56% | 0.162% | 0.33 | 7.06M | 31.12% | 4.31 | 95.508% | Correct |
+| Slot, Gold | 95.4896% | 95.59% | 0.175% | 0.58 | 7.06M | 31.12% | 4.65 | 95.489% | Correct |
+| Slot, Imperial | 95.4887% | 95.63% | 0.206% | 0.67 | 7.06M | 31.12% | 5.48 | 95.489% | Correct |
 
 The four slot rows share the same base spins, so their z values are not independent.
 
-## Defects and mismatches
+## One flag, resolved
+In the rerun, the 535,482 hands dealt through the real seed path had 5,722 straights where 6,013 were expected: z = -3.78 in Jacks
+or Better, and -3.66 in Bonus Poker, which used the same decks. The evaluators match on every possible hand and the 200M-hand run was
+clean, so only the shuffle could be at fault. The follow-up question was fixed before drawing new decks: are straights still short?
+Two new samples (C and D) gave 19,786 straights in 1,761,065 hands, 19,775.7 expected: **z = 0.07**. The earlier sample B gave -0.38. The
+flag was chance. With all four samples pooled (3.22M hands), RTP z is -0.44, -0.20 and 0.83, and the largest event z is 2.09.
+
+## Defects found, all fixed
+The text of each finding describes the code as it was before the fix.
+
+| | Fix | Check |
+|---|---|---|
+| M1 | The app reads the published seed hash first, tells the server to use no other, and never shows "verified" without it | `mobile/src/tests/fairness.test.ts` |
+| M2 | The cap is per card, not per round | `keno.mjs`: no loss in any layout family or in 6,000 random layouts |
+| M3, M4 | Stated returns corrected in the app and in `docs/GAME_RULES.md` | read |
+| M5 | The app now replays whole rounds and recomputes the pay in every game | `rng.mjs`, `tamper`: every forgery is refused |
+| M6 | Three-deuce hands take 0.004 ms, down from 112 ms | `poker.mjs`: 0 mismatches on every hand |
+
+The pay check compares with what the server says it paid. It does not prove the balance moved by that amount.
 
 **M1. The app does not check that the server committed before it saw the client seed. (High, fairness claim)**
 `start-session` sends `clientSeed` and receives `serverSeedHash` in the same exchange. The only proof that the seed was
@@ -80,15 +99,14 @@ hand type, on the single Node thread. Reproduction: time `evaluateDeucesWild([0,
 - The server's evaluators and the client copy match mine on every hand: 0 mismatches. For hands with deuces, one hand per suit
   class was evaluated, plus 7,500 random hands to confirm suit symmetry. Payouts match at every bet from 1 to 5.
 - The 200M-hand runs use an independent generator for the decks, with engine evaluation and pays. Largest event |z| 1.94.
-- The full seed path is slow (about 800 hands a second per process), so it has 1.10M hands. The first 177k gave z = -2.8, so I drew a
-  fresh 928k sample: z = +1.33, +1.54, +1.68. Pooled: +0.09, +0.28, +1.04. SE 0.42 to 0.48 points. Largest pooled event |z| 2.84 (flushes).
+- The full seed path is slow, so it has 3.22M hands in four samples (`poker.json`, `poker-real-B`, `-C`, `-D`). See "One flag, resolved".
 
 ### Blackjack
 - Rules as coded: 6 decks, H17, double any two including after a split, split to 4, split aces one card, no surrender, dealer peeks.
 - Exact for one fixed strategy: total-dependent basic strategy, never insure (`decide` in `blackjack.mjs`). Dealing without replacement,
   hole card enumerated, splits and resplits included. The best composition-dependent strategy was not computed; it can only be higher.
-- Event counts agree: player blackjack z -0.48, dealer blackjack 0.00, splits -0.89. By dealer up card the largest |z| is 2.48.
-- 354M rounds use an independent shuffle through the engine. The seed path has 57,782 rounds: z 1.15, SE 0.48 points.
+- Event counts agree: player blackjack z -0.89, dealer blackjack -0.11, splits -1.55.
+- 302M rounds use an independent shuffle through the engine. The seed path has 53,011 rounds: z 1.11, SE 0.50 points.
 - Insurance returns 92.60%. It is refused at bet 1.
 
 ### Roulette
@@ -108,7 +126,7 @@ Client coverage, pays and tap targets agree. Pocket chi-square z 0.70, serial 1.
 
 ### Keno
 Simulated with the engine's own sampler on an independent generator, 30M draws. Largest catch-count |z| 2.11.
-The seed path has 3.51M draws; its largest |z| is 2.47. Stated RTPs match to three decimals on server and client.
+The seed path has 2.73M draws; its largest |z| is 2.24. Stated RTPs match to three decimals on server and client.
 
 | Spots | Exact | Simulated | SE | z | Hit | SD |
 |---|---|---|---|---|---|---|
@@ -128,14 +146,14 @@ The seed path has 3.51M draws; its largest |z| is 2.47. Stated RTPs match to thr
   A second method that walks the 243 paths agrees on 300,000 random grids at mixed bets and multipliers.
 - Free games: exact distribution over spins, retriggers (up to 3), multiplier weights and the 1,000x round cap.
 - Trigger 1 in 139.4 spins. Average feature about 29.5x for every option. RTP differs by 0.019 points between options, so the choice only changes volatility.
-- The cap matters only for Imperial (0.017 points) and Gold (0.001). It was hit 5 times in 56,469 Imperial features; 5.3 expected.
+- The cap matters only for Imperial (0.017 points) and Gold (0.001). It was hit 5 times in 50,721 Imperial features; 4.8 expected.
 - Simulation used the full seed path. The feature averages have SE of 0.3% to 0.7% of their value.
 
 ### Randomness
 - Poker, blackjack and roulette reduce a 256-bit hash: relative bias below 1e-74. Slot and keno use rejection sampling: none.
 - Deck, shoe and keno position tests: z 0.30 to 0.92.
 - Seed chain, with an in-memory store: 24,000 seeds, no reuse (including four at a time), no hash or continuity error.
-- Client reproduction, 0 mismatches: 500,000 roulette spins, 702,541 keno draws, 55,227 poker hands, 50,564 slot checks, 2,309 full shoes.
+- Client reproduction, 0 mismatches: 500,000 roulette spins, 45,426 slot checks and 2,118 full shoes, plus the keno and poker counts in their JSON files.
 
 ### Player-favourable states
 None found. By reading the routes: the slot feature uses the stored bet level, the video poker bet is fixed before the deal, stakes are taken

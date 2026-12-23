@@ -98,6 +98,7 @@ async function waitForHttp(url, ms = 60_000) {
 
 async function main() {
   for (const [name, dir] of Object.entries(dirs)) {
+    if (name === "mobile" && flag("--no-web")) continue; // only needed to build the web app
     if (!existsSync(path.join(dir, "node_modules"))) throw new Error(`Run "npm ci" in ${name}/ first (or "npm run setup" in demo/).`);
   }
   for (const [what, port] of [["Web/API", PORT], ["Chain", CHAIN_PORT], ["Database", DB_PORT]]) {

@@ -12,7 +12,7 @@ const TOT = C(80, 20), frac = (a) => Number((a * 10n ** 30n) / TOT) / 1e30;
 function quad(cards, bet, table) { // exact capped / uncapped return of a set of cards by enumerating catch patterns of their union
   const un = [...new Set(cards.flat())], u = un.length, masks = cards.map((c) => c.reduce((m, s) => m | (1 << un.indexOf(s)), 0)), pk = Array.from({ length: u + 1 }, (_, k) => frac(C(80 - u, 20 - k)));
   const pop = (x) => { let c = 0; while (x) { x &= x - 1; c++; } return c; }; let cap = 0, raw = 0, cap2 = 0, hit = 0, pc = 0; const w = bet * cards.length;
-  for (let m = 0; m < 1 << u; m++) { const p = pk[pop(m)]; let s = 0; for (let i = 0; i < cards.length; i++) s += (bet * (table[cards[i].length][pop(m & masks[i])] ?? 0)) / 10; const y = Math.min(s, 500000); raw += p * s; cap += p * y; cap2 += p * y * y; if (s) hit += p; if (s > 500000) pc += p; }
+  for (let m = 0; m < 1 << u; m++) { const p = pk[pop(m)]; let s = 0, y = 0, over = false; for (let i = 0; i < cards.length; i++) { const v = (bet * (table[cards[i].length][pop(m & masks[i])] ?? 0)) / 10; s += v; y += Math.min(v, 500000); if (v > 500000) over = true; } raw += p * s; cap += p * y; cap2 += p * y * y; if (s) hit += p; if (over) pc += p; }
   return { rtp: cap / w, uncapped: raw / w, sd: Math.sqrt(cap2 - cap * cap) / w, hit, pCap: pc };
 }
 if (!isMainThread) {

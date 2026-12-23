@@ -52,7 +52,7 @@ contract VoucherRenderer {
             '","attributes":[{"trait_type":"Coins","value":',
             t.coins
         );
-        bytes memory tail = abi.encodePacked(
+        bytes memory tail = bytes.concat(
             _attr("Demo credit value", t.value),
             _attr("Game", t.game),
             _attr("Status", t.status),

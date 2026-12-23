@@ -1,20 +1,20 @@
 {
  "hashes": {
   "backend/src/services/videoPoker.ts": "194f083747086fa1",
-  "backend/src/services/pokerVariants.ts": "3053aa8ef1fedc9d",
-  "backend/src/services/blackjack.ts": "246f9f2b5fe47df0",
+  "backend/src/services/pokerVariants.ts": "d827a6242221ad94",
+  "backend/src/services/blackjack.ts": "0d41b173bbddd8c0",
   "backend/src/services/roulette.ts": "0d3799abe1c22725",
-  "backend/src/services/keno.ts": "a83605c5c48a47cc",
+  "backend/src/services/keno.ts": "30ed61f94b268fbf",
   "backend/src/services/slots.ts": "f0b6ed281aa9c3d9",
-  "backend/src/services/serverSeedChain.ts": "53b5c7a68b63765b",
-  "mobile/src/services/provablyFair.ts": "1877960c3844a49b",
-  "mobile/src/services/kenoFair.ts": "751855ebe349fdc4",
-  "mobile/src/services/slotFair.ts": "633aad5c7226f918",
+  "backend/src/services/serverSeedChain.ts": "16b161d414c51ba9",
+  "mobile/src/services/provablyFair.ts": "7d64c0ca92dc28aa",
+  "mobile/src/services/kenoFair.ts": "db4d094f7e3f0681",
+  "mobile/src/services/slotFair.ts": "3d2a38337ac708f5",
   "mobile/src/components/videopoker/handEval.ts": "57d1da9874800793",
-  "mobile/src/components/videopoker/pokerData.ts": "8fdfd4d05f14eb96",
+  "mobile/src/components/videopoker/pokerData.ts": "53f61c5079cbe155",
   "mobile/src/components/slot/slotMath.ts": "4e12f899002406d4",
-  "mobile/src/components/keno/kenoModel.ts": "ac0ddb789246d367",
-  "mobile/src/components/blackjack/bjLogic.ts": "5bde82c8b98b77b7",
+  "mobile/src/components/keno/kenoModel.ts": "139794cadcf51a86",
+  "mobile/src/components/blackjack/bjLogic.ts": "ce52e9d1d67d8490",
   "mobile/src/components/roulette/rouletteModel.ts": "26cc12057ff2880d"
  },
  "exact": {
@@ -213,61 +213,61 @@
     }
    },
    "real": {
-    "N": 176518,
-    "rtp": 0.9657768612832686,
-    "se": 0.010514440754950071,
-    "z": -2.821089880373808,
-    "maxAbsZ": 1.96,
+    "N": 535482,
+    "rtp": 0.9828509641780676,
+    "se": 0.006036820170236018,
+    "z": -2.0852169125137925,
+    "maxAbsZ": 3.78,
     "events": {
      "LOSE": {
-      "obs": 96648,
-      "exp": 96279,
-      "z": 1.76
+      "obs": 292480,
+      "exp": 292070.4,
+      "z": 1.12
      },
      "JACKS_OR_BETTER": {
-      "obs": 37902,
-      "exp": 37878.1,
-      "z": 0.14
+      "obs": 114891,
+      "exp": 114906.4,
+      "z": -0.05
      },
      "TWO_PAIR": {
-      "obs": 22737,
-      "exp": 22820.1,
-      "z": -0.59
+      "obs": 69171,
+      "exp": 69226.5,
+      "z": -0.23
      },
      "THREE_OF_A_KIND": {
-      "obs": 13076,
-      "exp": 13141.5,
-      "z": -0.59
+      "obs": 40105,
+      "exp": 39865.9,
+      "z": 1.24
      },
      "STRAIGHT": {
-      "obs": 1905,
-      "exp": 1982.2,
-      "z": -1.74
+      "obs": 5722,
+      "exp": 6013.1,
+      "z": -3.78
      },
      "FLUSH": {
-      "obs": 1880,
-      "exp": 1944.3,
-      "z": -1.47
+      "obs": 5764,
+      "exp": 5898.1,
+      "z": -1.76
      },
      "FULL_HOUSE": {
-      "obs": 1972,
-      "exp": 2032.1,
-      "z": -1.34
+      "obs": 6006,
+      "exp": 6164.6,
+      "z": -2.03
      },
      "FOUR_OF_A_KIND": {
-      "obs": 377,
-      "exp": 417,
-      "z": -1.96
+      "obs": 1277,
+      "exp": 1265.1,
+      "z": 0.33
      },
      "STRAIGHT_FLUSH": {
-      "obs": 20,
-      "exp": 19.3,
-      "z": 0.16
+      "obs": 58,
+      "exp": 58.5,
+      "z": -0.07
      },
      "ROYAL_FLUSH": {
-      "obs": 1,
-      "exp": 4.4,
-      "z": -1.61
+      "obs": 8,
+      "exp": 13.3,
+      "z": -1.44
      }
     }
    }
@@ -343,71 +343,71 @@
     }
    },
    "real": {
-    "N": 176518,
-    "rtp": 0.9606838962598715,
-    "se": 0.010882308841890903,
-    "z": -2.8464396721554803,
-    "maxAbsZ": 2.09,
+    "N": 535482,
+    "rtp": 0.9789666132568415,
+    "se": 0.006248030023331157,
+    "z": -2.0315393120453047,
+    "maxAbsZ": 3.66,
     "events": {
      "LOSE": {
-      "obs": 96547,
-      "exp": 96176.6,
-      "z": 1.77
+      "obs": 292210,
+      "exp": 291759.8,
+      "z": 1.24
      },
      "JACKS_OR_BETTER": {
-      "obs": 38020,
-      "exp": 37997.1,
-      "z": 0.13
+      "obs": 115219,
+      "exp": 115267.4,
+      "z": -0.16
      },
      "TWO_PAIR": {
-      "obs": 22743,
-      "exp": 22825.2,
-      "z": -0.58
+      "obs": 69178,
+      "exp": 69242,
+      "z": -0.26
      },
      "THREE_OF_A_KIND": {
-      "obs": 13075,
-      "exp": 13145,
-      "z": -0.63
+      "obs": 40107,
+      "exp": 39876.4,
+      "z": 1.2
      },
      "STRAIGHT": {
-      "obs": 1903,
-      "exp": 1980.8,
-      "z": -1.76
+      "obs": 5727,
+      "exp": 6008.8,
+      "z": -3.66
      },
      "FLUSH": {
-      "obs": 1857,
-      "exp": 1920.5,
-      "z": -1.46
+      "obs": 5689,
+      "exp": 5826,
+      "z": -1.81
      },
      "FULL_HOUSE": {
-      "obs": 1975,
-      "exp": 2032.5,
-      "z": -1.28
+      "obs": 6010,
+      "exp": 6165.7,
+      "z": -1.99
      },
      "FOUR_5_K": {
-      "obs": 254,
-      "exp": 289.5,
-      "z": -2.09
+      "obs": 896,
+      "exp": 878.1,
+      "z": 0.6
      },
      "FOUR_2_3_4": {
-      "obs": 96,
-      "exp": 93.1,
-      "z": 0.3
+      "obs": 281,
+      "exp": 282.3,
+      "z": -0.08
      },
      "FOUR_ACES": {
-      "obs": 27,
-      "exp": 34.6,
-      "z": -1.29
+      "obs": 100,
+      "exp": 104.9,
+      "z": -0.48
      },
      "STRAIGHT_FLUSH": {
-      "obs": 20,
-      "exp": 18.9,
-      "z": 0.26
+      "obs": 57,
+      "exp": 57.2,
+      "z": -0.03
      },
      "ROYAL_FLUSH": {
-      "obs": 1,
-      "exp": 4.4,
-      "z": -1.62
+      "obs": 8,
+      "exp": 13.3,
+      "z": -1.46
      }
     }
    }
@@ -478,66 +478,66 @@
     }
    },
    "real": {
-    "N": 176518,
-    "rtp": 0.9821944504243193,
-    "se": 0.012085070931808495,
-    "z": -1.2485235855856804,
-    "maxAbsZ": 1.52,
+    "N": 535482,
+    "rtp": 0.9916747901890259,
+    "se": 0.006938590616484095,
+    "z": -0.8082558313512285,
+    "maxAbsZ": 2.41,
     "events": {
      "LOSE": {
-      "obs": 98637,
-      "exp": 98355.6,
-      "z": 1.35
+      "obs": 298524,
+      "exp": 298370,
+      "z": 0.42
      },
      "THREE_OF_A_KIND": {
-      "obs": 47013,
-      "exp": 47163.4,
-      "z": -0.81
+      "obs": 143273,
+      "exp": 143074.1,
+      "z": 0.61
      },
      "STRAIGHT": {
-      "obs": 10029,
-      "exp": 10120.8,
-      "z": -0.94
+      "obs": 30293,
+      "exp": 30702.2,
+      "z": -2.41
      },
      "FLUSH": {
-      "obs": 3585,
-      "exp": 3665,
-      "z": -1.34
+      "obs": 11050,
+      "exp": 11118.1,
+      "z": -0.65
      },
      "FULL_HOUSE": {
-      "obs": 4596,
-      "exp": 4609.9,
-      "z": -0.21
+      "obs": 13948,
+      "exp": 13984.4,
+      "z": -0.31
      },
      "FOUR_OF_A_KIND": {
-      "obs": 10864,
-      "exp": 10774.3,
-      "z": 0.89
+      "obs": 32866,
+      "exp": 32684.7,
+      "z": 1.04
      },
      "STRAIGHT_FLUSH": {
-      "obs": 900,
-      "exp": 906.7,
-      "z": -0.22
+      "obs": 2762,
+      "exp": 2750.6,
+      "z": 0.22
      },
      "FIVE_OF_A_KIND": {
-      "obs": 524,
-      "exp": 548.7,
-      "z": -1.06
+      "obs": 1629,
+      "exp": 1664.5,
+      "z": -0.87
      },
      "WILD_ROYAL": {
-      "obs": 333,
-      "exp": 336.6,
-      "z": -0.19
+      "obs": 1027,
+      "exp": 1021,
+      "z": 0.19
      },
      "FOUR_DEUCES": {
-      "obs": 36,
-      "exp": 33,
-      "z": 0.53
+      "obs": 101,
+      "exp": 100,
+      "z": 0.1
      },
      "NATURAL_ROYAL": {
-      "obs": 1,
-      "exp": 4.1,
-      "z": -1.52
+      "obs": 9,
+      "exp": 12.3,
+      "z": -0.95
      }
     }
    }
@@ -557,17 +557,17 @@
   "wildSuitClasses": 136175,
   "symmetryChecks": 7500,
   "symmetryBad": 0,
-  "engineMsFor3Deuces": 112.3645399999994
+  "engineMsFor3Deuces": 0.0042999999997846315
  },
  "payoutMismatches": [],
  "deckUniformity": {
-  "decks": 176518,
-  "chi": 533.1064707281972,
+  "decks": 535482,
+  "chi": 495.50104018435763,
   "df": 510,
-  "z": 0.7337064215101146
+  "z": -0.4374772783666205
  },
  "clientVerify": {
-  "hands": 8822,
+  "hands": 26771,
   "bad": 0
  }
 }

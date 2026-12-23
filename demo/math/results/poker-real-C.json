@@ -1,0 +1,366 @@
+{
+ "hashes": {
+  "backend/src/services/videoPoker.ts": "194f083747086fa1",
+  "backend/src/services/pokerVariants.ts": "d827a6242221ad94",
+  "backend/src/services/blackjack.ts": "0d41b173bbddd8c0",
+  "backend/src/services/roulette.ts": "0d3799abe1c22725",
+  "backend/src/services/keno.ts": "30ed61f94b268fbf",
+  "backend/src/services/slots.ts": "f0b6ed281aa9c3d9",
+  "backend/src/services/serverSeedChain.ts": "16b161d414c51ba9",
+  "mobile/src/services/provablyFair.ts": "7d64c0ca92dc28aa",
+  "mobile/src/services/kenoFair.ts": "db4d094f7e3f0681",
+  "mobile/src/services/slotFair.ts": "3d2a38337ac708f5",
+  "mobile/src/components/videopoker/handEval.ts": "57d1da9874800793",
+  "mobile/src/components/videopoker/pokerData.ts": "53f61c5079cbe155",
+  "mobile/src/components/slot/slotMath.ts": "4e12f899002406d4",
+  "mobile/src/components/keno/kenoModel.ts": "139794cadcf51a86",
+  "mobile/src/components/blackjack/bjLogic.ts": "ce52e9d1d67d8490",
+  "mobile/src/components/roulette/rouletteModel.ts": "26cc12057ff2880d"
+ },
+ "exact": {
+  "jacks-or-better": [
+   {
+    "bets": "1-4",
+    "royalPays": 250,
+    "totalProb": 1.0000000000008917,
+    "rtp": 0.9837345694842671,
+    "sd": 2.2196409581220604,
+    "hit": 0.4542577944910444,
+    "p": {
+     "LOSE": 0.5457422055089556,
+     "JACKS_OR_BETTER": 0.21390686725812363,
+     "TWO_PAIR": 0.12898722803274243,
+     "THREE_OF_A_KIND": 0.07436689471044663,
+     "STRAIGHT": 0.011018779859214995,
+     "FLUSH": 0.011986788586116582,
+     "FULL_HOUSE": 0.011502654780894619,
+     "FOUR_OF_A_KIND": 0.0023632466383893633,
+     "STRAIGHT_FLUSH": 0.00010591002206985253,
+     "ROYAL_FLUSH": 0.00001942460393792345
+    }
+   },
+   {
+    "bets": "5",
+    "royalPays": 800,
+    "totalProb": 1.0000000000008302,
+    "rtp": 0.9954390436948481,
+    "sd": 4.417541898735107,
+    "hit": 0.4545653307657874,
+    "p": {
+     "LOSE": 0.5454346692342126,
+     "JACKS_OR_BETTER": 0.2145850311250632,
+     "TWO_PAIR": 0.12927890248055793,
+     "THREE_OF_A_KIND": 0.07444869857107964,
+     "STRAIGHT": 0.01122936724134341,
+     "FLUSH": 0.011014510968034564,
+     "FULL_HOUSE": 0.011512207336252649,
+     "FOUR_OF_A_KIND": 0.0023625456858772684,
+     "STRAIGHT_FLUSH": 0.0001093090903714709,
+     "ROYAL_FLUSH": 0.000024758268037587655
+    }
+   }
+  ],
+  "bonus-poker": [
+   {
+    "bets": "1-4",
+    "royalPays": 250,
+    "totalProb": 1.0000000000008358,
+    "rtp": 0.9793151582753596,
+    "sd": 2.505383916293458,
+    "hit": 0.455836153139618,
+    "p": {
+     "LOSE": 0.544163846860382,
+     "JACKS_OR_BETTER": 0.21548294935125428,
+     "TWO_PAIR": 0.12928687171884265,
+     "THREE_OF_A_KIND": 0.0745237021465814,
+     "STRAIGHT": 0.0111801261428094,
+     "FLUSH": 0.011349696425615237,
+     "FULL_HOUSE": 0.011522732340908858,
+     "FOUR_5_K": 0.0016424786147804969,
+     "FOUR_2_3_4": 0.0005274636846708674,
+     "FOUR_ACES": 0.00019589189382195407,
+     "STRAIGHT_FLUSH": 0.00010427777967081973,
+     "ROYAL_FLUSH": 0.000019963041497787664
+    }
+   },
+   {
+    "bets": "5",
+    "royalPays": 800,
+    "totalProb": 1.0000000000008193,
+    "rtp": 0.9916597318720781,
+    "sd": 4.5720981633185165,
+    "hit": 0.4551454761391216,
+    "p": {
+     "LOSE": 0.5448545238608784,
+     "JACKS_OR_BETTER": 0.21525918629847496,
+     "TWO_PAIR": 0.1293078711719842,
+     "THREE_OF_A_KIND": 0.07446816844735857,
+     "STRAIGHT": 0.011221277941825985,
+     "FLUSH": 0.01088000486488683,
+     "FULL_HOUSE": 0.011514283634320086,
+     "FOUR_5_K": 0.0016398956159056756,
+     "FOUR_2_3_4": 0.000527253538704026,
+     "FOUR_ACES": 0.00019584260607609095,
+     "STRAIGHT_FLUSH": 0.00010683688537903699,
+     "ROYAL_FLUSH": 0.00002485513502552278
+    }
+   }
+  ],
+  "deuces-wild": [
+   {
+    "bets": "1-4",
+    "royalPays": 250,
+    "totalProb": 1.0000000000016591,
+    "rtp": 0.9850175231312165,
+    "sd": 3.5253470454066336,
+    "hit": 0.4438763716674795,
+    "p": {
+     "LOSE": 0.5561236283325205,
+     "THREE_OF_A_KIND": 0.26790901774327613,
+     "STRAIGHT": 0.05779675584620221,
+     "FLUSH": 0.020507170848966253,
+     "FULL_HOUSE": 0.02613292471569654,
+     "FOUR_OF_A_KIND": 0.06120932713467573,
+     "STRAIGHT_FLUSH": 0.005134275005132801,
+     "FIVE_OF_A_KIND": 0.0031137331885490592,
+     "WILD_ROYAL": 0.0018643076605131855,
+     "FOUR_DEUCES": 0.00018721160730958671,
+     "NATURAL_ROYAL": 0.000021647918817152802
+    }
+   },
+   {
+    "bets": "5",
+    "royalPays": 800,
+    "totalProb": 1.0000000000016707,
+    "rtp": 0.9972829465161581,
+    "sd": 5.0774271722741044,
+    "hit": 0.44280114490892064,
+    "p": {
+     "LOSE": 0.5571988550910794,
+     "THREE_OF_A_KIND": 0.2671875794100503,
+     "STRAIGHT": 0.057335687550211775,
+     "FLUSH": 0.020762861679591408,
+     "FULL_HOUSE": 0.02611553318732925,
+     "FOUR_OF_A_KIND": 0.06103783771808922,
+     "STRAIGHT_FLUSH": 0.005136770775195881,
+     "FIVE_OF_A_KIND": 0.0031084391264591575,
+     "WILD_ROYAL": 0.0019067136373705996,
+     "FOUR_DEUCES": 0.00018671018733197527,
+     "NATURAL_ROYAL": 0.00002301163896158856
+    }
+   }
+  ]
+ },
+ "sim": {
+  "jacks-or-better": {
+   "real": {
+    "N": 878497,
+    "rtp": 0.997161060310963,
+    "se": 0.004713142123025151,
+    "z": 0.36536488210322304,
+    "maxAbsZ": 1.75,
+    "events": {
+     "LOSE": {
+      "obs": 478553,
+      "exp": 479162.7,
+      "z": -1.31
+     },
+     "JACKS_OR_BETTER": {
+      "obs": 188847,
+      "exp": 188512.3,
+      "z": 0.87
+     },
+     "TWO_PAIR": {
+      "obs": 114123,
+      "exp": 113571.1,
+      "z": 1.75
+     },
+     "THREE_OF_A_KIND": {
+      "obs": 65165,
+      "exp": 65403,
+      "z": -0.97
+     },
+     "STRAIGHT": {
+      "obs": 9857,
+      "exp": 9865,
+      "z": -0.08
+     },
+     "FLUSH": {
+      "obs": 9631,
+      "exp": 9676.2,
+      "z": -0.46
+     },
+     "FULL_HOUSE": {
+      "obs": 10114,
+      "exp": 10113.4,
+      "z": 0.01
+     },
+     "FOUR_OF_A_KIND": {
+      "obs": 2097,
+      "exp": 2075.5,
+      "z": 0.47
+     },
+     "STRAIGHT_FLUSH": {
+      "obs": 87,
+      "exp": 96,
+      "z": -0.92
+     },
+     "ROYAL_FLUSH": {
+      "obs": 23,
+      "exp": 21.8,
+      "z": 0.27
+     }
+    }
+   }
+  },
+  "bonus-poker": {
+   "real": {
+    "N": 878497,
+    "rtp": 0.9936186463926456,
+    "se": 0.004878040534332595,
+    "z": 0.4015781555688789,
+    "maxAbsZ": 1.72,
+    "events": {
+     "LOSE": {
+      "obs": 478047,
+      "exp": 478653.1,
+      "z": -1.3
+     },
+     "JACKS_OR_BETTER": {
+      "obs": 189434,
+      "exp": 189104.5,
+      "z": 0.86
+     },
+     "TWO_PAIR": {
+      "obs": 114139,
+      "exp": 113596.6,
+      "z": 1.72
+     },
+     "THREE_OF_A_KIND": {
+      "obs": 65174,
+      "exp": 65420.1,
+      "z": -1
+     },
+     "STRAIGHT": {
+      "obs": 9859,
+      "exp": 9857.9,
+      "z": 0.01
+     },
+     "FLUSH": {
+      "obs": 9521,
+      "exp": 9558.1,
+      "z": -0.38
+     },
+     "FULL_HOUSE": {
+      "obs": 10117,
+      "exp": 10115.3,
+      "z": 0.02
+     },
+     "FOUR_5_K": {
+      "obs": 1446,
+      "exp": 1440.6,
+      "z": 0.14
+     },
+     "FOUR_2_3_4": {
+      "obs": 482,
+      "exp": 463.2,
+      "z": 0.87
+     },
+     "FOUR_ACES": {
+      "obs": 170,
+      "exp": 172,
+      "z": -0.16
+     },
+     "STRAIGHT_FLUSH": {
+      "obs": 85,
+      "exp": 93.9,
+      "z": -0.91
+     },
+     "ROYAL_FLUSH": {
+      "obs": 23,
+      "exp": 21.8,
+      "z": 0.25
+     }
+    }
+   }
+  },
+  "deuces-wild": {
+   "real": {
+    "N": 878497,
+    "rtp": 1.0007660811590706,
+    "se": 0.005417183680609734,
+    "z": 0.6429788702531966,
+    "maxAbsZ": 1.91,
+    "events": {
+     "LOSE": {
+      "obs": 490239,
+      "exp": 489497.5,
+      "z": 1.59
+     },
+     "THREE_OF_A_KIND": {
+      "obs": 233931,
+      "exp": 234723.5,
+      "z": -1.91
+     },
+     "STRAIGHT": {
+      "obs": 50361,
+      "exp": 50369.2,
+      "z": -0.04
+     },
+     "FLUSH": {
+      "obs": 18163,
+      "exp": 18240.1,
+      "z": -0.58
+     },
+     "FULL_HOUSE": {
+      "obs": 22835,
+      "exp": 22942.4,
+      "z": -0.72
+     },
+     "FOUR_OF_A_KIND": {
+      "obs": 53829,
+      "exp": 53621.6,
+      "z": 0.92
+     },
+     "STRAIGHT_FLUSH": {
+      "obs": 4585,
+      "exp": 4512.6,
+      "z": 1.08
+     },
+     "FIVE_OF_A_KIND": {
+      "obs": 2692,
+      "exp": 2730.8,
+      "z": -0.74
+     },
+     "WILD_ROYAL": {
+      "obs": 1674,
+      "exp": 1675,
+      "z": -0.03
+     },
+     "FOUR_DEUCES": {
+      "obs": 163,
+      "exp": 164,
+      "z": -0.08
+     },
+     "NATURAL_ROYAL": {
+      "obs": 25,
+      "exp": 20.2,
+      "z": 1.06
+     }
+    }
+   }
+  }
+ },
+ "evaluators": {},
+ "payoutMismatches": [],
+ "deckUniformity": {
+  "decks": 878497,
+  "chi": 483.4796225826607,
+  "df": 510,
+  "z": -0.8243354408708258
+ },
+ "clientVerify": {
+  "hands": 43923,
+  "bad": 0
+ }
+}
