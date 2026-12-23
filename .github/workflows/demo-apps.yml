@@ -5,7 +5,7 @@ name: Demo apps
 on:
   push:
     branches: ["demo/**"]
-    paths: ["mobile/**", "demo/e2e/phone-loop.yaml", "demo/e2e/phone-run.sh", ".github/workflows/demo-apps.yml"]
+    paths: ["mobile/**", "backend/src/**", "contracts/src/**", "demo/*", "demo/e2e/phone-*", ".github/workflows/demo-apps.yml"]
   workflow_dispatch:
 
 permissions:
