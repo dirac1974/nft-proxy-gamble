@@ -101,7 +101,7 @@ describe("SIWE (EIP-4361) sign-in", () => {
     expect(lines[1]).toBe(testWallet.address); // EIP-55 checksummed
     expect(message).toContain("\nURI: https://localhost\n");
     expect(message).toContain("\nVersion: 1\n");
-    expect(message).toContain("\nChain ID: 80002\n");
+    expect(message).toContain("\nChain ID: 31337\n");
     expect(message).toContain(`\nNonce: ${nonce}\n`);
     expect(message).toMatch(/\nIssued At: \d{4}-\d\d-\d\dT[\d:.]+Z\n/);
     expect(message).toContain(`\nExpiration Time: ${expiresAt}`);

@@ -10,7 +10,7 @@ import { createHmac, randomBytes } from "crypto";
 
 export const KENO_GAME_TYPE = "keno-80-20-1-0";
 export const KENO4_GAME_TYPE = "keno4-80-20-1-0";
-export const KENO_PAYTABLE_VERSION = "keno-v1-2026-10";
+export const KENO_PAYTABLE_VERSION = "keno-v2-2026-12"; // v2: same pays, cap per card instead of per game
 
 export type KenoMode = "single" | "quad";
 
@@ -21,8 +21,15 @@ export const MAX_SPOTS = 10;
 export const BET_LEVELS: readonly number[] = [10, 20, 50];
 export const MAX_CARDS: Record<KenoMode, number> = { single: 1, quad: 4 };
 export const MAX_TOTAL_WAGER = 200; // quad 4 × 50
-export const MAX_WIN = 500_000; // coins per game round (GLOBAL)
-export const CARD_CAP_MULTIPLIER = 10_000; // per-card cap = 10000 × bet (never binds with table)
+// The cap applies to each card on its own. A cap on the round total would cut the
+// return below the published RTP whenever overlapping cards win together
+// (demo/math/RESULTS.md, M2). It equals the top pay, so it never cuts one.
+export const CARD_CAP_MULTIPLIER = 10_000; // per-card cap = 10000 × bet
+export const MAX_WIN_PER_CARD = CARD_CAP_MULTIPLIER * Math.max(...BET_LEVELS); // 500,000 coins
+export const MAX_WIN_PER_GAME: Record<KenoMode, number> = {
+  single: MAX_CARDS.single * MAX_WIN_PER_CARD,
+  quad: MAX_CARDS.quad * MAX_WIN_PER_CARD, // 2,000,000 coins
+};
 
 export const GAME_TYPE_BY_MODE: Record<KenoMode, string> = {
   single: KENO_GAME_TYPE,
@@ -181,7 +188,7 @@ export interface KenoCardResult {
   multiplier: number; // return incl. stake (e.g. 3.7)
   multiplierX10: number;
   bet: number;
-  payout: number; // integer coins after per-card + game caps
+  payout: number; // integer coins after the per-card cap
 }
 
 export interface KenoResolution {
@@ -235,14 +242,12 @@ export function validateDrawn(drawn: number[]): void {
 }
 
 // Throws KenoError on any validation failure (→ HTTP 400 upstream).
-// Caps: per card min(bet·mult, 10000·bet); game total ≤ MAX_WIN, applied by
-// trimming card payouts in card order so Σ payouts === totalReturn.
+// Cap: per card min(bet·mult, 10000·bet). Cards never affect each other's pay.
 export function resolveKeno(drawn: number[], cards: KenoCardInput[], mode: KenoMode): KenoResolution {
   validateDrawn(drawn);
   validateCards(cards, mode);
 
   let capped = false;
-  let remaining = MAX_WIN;
   let totalWagered = 0;
   const results: KenoCardResult[] = cards.map((card, cardIndex) => {
     const spots = [...card.spots].sort((a, b) => a - b);
@@ -257,11 +262,6 @@ export function resolveKeno(drawn: number[], cards: KenoCardInput[], mode: KenoM
       payout = CARD_CAP_MULTIPLIER * card.bet;
       capped = true;
     }
-    if (payout > remaining) {
-      payout = remaining;
-      capped = true;
-    }
-    remaining -= payout;
     totalWagered += card.bet;
     return {
       cardIndex,

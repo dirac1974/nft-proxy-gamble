@@ -1,7 +1,6 @@
 import express from "express";
 import request from "supertest";
 import { z } from "zod";
-import jwt from "jsonwebtoken";
 import { AppError, errorHandler } from "../../src/middleware/errorHandler.js";
 import { createApp } from "../../src/app.js";
 
@@ -49,12 +48,14 @@ describe("errorHandler", () => {
   });
 
   it("route-level: invalid body on a real route returns 400, not 500", async () => {
-    const token = jwt.sign({ userId: "u1", walletAddress: "0x0" }, process.env.JWT_SECRET!);
-    const res = await request(createApp())
-      .post("/roulette/start-session")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ clientSeed: "has:colon" });
+    const res = await request(createApp()).post("/auth/verify").send({ address: "nope" });
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "Invalid request" });
+  });
+
+  it("malformed and oversized JSON are client errors, not 500s", async () => {
+    const send = (body: string) => request(createApp()).post("/auth/verify").set("Content-Type", "application/json").send(body);
+    expect((await send("{nope")).status).toBe(400);
+    expect((await send(JSON.stringify({ address: "x".repeat(300_000) }))).status).toBe(413);
   });
 });

@@ -5,8 +5,9 @@ import { requireAuth } from "../middleware/auth.js";
 import { requireCanWager } from "../middleware/responsibleGaming.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { signBalance } from "../services/balanceSigning.js";
-import { recordAnalyticsEvent } from "../services/analyticsService.js";
-import { consumeServerSeed, prismaChainStore } from "../services/serverSeedChain.js";
+import { queueAnalytics } from "../services/analyticsService.js";
+import { lockLedger, recordSettledRound } from "../services/playRecord.js";
+import { consumeServerSeed, expectedServerSeedHashSchema, prismaChainStore } from "../services/serverSeedChain.js";
 import {
   BET_LEVELS,
   BOARD_SIZE,
@@ -18,7 +19,8 @@ import {
   MAX_CARDS,
   MAX_SPOTS,
   MAX_TOTAL_WAGER,
-  MAX_WIN,
+  MAX_WIN_PER_CARD,
+  MAX_WIN_PER_GAME,
   RTP_BY_SPOTS,
   drawNumbers,
   generateClientSeed,
@@ -42,7 +44,8 @@ router.get("/paytable", (_req, res) => {
     version: KENO_PAYTABLE_VERSION,
     paytable: publicPaytable(),
     betLevels: BET_LEVELS,
-    maxWin: MAX_WIN,
+    maxWinPerCard: MAX_WIN_PER_CARD, // each card is capped on its own
+    maxWinPerGame: MAX_WIN_PER_GAME, // { single, quad }
     rtpBySpots: RTP_BY_SPOTS, // percent, exact hypergeometric, 3 dp
     maxSpots: MAX_SPOTS,
     boardSize: BOARD_SIZE,
@@ -56,15 +59,16 @@ router.get("/paytable", (_req, res) => {
 const startSchema = z.object({
   mode: z.enum(["single", "quad"]),
   clientSeed: z.string().regex(CLIENT_SEED_RE, "clientSeed must match [A-Za-z0-9_-]{1,64}").optional(),
+  expectedServerSeedHash: expectedServerSeedHashSchema,
 });
 
 router.post("/start-session", requireAuth, requireCanWager, async (req, res, next) => {
   try {
-    const { mode, clientSeed: clientSeedOverride } = parseOr400(startSchema, req.body);
+    const { mode, clientSeed: clientSeedOverride, expectedServerSeedHash } = parseOr400(startSchema, req.body);
     const userId = req.user!.userId;
     const gameType = GAME_TYPE_BY_MODE[mode];
 
-    const { serverSeed, serverSeedHash, nextServerSeedHash } = await consumeServerSeed(prismaChainStore, userId);
+    const { serverSeed, serverSeedHash, nextServerSeedHash } = await consumeServerSeed(prismaChainStore, userId, expectedServerSeedHash);
     const clientSeed = clientSeedOverride ?? generateClientSeed();
 
     const session = await prisma.gameSession.create({
@@ -144,6 +148,7 @@ router.post("/play", requireAuth, requireCanWager, async (req, res, next) => {
     let postBalance: number;
     try {
       postBalance = await prisma.$transaction(async (tx) => {
+        const now = await lockLedger(tx, userId);
         // State claim ACTIVE→AWAITING_DRAW, single-statement and also requiring
         // hands = [] so a concurrent loser that waited on the row lock is
         // re-evaluated (Postgres EvalPlanQual) against the committed winner's row
@@ -186,6 +191,7 @@ router.post("/play", requireAuth, requireCanWager, async (req, res, next) => {
           },
         });
 
+        await recordSettledRound(tx, session, { stake: totalWagered, payout: totalReturn, settledAt: now });
         return balance;
       });
     } catch (e) {
@@ -195,9 +201,7 @@ router.post("/play", requireAuth, requireCanWager, async (req, res, next) => {
       throw e;
     }
 
-    recordAnalyticsEvent(userId, { type: "game_result", win: totalReturn > 0 }).catch((err) =>
-      console.error("[analytics] keno play event error:", err),
-    );
+    queueAnalytics(userId, { type: "game_result", win: totalReturn > 0 });
 
     res.json({
       drawn: resolution.drawn,

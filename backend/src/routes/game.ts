@@ -4,21 +4,21 @@ import { prisma } from "../db/client.js";
 import { requireAuth } from "../middleware/auth.js";
 import { requireCanWager } from "../middleware/responsibleGaming.js";
 import { AppError } from "../middleware/errorHandler.js";
-import { requireAllowedJurisdiction } from "../middleware/jurisdictionBlock.js";
 import { moneyPathRateLimit } from "../middleware/attestationRateLimit.js";
 import {
   generateClientSeed,
   createHandRecord,
   resolveHand,
 } from "../services/videoPoker.js";
-import { CLIENT_SEED_MESSAGE, CLIENT_SEED_RE, consumeServerSeed, prismaChainStore } from "../services/serverSeedChain.js";
+import { CLIENT_SEED_MESSAGE, CLIENT_SEED_RE, consumeServerSeed, expectedServerSeedHashSchema, prismaChainStore } from "../services/serverSeedChain.js";
 import {
   VARIANT_GAME_TYPE,
   variantFromGameType,
   resolveVariantHand,
 } from "../services/pokerVariants.js";
 import { signBalance } from "../services/balanceSigning.js";
-import { recordAnalyticsEvent } from "../services/analyticsService.js";
+import { lockLedger, recordSettledRound } from "../services/playRecord.js";
+import { queueAnalytics } from "../services/analyticsService.js";
 import {
   MAX_CASHOUT_COINS,
   MIN_CASHOUT_COINS,
@@ -33,6 +33,7 @@ const router = Router();
 const startSchema = z.object({
   betAmount: z.number().int().min(1).max(5),
   clientSeed: z.string().regex(CLIENT_SEED_RE, CLIENT_SEED_MESSAGE).optional(),
+  expectedServerSeedHash: expectedServerSeedHashSchema,
   // Video poker variant (default Jacks or Better). Same deck derivation + seed
   // chain; only hand evaluation + paytable differ (see services/pokerVariants.ts).
   variant: z.enum(["jacks-or-better", "bonus-poker", "deuces-wild"]).optional(),
@@ -40,7 +41,7 @@ const startSchema = z.object({
 
 router.post("/start-session", requireAuth, requireCanWager, async (req, res, next) => {
   try {
-    const { betAmount, clientSeed: clientSeedOverride, variant } = startSchema.parse(req.body);
+    const { betAmount, clientSeed: clientSeedOverride, variant, expectedServerSeedHash } = startSchema.parse(req.body);
     const userId = req.user!.userId;
     const gameType = VARIANT_GAME_TYPE[variant ?? "jacks-or-better"];
 
@@ -54,10 +55,7 @@ router.post("/start-session", requireAuth, requireCanWager, async (req, res, nex
     // Consume the pre-committed server seed from the user's chain (FABLE-2026-07
     // H-2). serverSeedHash for this session was published as nextServerSeedHash
     // in the previous session, so it was fixed before this clientSeed exists.
-    const { serverSeed, serverSeedHash, nextServerSeedHash } = await consumeServerSeed(
-      prismaChainStore,
-      userId,
-    );
+    const { serverSeed, serverSeedHash, nextServerSeedHash } = await consumeServerSeed(prismaChainStore, userId, expectedServerSeedHash);
     const clientSeed = clientSeedOverride ?? generateClientSeed();
 
     const session = await prisma.gameSession.create({
@@ -132,6 +130,7 @@ router.post("/deal", requireAuth, requireCanWager, async (req, res, next) => {
     let claimLost = false;
     try {
       await prisma.$transaction(async (tx) => {
+        await lockLedger(tx, userId);
         const claimed = await tx.$executeRaw`
           UPDATE "GameSession"
           SET "state" = 'AWAITING_DRAW', "hands" = ${JSON.stringify(newHands)}::jsonb, "updatedAt" = NOW()
@@ -216,6 +215,7 @@ router.post("/draw", requireAuth, async (req, res, next) => {
     let updatedUser: { coinBalance: number };
     try {
       const result = await prisma.$transaction(async (tx) => {
+        const now = await lockLedger(tx, userId);
         await tx.gameSession.update({
           where: { id: sessionId, state: "AWAITING_DRAW" },
           data: {
@@ -240,6 +240,7 @@ router.post("/draw", requireAuth, async (req, res, next) => {
             },
           });
         }
+        await recordSettledRound(tx, session, { stake: session.betAmount, payout, settledAt: now });
         return u;
       });
       updatedUser = result;
@@ -252,9 +253,7 @@ router.post("/draw", requireAuth, async (req, res, next) => {
     }
 
     // Non-blocking — analytics should never block game play
-    recordAnalyticsEvent(userId, { type: "game_result", win: payout > 0 }).catch(
-      (err) => console.error("[analytics] draw event error:", err),
-    );
+    queueAnalytics(userId, { type: "game_result", win: payout > 0 });
 
     res.json({
       drawnCards,
@@ -274,13 +273,14 @@ router.post("/draw", requireAuth, async (req, res, next) => {
 // cash out); new clients use POST /wallet/cashout. Both share
 // services/cashoutService.ts, so limits, gates, atomicity and minting are
 // identical. The anchor must be an ACTIVE session of a real game type —
-// internal "wallet-cashout" rows are rejected.
+// internal "wallet-cashout" rows are rejected, and so is a session whose round is
+// still being played.
 const cashoutSchema = z.object({
   sessionId: z.string().min(1).max(64),
   coinsToCashout: z.number().int().min(MIN_CASHOUT_COINS).max(MAX_CASHOUT_COINS),
 });
 
-router.post("/cashout", requireAuth, requireAllowedJurisdiction, moneyPathRateLimit, async (req, res, next) => {
+router.post("/cashout", requireAuth, moneyPathRateLimit, async (req, res, next) => {
   try {
     const { sessionId, coinsToCashout } = cashoutSchema.parse(req.body);
     const userId = req.user!.userId;

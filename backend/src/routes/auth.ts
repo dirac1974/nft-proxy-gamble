@@ -6,8 +6,8 @@ import { prisma } from "../db/client.js";
 import { config } from "../config/index.js";
 import { requireAuth, signToken } from "../middleware/auth.js";
 import { AppError } from "../middleware/errorHandler.js";
-import { freshChainInit } from "../services/serverSeedChain.js";
-import { SIWE_STATEMENT, formatSiweMessage, parseSiweMessage } from "../services/siwe.js";
+import { currentCommitment, freshChainInit, prismaChainStore } from "../services/serverSeedChain.js";
+import { SIWE_STATEMENT, formatSiweMessage, isSiweDomain, parseSiweMessage, siweOrigin } from "../services/siwe.js";
 
 const router = Router();
 
@@ -37,10 +37,9 @@ router.get("/nonce", async (req, res, next) => {
     const issuedAt = new Date();
     const expiresAt = new Date(issuedAt.getTime() + config.SIWE_NONCE_TTL_SECONDS * 1000);
     const message = formatSiweMessage({
-      domain: config.SIWE_DOMAIN,
+      ...siweOrigin(req.headers.host),
       address,
       statement: SIWE_STATEMENT,
-      uri: config.SIWE_URI,
       version: "1",
       chainId: config.SIWE_CHAIN_ID,
       nonce,
@@ -91,7 +90,7 @@ router.post("/verify", async (req, res, next) => {
         throw authFailed();
       }
       if (row.consumedAt || row.expiresAt.getTime() <= Date.now()) throw authFailed();
-      if (fields.domain !== config.SIWE_DOMAIN || fields.chainId !== config.SIWE_CHAIN_ID) throw authFailed();
+      if (!isSiweDomain(fields.domain) || fields.chainId !== config.SIWE_CHAIN_ID) throw authFailed();
       let recovered: string;
       try {
         recovered = verifyMessage(message, signature);
@@ -130,15 +129,16 @@ router.post("/verify", async (req, res, next) => {
       update: {},
     });
 
+    const nextServerSeedHash = await currentCommitment(prismaChainStore, user.id);
+
     const token = signToken({ userId: user.id, walletAddress: lower });
     res.json({
       token,
       userId: user.id,
-      ageConfirmed: user.ageConfirmed,
       // Commitment for the next server seed, so the client can verify chain
-      // continuity from its first session (null for pre-H-2 accounts until
-      // their next session initializes the chain).
-      serverSeedChainHash: user.nextServerSeedHash,
+      // continuity from its first session. serverSeedChainHash is the older name.
+      nextServerSeedHash,
+      serverSeedChainHash: nextServerSeedHash,
     });
   } catch (err) {
     next(err);
@@ -159,20 +159,6 @@ router.post("/logout", requireAuth, async (req, res, next) => {
       await prisma.revokedToken.deleteMany({ where: { expiresAt: { lt: new Date() } } });
     }
     res.json({ loggedOut: true, revoked: Boolean(jti) });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// POST /auth/confirm-age — called once after user accepts 18+ modal
-router.post("/confirm-age", requireAuth, async (req, res, next) => {
-  try {
-    const userId = req.user!.userId;
-    await prisma.user.update({
-      where: { id: userId },
-      data: { ageConfirmed: true },
-    });
-    res.json({ ageConfirmed: true });
   } catch (err) {
     next(err);
   }

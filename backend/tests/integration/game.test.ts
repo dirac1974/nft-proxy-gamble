@@ -1,7 +1,7 @@
 import request from "supertest";
 import { Wallet } from "ethers";
 import { createApp } from "../../src/app";
-import { prisma, setupTestDb, teardownTestDb } from "./setup";
+import { LICENSED, prisma, setupTestDb, teardownTestDb } from "./setup";
 
 // Env vars set by tests/setup.ts before this module loads.
 
@@ -18,9 +18,8 @@ beforeAll(async () => {
   const authRes = await request(app).post("/auth/verify").send({ address: testWallet.address, signature });
   authToken = (authRes.body as { token: string }).token;
   userId = (authRes.body as { userId: string }).userId;
-  // Seed balance + age confirmation (cashout is gated on ageConfirmed; a real
-  // user reaches these flows only after accepting the 18+ modal → /auth/confirm-age).
-  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 1000, ageConfirmed: true } });
+  // Seed balance + the simulated licence checks that play and cash-out need.
+  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 1000, ...LICENSED } });
 });
 
 afterAll(() => teardownTestDb());

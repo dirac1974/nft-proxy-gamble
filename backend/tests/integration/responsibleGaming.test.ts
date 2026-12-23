@@ -1,7 +1,7 @@
 import request from "supertest";
 import { Wallet } from "ethers";
 import { createApp } from "../../src/app.js";
-import { prisma, setupTestDb, teardownTestDb } from "./setup.js";
+import { LICENSED, prisma, setupTestDb, teardownTestDb } from "./setup.js";
 
 const app = createApp();
 
@@ -16,7 +16,7 @@ async function newUser(coinBalance = 10_000): Promise<TestUser> {
   const signature = await wallet.signMessage((nonceRes.body as { nonce: string }).nonce);
   const authRes = await request(app).post("/auth/verify").send({ address: wallet.address, signature });
   const { token, userId } = authRes.body as TestUser;
-  await prisma.user.update({ where: { id: userId }, data: { coinBalance, ageConfirmed: true } });
+  await prisma.user.update({ where: { id: userId }, data: { coinBalance, ...LICENSED } });
   return { token, userId };
 }
 
@@ -36,9 +36,9 @@ async function addLoss(userId: string, coins: number, createdAt: Date = new Date
   await prisma.transaction.create({ data: { userId, type: "GAME_LOSS", coinDelta: -coins, balanceAfter: 0, createdAt } });
 }
 
-let receiptSeq = 0;
-const googleBuy = (u: TestUser, productId = "nfpg.coins.100", token = `rg-test-token-${Date.now()}-${receiptSeq++}`) =>
-  post(u, "/iap/verify-purchase", { platform: "google", purchaseToken: token, productId });
+let purchaseSeq = 0;
+const buy = (u: TestUser, coins = 500, idempotencyKey = `rg-test-${Date.now()}-${purchaseSeq++}`) =>
+  post(u, "/demo/purchase", { packId: `coins-${coins}`, idempotencyKey });
 
 beforeAll(async () => {
   await setupTestDb();
@@ -199,10 +199,10 @@ describe("cool-off", () => {
       expect([path, r.status, r.body.code, r.body.until]).toEqual([path, 403, "RG_COOL_OFF", new Date(until).toISOString()]);
     }
 
-    const buy = await googleBuy(u);
-    expect(buy.status).toBe(403);
-    expect(buy.body.code).toBe("RG_COOL_OFF");
-    expect(await prisma.iAPReceipt.count({ where: { userId: u.userId } })).toBe(0);
+    const bought = await buy(u);
+    expect(bought.status).toBe(403);
+    expect(bought.body.code).toBe("RG_COOL_OFF");
+    expect(await prisma.simulatedPurchase.count({ where: { userId: u.userId } })).toBe(0);
 
     const cash = await post(u, "/wallet/cashout", { coinsToCashout: 500 });
     expect(cash.status).toBe(202);
@@ -241,7 +241,7 @@ describe("self-exclusion", () => {
       const r = await post(u, path, body);
       expect([path, r.status, r.body.code]).toEqual([path, 403, "RG_SELF_EXCLUDED"]);
     }
-    expect((await googleBuy(u)).body.code).toBe("RG_SELF_EXCLUDED");
+    expect((await buy(u)).body.code).toBe("RG_SELF_EXCLUDED");
 
     // Irreversible: shorter requests, cool-off and limit changes never lift it.
     res = await post(u, "/rg/self-exclude", { months: 6, confirm: "SELF-EXCLUDE" });
@@ -265,44 +265,44 @@ describe("self-exclusion", () => {
 });
 
 describe("deposit limit", () => {
-  it("rejects a purchase that would exceed the limit BEFORE crediting; receipt is not consumed", async () => {
+  it("rejects a purchase that would exceed the limit BEFORE crediting; the idempotency key is not consumed", async () => {
     const u = await newUser(0);
-    await post(u, "/rg/limits", { dailyDepositLimitCoins: 650 });
+    await post(u, "/rg/limits", { dailyDepositLimitCoins: 1500 });
 
-    expect((await googleBuy(u, "nfpg.coins.100")).status).toBe(200);
-    expect((await googleBuy(u, "nfpg.coins.550")).status).toBe(200); // exactly at limit
+    expect((await buy(u, 500)).status).toBe(200);
+    expect((await buy(u, 1000)).status).toBe(200); // exactly at limit
 
-    const token = "rg-blocked-receipt-token";
-    const blocked = await googleBuy(u, "nfpg.coins.100", token);
+    const key = "rg-blocked-key";
+    const blocked = await buy(u, 500, key);
     expect(blocked.status).toBe(403);
     expect(blocked.body).toMatchObject({
       code: "RG_DEPOSIT_LIMIT",
-      depositedTodayCoins: 650,
-      dailyDepositLimitCoins: 650,
-      attemptedCoins: 100,
+      depositedTodayCoins: 1500,
+      dailyDepositLimitCoins: 1500,
+      attemptedCoins: 500,
     });
-    expect(blocked.body.error).toMatch(/not been used/);
+    expect(blocked.body.error).toMatch(/not credited/);
     expect(typeof blocked.body.until).toBe("string");
 
     const user = await prisma.user.findUniqueOrThrow({ where: { id: u.userId } });
-    expect(user.coinBalance).toBe(650);
-    expect(await prisma.iAPReceipt.count({ where: { userId: u.userId } })).toBe(2);
+    expect(user.coinBalance).toBe(1500);
+    expect(await prisma.simulatedPurchase.count({ where: { userId: u.userId } })).toBe(2);
     expect(await prisma.rgEvent.count({ where: { userId: u.userId, type: "DEPOSIT_BLOCKED" } })).toBe(1);
 
     const summary = await get(u, "/rg");
-    expect(summary.body.today.depositsCoins).toBe(650);
+    expect(summary.body.today.depositsCoins).toBe(1500);
 
-    // Same receipt redeems once the limit allows it (it was never recorded).
+    // The same key works once the limit allows it (it was never recorded).
     await prisma.user.update({ where: { id: u.userId }, data: { dailyDepositLimitCoins: null } });
-    expect((await googleBuy(u, "nfpg.coins.100", token)).status).toBe(200);
+    expect((await buy(u, 500, key)).status).toBe(200);
   });
 
   it("parallel purchases cannot jointly exceed the limit", async () => {
     const u = await newUser(0);
-    await post(u, "/rg/limits", { dailyDepositLimitCoins: 300 });
-    const results = await Promise.all(Array.from({ length: 6 }, () => googleBuy(u, "nfpg.coins.100")));
+    await post(u, "/rg/limits", { dailyDepositLimitCoins: 1500 });
+    const results = await Promise.all(Array.from({ length: 6 }, () => buy(u, 500)));
     expect(results.filter((r) => r.status === 200)).toHaveLength(3);
     expect(results.filter((r) => r.status === 403)).toHaveLength(3);
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: u.userId } })).coinBalance).toBe(300);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: u.userId } })).coinBalance).toBe(1500);
   });
 });

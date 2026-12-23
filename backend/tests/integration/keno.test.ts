@@ -2,7 +2,8 @@ import request from "supertest";
 import { Wallet, keccak256, toUtf8Bytes } from "ethers";
 import { createHmac } from "crypto";
 import { createApp } from "../../src/app.js";
-import { prisma, setupTestDb, teardownTestDb } from "./setup.js";
+import * as kenoEngine from "../../src/services/keno.js";
+import { LICENSED, prisma, setupTestDb, signIn, teardownTestDb } from "./setup.js";
 
 // Independent re-derivation of the v2 keno draw (does not import the service).
 function expectedDraw(serverSeed: string, clientSeed: string, nonce: number): number[] {
@@ -64,7 +65,7 @@ beforeAll(async () => {
   const authRes = await request(app).post("/auth/verify").send({ address: wallet.address, signature });
   token = (authRes.body as { token: string }).token;
   userId = (authRes.body as { userId: string }).userId;
-  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 5000, ageConfirmed: true } });
+  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 5000, ...LICENSED } });
 });
 
 afterAll(() => teardownTestDb());
@@ -74,10 +75,30 @@ describe("GET /keno/paytable", () => {
     const res = await request(app).get("/keno/paytable");
     expect(res.status).toBe(200);
     expect(res.body.betLevels).toEqual([10, 20, 50]);
-    expect(res.body.maxWin).toBe(500000);
+    expect(res.body).toMatchObject({ version: "keno-v2-2026-12", maxWinPerCard: 500_000, maxWinPerGame: { single: 500_000, quad: 2_000_000 } });
     expect(res.body.paytable["1"]["1"]).toBe(3.7);
     expect(res.body.paytable["10"]["10"]).toBe(10000);
     expect(res.body.rtpBySpots["3"]).toBe(94.352);
+  });
+});
+
+describe("largest possible keno x4 win", () => {
+  it("credits, records and signs 2,000,000 coins, and a cash-out still works", async () => {
+    const p = await signIn(app, { coinBalance: 200, ...LICENSED });
+    const draw = jest.spyOn(kenoEngine, "drawNumbers").mockReturnValue(Array.from({ length: 20 }, (_, i) => i + 1));
+    const { sessionId } = (await p.post("/keno/start-session", { mode: "quad" })).body;
+    const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const res = await p.post("/keno/play", { sessionId, cards: [1, 2, 3, 4].map((skip) => ({ spots: nine.filter((n) => n !== skip), bet: 50 })) });
+    draw.mockRestore();
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ totalReturn: 2_000_000, coinBalance: 2_000_000, capped: false });
+    const rows = await prisma.transaction.findMany({ where: { userId: p.userId }, orderBy: { createdAt: "asc" } });
+    expect(rows.map((t) => t.coinDelta)).toEqual([-200, 2_000_000]);
+
+    const out = await p.post("/wallet/cashout", { coinsToCashout: 100_000 });
+    expect(out.status).toBe(202);
+    const { canonical } = await prisma.voucherRecord.findUniqueOrThrow({ where: { voucherId: out.body.voucherId } });
+    expect(JSON.parse(canonical).totals).toEqual({ rounds: 1, staked: 200, won: 2_000_000, net: 1_999_800 });
   });
 });
 
@@ -254,6 +275,7 @@ describe("POST /keno/play", () => {
     const n = await request(app).get(`/auth/nonce?address=${other.address}`);
     const sig = await other.signMessage((n.body as { nonce: string }).nonce);
     const auth = await request(app).post("/auth/verify").send({ address: other.address, signature: sig });
+    await prisma.user.update({ where: { id: (auth.body as { userId: string }).userId }, data: LICENSED });
     const s = await start();
     const res = await request(app)
       .post("/keno/play")

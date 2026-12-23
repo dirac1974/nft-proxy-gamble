@@ -1,14 +1,14 @@
 import { createHmac, createPrivateKey, createPublicKey, sign, verify, type KeyObject } from "node:crypto";
 import { config } from "../config/index.js";
 
-// Balance responses are signed with Ed25519 (H2). The mobile app embeds only
-// the PUBLIC key (EXPO_PUBLIC_BALANCE_VERIFY_PUBKEY), so a decompiled bundle
+// Balance responses are signed with Ed25519 (H2). The mobile app holds only
+// the PUBLIC key (from GET /demo/config), so a decompiled bundle
 // can no longer forge balance signatures the way the old shared HMAC key could.
 //
 // The keypair is derived deterministically from JWT_SECRET so no new secret is
 // needed: seed = HMAC-SHA256(JWT_SECRET, "nfpg_balance_ed25519_v1").
-// Rotating JWT_SECRET rotates the keypair — re-run
-// `npx tsx scripts/print-balance-pubkey.ts` and ship the new pubkey.
+// Rotating JWT_SECRET rotates the keypair; clients pick up the new public key
+// from GET /demo/config.
 //
 // Payload is unchanged: `${userId}:${coinBalance}:${sigTimestamp}` (UTF-8).
 
@@ -45,7 +45,7 @@ function getKeys(): BalanceKeys {
   return _keys;
 }
 
-/** Raw 32-byte Ed25519 public key, hex — value for EXPO_PUBLIC_BALANCE_VERIFY_PUBKEY. */
+/** Raw 32-byte Ed25519 public key, hex. */
 export function getBalancePublicKeyHex(): string {
   return getKeys().publicKeyHex;
 }

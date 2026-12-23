@@ -1,14 +1,18 @@
 import { Router } from "express";
 import { z } from "zod";
+import type { GameSession } from "@prisma/client";
 import { prisma } from "../db/client.js";
 import { requireAuth } from "../middleware/auth.js";
-import { requireCanWager } from "../middleware/responsibleGaming.js";
+import { assertCanAddStake, requireCanWager } from "../middleware/responsibleGaming.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { signBalance } from "../services/balanceSigning.js";
-import { recordAnalyticsEvent } from "../services/analyticsService.js";
-import { CLIENT_SEED_MESSAGE, CLIENT_SEED_RE, consumeServerSeed, prismaChainStore } from "../services/serverSeedChain.js";
+import { queueAnalytics } from "../services/analyticsService.js";
+import { lockLedger, recordSettledRound } from "../services/playRecord.js";
+import { CLIENT_SEED_MESSAGE, CLIENT_SEED_RE, consumeServerSeed, expectedServerSeedHashSchema, prismaChainStore } from "../services/serverSeedChain.js";
 import {
   BLACKJACK_GAME_TYPE,
+  BLACKJACK_ROUNDING_NOTE,
+  BLACKJACK_RTP,
   DEFAULT_NUM_DECKS,
   generateClientSeed,
   generateShoe,
@@ -44,17 +48,17 @@ function readState(session: { hands: unknown }): BlackjackState | null {
 // Publishes serverSeedHash + clientSeed BEFORE any bet, plus the NEXT session's
 // server-seed commitment (H-2 chain). One round per session (C-1).
 // ---------------------------------------------------------------------------
-const startSchema = z.object({ clientSeed: z.string().regex(CLIENT_SEED_RE, CLIENT_SEED_MESSAGE).optional() });
+const startSchema = z.object({
+  clientSeed: z.string().regex(CLIENT_SEED_RE, CLIENT_SEED_MESSAGE).optional(),
+  expectedServerSeedHash: expectedServerSeedHashSchema,
+});
 
 router.post("/start-session", requireAuth, requireCanWager, async (req, res, next) => {
   try {
-    const { clientSeed: clientSeedOverride } = startSchema.parse(req.body);
+    const { clientSeed: clientSeedOverride, expectedServerSeedHash } = startSchema.parse(req.body);
     const userId = req.user!.userId;
 
-    const { serverSeed, serverSeedHash, nextServerSeedHash } = await consumeServerSeed(
-      prismaChainStore,
-      userId,
-    );
+    const { serverSeed, serverSeedHash, nextServerSeedHash } = await consumeServerSeed(prismaChainStore, userId, expectedServerSeedHash);
     const clientSeed = clientSeedOverride ?? generateClientSeed();
 
     const session = await prisma.gameSession.create({
@@ -69,6 +73,8 @@ router.post("/start-session", requireAuth, requireCanWager, async (req, res, nex
       nextServerSeedHash,
       numDecks: DEFAULT_NUM_DECKS,
       dealerHitsSoft17: DEALER_HITS_SOFT_17,
+      rtp: BLACKJACK_RTP,
+      roundingNote: BLACKJACK_ROUNDING_NOTE,
     });
   } catch (err) {
     next(err);
@@ -98,12 +104,13 @@ async function transition(
   sessionId: string,
   userId: string,
   produce: (shoe: number[], prev: BlackjackState | null) => BlackjackState,
-  session: { serverSeed: string; clientSeed: string; hands: unknown },
+  session: GameSession,
 ): Promise<{ state: BlackjackState; balance: number }> {
   const shoe = shoeFor(session);
   const expectedHands = JSON.stringify(session.hands);
   try {
     return await prisma.$transaction(async (tx) => {
+      const now = await lockLedger(tx, userId);
       const claimed = await tx.$executeRaw`
         UPDATE "GameSession" SET "state" = 'AWAITING_DRAW', "updatedAt" = NOW()
         WHERE "id" = ${sessionId} AND "userId" = ${userId}
@@ -160,6 +167,10 @@ async function transition(
         },
       });
 
+      if (next.phase === "settled") {
+        await recordSettledRound(tx, session, { stake: next.totalWagered, payout: next.totalReturn, settledAt: now });
+      }
+
       return { state: next, balance };
     });
   } catch (e) {
@@ -210,9 +221,7 @@ router.post("/deal", requireAuth, requireCanWager, async (req, res, next) => {
       session,
     );
 
-    recordAnalyticsEvent(userId, { type: "game_result", win: state.phase === "settled" && state.netProfit > 0 }).catch(
-      (err) => console.error("[analytics] blackjack deal event error:", err),
-    );
+    queueAnalytics(userId, { type: "game_result", win: state.phase === "settled" && state.netProfit > 0 });
     respond(res, userId, state, session, balance);
   } catch (err) {
     next(err);
@@ -237,6 +246,8 @@ router.post("/action", requireAuth, async (req, res, next) => {
     const current = readState(session);
     if (!current) throw new AppError(409, "No active hand — call /blackjack/deal first.");
     if (current.phase === "settled") throw new AppError(409, "Round already complete. Start a new session.");
+    // Hitting and standing are always allowed so a staked hand can be finished.
+    if (action === "double" || action === "split") await assertCanAddStake(userId);
 
     const { state, balance } = await transition(
       sessionId,
@@ -249,9 +260,7 @@ router.post("/action", requireAuth, async (req, res, next) => {
     );
 
     if (state.phase === "settled") {
-      recordAnalyticsEvent(userId, { type: "game_result", win: state.netProfit > 0 }).catch(
-        (err) => console.error("[analytics] blackjack action event error:", err),
-      );
+      queueAnalytics(userId, { type: "game_result", win: state.netProfit > 0 });
     }
     respond(res, userId, state, session, balance);
   } catch (err) {
@@ -274,6 +283,7 @@ router.post("/insurance", requireAuth, async (req, res, next) => {
     const current = readState(session);
     if (!current) throw new AppError(409, "No active hand — call /blackjack/deal first.");
     if (current.phase !== "insurance") throw new AppError(409, "Insurance is not available now.");
+    if (take) await assertCanAddStake(userId);
 
     const { state, balance } = await transition(
       sessionId,

@@ -25,7 +25,12 @@ export async function startDb({ port = 5432, dir = path.join(here, ".data", "pg"
     onError: (m) => process.stderr.write(`${m}\n`),
   });
   if (!existsSync(path.join(dir, "PG_VERSION"))) await pg.initialise();
-  await pg.start();
+  try {
+    await pg.start();
+  } catch (e) {
+    // The library rejects with undefined when Postgres itself refuses to start.
+    throw e ?? new Error(`Postgres would not start from ${dir}. Is another copy already using that folder?`);
+  }
   const client = pg.getPgClient();
   await client.connect();
   try {

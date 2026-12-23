@@ -1,7 +1,7 @@
 import request from "supertest";
 import { Wallet } from "ethers";
 import { createApp } from "../../src/app";
-import { prisma, setupTestDb, teardownTestDb } from "./setup";
+import { LICENSED, prisma, setupTestDb, teardownTestDb } from "./setup";
 import { generateDeck } from "../../src/services/videoPoker";
 import { evaluateVariant, type PokerVariant } from "../../src/services/pokerVariants";
 
@@ -19,7 +19,7 @@ beforeAll(async () => {
   const authRes = await request(app).post("/auth/verify").send({ address: wallet.address, signature });
   token = (authRes.body as { token: string }).token;
   userId = (authRes.body as { userId: string }).userId;
-  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 1000, ageConfirmed: true } });
+  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 1000, ...LICENSED } });
 });
 
 afterAll(() => teardownTestDb());

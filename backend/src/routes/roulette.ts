@@ -5,11 +5,13 @@ import { requireAuth } from "../middleware/auth.js";
 import { requireCanWager } from "../middleware/responsibleGaming.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { signBalance } from "../services/balanceSigning.js";
-import { recordAnalyticsEvent } from "../services/analyticsService.js";
+import { queueAnalytics } from "../services/analyticsService.js";
+import { lockLedger, recordSettledRound } from "../services/playRecord.js";
 import {
   CLIENT_SEED_MESSAGE,
   CLIENT_SEED_RE,
   consumeServerSeed,
+  expectedServerSeedHashSchema,
   prismaChainStore,
 } from "../services/serverSeedChain.js";
 import {
@@ -30,18 +32,16 @@ const router = Router();
 // roulette (wager is placed at spin time), stored as 0.
 const startSchema = z.object({
   clientSeed: z.string().regex(CLIENT_SEED_RE, CLIENT_SEED_MESSAGE).optional(),
+  expectedServerSeedHash: expectedServerSeedHashSchema,
 });
 
 router.post("/start-session", requireAuth, requireCanWager, async (req, res, next) => {
   try {
-    const { clientSeed: clientSeedOverride } = startSchema.parse(req.body);
+    const { clientSeed: clientSeedOverride, expectedServerSeedHash } = startSchema.parse(req.body);
     const userId = req.user!.userId;
 
     // Provably-fair server-seed chain (FABLE-2026-07 H-2), shared with video poker.
-    const { serverSeed, serverSeedHash, nextServerSeedHash } = await consumeServerSeed(
-      prismaChainStore,
-      userId,
-    );
+    const { serverSeed, serverSeedHash, nextServerSeedHash } = await consumeServerSeed(prismaChainStore, userId, expectedServerSeedHash);
     const clientSeed = clientSeedOverride ?? generateClientSeed();
 
     const session = await prisma.gameSession.create({
@@ -138,6 +138,7 @@ router.post("/spin", requireAuth, requireCanWager, async (req, res, next) => {
     let postBalance: number;
     try {
       postBalance = await prisma.$transaction(async (tx) => {
+        const now = await lockLedger(tx, userId);
         // Concurrency claim ACTIVE→AWAITING_DRAW in ONE conditional statement that
         // also requires hands = []. State alone is not enough: the winner restores
         // ACTIVE at the end, so a loser queued on the row lock re-evaluates
@@ -181,6 +182,7 @@ router.post("/spin", requireAuth, requireCanWager, async (req, res, next) => {
           },
         });
 
+        await recordSettledRound(tx, session, { stake: totalWagered, payout: totalReturn, settledAt: now });
         return balance;
       });
     } catch (e) {
@@ -192,9 +194,7 @@ router.post("/spin", requireAuth, requireCanWager, async (req, res, next) => {
       throw e;
     }
 
-    recordAnalyticsEvent(userId, { type: "game_result", win: totalReturn > 0 }).catch(
-      (err) => console.error("[analytics] roulette spin event error:", err),
-    );
+    queueAnalytics(userId, { type: "game_result", win: totalReturn > 0 });
 
     res.json({
       winningNumber: resolution.winningNumber,

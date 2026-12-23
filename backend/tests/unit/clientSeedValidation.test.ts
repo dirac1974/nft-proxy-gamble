@@ -3,7 +3,12 @@ import jwt from "jsonwebtoken";
 import { createApp } from "../../src/app.js";
 import { CLIENT_SEED_RE } from "../../src/services/serverSeedChain.js";
 
-// Rejected seeds never reach the DB (schema.parse runs first), so this is a unit test.
+// The wager gate looks the user up; everything after it rejects a bad seed before
+// touching the DB. The gate has its own tests (integration/compliance.test.ts).
+jest.mock("../../src/middleware/responsibleGaming", () => ({
+  requireCanWager: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+
 const app = createApp();
 const token = jwt.sign({ userId: "u1", walletAddress: "0x0" }, process.env.JWT_SECRET!);
 

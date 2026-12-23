@@ -4,7 +4,9 @@ import cors from "cors";
 import rateLimit from "express-rate-limit";
 import authRoutes from "./routes/auth.js";
 import balanceRoutes from "./routes/balance.js";
-import iapRoutes from "./routes/iap.js";
+import complianceRoutes from "./routes/compliance.js";
+import demoRoutes from "./routes/demo.js";
+import fairnessRoutes from "./routes/fairness.js";
 import gameRoutes from "./routes/game.js";
 import rouletteRoutes from "./routes/roulette.js";
 import kenoRoutes from "./routes/keno.js";
@@ -12,53 +14,79 @@ import slotsRoutes from "./routes/slots.js";
 import attestationRoutes from "./routes/attestation.js";
 import blackjackRoutes from "./routes/blackjack.js";
 import nftRoutes from "./routes/nfts.js";
+import rpcRoutes from "./routes/rpc.js";
+import voucherRoutes from "./routes/vouchers.js";
 import walletRoutes from "./routes/wallet.js";
 import adminRoutes from "./routes/admin.js";
 import rgRoutes from "./routes/rg.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { config } from "./config/index.js";
+import { chainHealth } from "./services/chainSync.js";
 import { getPendingBatchSize } from "./services/purchaseCommitmentService.js";
 import { userOrIpKey } from "./middleware/attestationRateLimit.js";
+import { cspDirectives, loadWebBuild, serveWebBuild } from "./web.js";
+
+// Development default when CORS_ORIGINS is unset: an Expo dev server on this
+// machine or on the local network. Other web pages open in the same browser must
+// not be able to drive the API just because it is on localhost.
+const LOCAL_ORIGIN =
+  /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/;
 
 export function createApp(): express.Application {
   const app = express();
 
-  // Rate limiters and req.ip must see the real client IP, not the edge/LB IP.
-  // TRUST_PROXY = number of proxy hops in front of the app (default 1 in
-  // production). Never "true": that trusts a client-supplied X-Forwarded-For.
+  // Rate limiters and req.ip must see the real client address. TRUST_PROXY is the
+  // number of proxy hops in front of the app: 0 by default, and forced to 0 with
+  // DEMO_LAN, so X-Forwarded-For from a directly connected client is ignored and
+  // cannot be used to dodge a limit. Never "true".
   app.set("trust proxy", config.TRUST_PROXY);
 
-  app.use(helmet());
-  // CORS allowlist (CORS_ORIGINS). Production default: no browser origin is
-  // allowed. Native mobile apps send no Origin header and are unaffected.
-  // Outside production with CORS_ORIGINS unset, any origin is allowed (dev).
+  const web = config.WEB_DIST ? loadWebBuild(config.WEB_DIST) : null;
+  app.use(
+    helmet({
+      contentSecurityPolicy: { useDefaults: false, directives: cspDirectives(web) },
+      // The demo is plain HTTP. Forcing HTTPS would break it on a LAN address, and
+      // browsers log a warning for these headers on untrustworthy origins.
+      strictTransportSecurity: false,
+      crossOriginOpenerPolicy: config.DEMO_LAN ? false : { policy: "same-origin" },
+      originAgentCluster: !config.DEMO_LAN,
+    }),
+  );
+
   const corsOrigin: cors.CorsOptions["origin"] =
-    config.CORS_ORIGINS_SET || config.NODE_ENV === "production" ? config.CORS_ORIGINS : true;
+    config.CORS_ORIGINS_SET || config.NODE_ENV === "production" ? config.CORS_ORIGINS : LOCAL_ORIGIN;
   app.use(cors({ origin: corsOrigin }));
-  // Bound request bodies (FABLE-2026-07 M-4). Apple receipts are the largest
-  // legitimate payload and sit well under this; the cap prevents large-payload
-  // memory-pressure DoS on the unauthenticated-ish JSON parser.
+
+  // Before the general JSON parser: the RPC proxy has its own, smaller body cap.
+  app.use("/rpc", rpcRoutes);
+
+  // Bound request bodies (FABLE-2026-07 M-4): prevents memory-pressure DoS on the
+  // JSON parser. Every legitimate body is far smaller.
   app.use(express.json({ limit: "256kb" }));
 
   const skipInTest = () => config.NODE_ENV === "test";
-  const authLimiter = rateLimit({ windowMs: 60_000, max: 10, skip: skipInTest, standardHeaders: true, legacyHeaders: false });
+  const limiterDefaults = { windowMs: 60_000, skip: skipInTest, standardHeaders: true, legacyHeaders: false, validate: { xForwardedForHeader: false } };
+  const authLimiter = rateLimit({ ...limiterDefaults, max: 10 });
   // Keyed per authenticated user (fallback IP) so NAT/shared-IP users do not
-  // share one budget and an abuser cannot dodge it by rotating IPs.
-  const gameLimiter = rateLimit({ windowMs: 60_000, max: 60, keyGenerator: userOrIpKey, skip: skipInTest, standardHeaders: true, legacyHeaders: false });
+  // share one budget and an abuser cannot dodge it by rotating IPs. One budget
+  // covers every game and wallet call: a fast slot spin is two requests, so this
+  // allows about two rounds a second.
+  const gameLimiter = rateLimit({ ...limiterDefaults, max: 240, keyGenerator: userOrIpKey });
 
-  // /health is the canonical liveness probe. Now also surfaces internal
-  // backlog metrics so monitoring (per docs/MONITORING_ALERTS_SPEC.md) can
-  // alert on a growing commitPurchase batch without needing direct process
-  // access. Keep additions to this endpoint cheap — no DB calls, no network.
+  // /health is the canonical liveness probe. Keep additions cheap — no DB calls,
+  // no network. `chain` says whether voucher status can be trusted right now.
   app.get("/health", (_req, res) => res.json({
     status: "ok",
     timestamp: new Date().toISOString(),
     pendingCommitBatch: getPendingBatchSize(),
+    chain: chainHealth(),
   }));
 
   app.use("/auth", authLimiter, authRoutes);
   app.use("/balance", gameLimiter, balanceRoutes);
-  app.use("/iap", gameLimiter, iapRoutes);
+  app.use("/compliance", gameLimiter, complianceRoutes);
+  app.use("/demo", gameLimiter, demoRoutes);
+  app.use("/fairness", gameLimiter, fairnessRoutes);
   app.use("/game", gameLimiter, gameRoutes);
   app.use("/roulette", gameLimiter, rouletteRoutes);
   app.use("/keno", gameLimiter, kenoRoutes);
@@ -66,10 +94,15 @@ export function createApp(): express.Application {
   app.use("/attestation", gameLimiter, attestationRoutes);
   app.use("/blackjack", gameLimiter, blackjackRoutes);
   app.use("/nfts", gameLimiter, nftRoutes);
+  app.use("/vouchers", gameLimiter, voucherRoutes);
   app.use("/wallet", gameLimiter, walletRoutes);
   app.use("/admin", gameLimiter, adminRoutes);
   app.use("/rg", gameLimiter, rgRoutes);
 
+  // After every API route, so the API always wins.
+  if (web) app.use(...serveWebBuild(web));
+
+  app.use((_req, res) => res.status(404).json({ error: "Not found" }));
   app.use(errorHandler);
 
   return app;

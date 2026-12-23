@@ -2,12 +2,14 @@ import { randomUUID } from "crypto";
 import { hostname } from "os";
 import { prisma } from "../db/client.js";
 import { config } from "../config/index.js";
+import { runInBackground } from "./background.js";
+import { syncChain } from "./chainSync.js";
 import { getMinterChain } from "./mintOrchestrator.js";
 import { runMintPass } from "./mintWorker.js";
 import { runCommitPass } from "./purchaseCommitmentService.js";
 
 // Background chain worker: runs on boot and every MINT_WORKER_INTERVAL_MS, and
-// is kicked right after a cashout / IAP commit. Single-flight in-process
+// is kicked right after a cashout / simulated purchase. Single-flight in-process
 // (one tick at a time) and across instances (WorkerLease row), so only one
 // process ever broadcasts from the minter key.
 
@@ -58,6 +60,9 @@ export async function runChainWorkerTick(): Promise<void> {
   try {
     do {
       rerun = false;
+      // Never send to a chain that is down, wrong, or missing the contract. This
+      // also re-queues jobs left over from a chain that has since been reset.
+      if (!(await syncChain(chain)).ok) return;
       if (!(await acquireLease())) return;
       const keep = () => acquireLease();
       await runMintPass(chain, keep);
@@ -71,9 +76,7 @@ export async function runChainWorkerTick(): Promise<void> {
 }
 
 export function kickChainWorker(): void {
-  setImmediate(() => {
-    runChainWorkerTick().catch((err) => console.error("[chainWorker] tick failed", err));
-  });
+  runInBackground("chain worker tick", runChainWorkerTick);
 }
 
 /**

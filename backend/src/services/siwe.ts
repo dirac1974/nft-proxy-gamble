@@ -1,4 +1,6 @@
+import os from "node:os";
 import { getAddress } from "ethers";
+import { config } from "../config/index.js";
 
 // Minimal EIP-4361 (Sign-In with Ethereum) message formatting + parsing.
 // The server only ever verifies messages it issued itself (stored verbatim in
@@ -17,7 +19,26 @@ export interface SiweFields {
   expirationTime?: string;
 }
 
-export const SIWE_STATEMENT = "Sign in to NFT Proxy Gamble. This request will not trigger a blockchain transaction or cost any gas.";
+export const SIWE_STATEMENT = "Sign in to the Aurum demo. No real money. This does not send a transaction.";
+
+// Addresses this server can be opened at, besides SIWE_DOMAIN. They are its own
+// interface addresses, not whatever the Host header claims, so a site relaying a
+// sign-in cannot have a message issued in its own name.
+function ownHosts(): string[] {
+  if (config.NODE_ENV === "production") return [];
+  const ips = Object.values(os.networkInterfaces()).flatMap((n) => n ?? []).filter((a) => a.family === "IPv4" && (config.DEMO_LAN || a.internal));
+  return ips.map((a) => `${a.address}:${config.PORT}`);
+}
+
+export function isSiweDomain(domain: string): boolean {
+  return domain === config.SIWE_DOMAIN || ownHosts().includes(domain);
+}
+
+/** Domain and URI to sign in under: the address the client is using if it is ours (a phone on the LAN), else the configured one. */
+export function siweOrigin(host: string | undefined): { domain: string; uri: string } {
+  if (host && host !== config.SIWE_DOMAIN && isSiweDomain(host)) return { domain: host, uri: `http://${host}` };
+  return { domain: config.SIWE_DOMAIN, uri: config.SIWE_URI };
+}
 
 export function formatSiweMessage(f: SiweFields): string {
   const lines = [

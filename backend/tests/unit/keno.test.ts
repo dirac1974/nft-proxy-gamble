@@ -9,7 +9,8 @@ import {
   KENO4_GAME_TYPE,
   KENO_GAME_TYPE,
   KenoError,
-  MAX_WIN,
+  MAX_WIN_PER_CARD,
+  MAX_WIN_PER_GAME,
   PAYTABLE_X10,
   RTP_BY_SPOTS,
   binom,
@@ -94,10 +95,10 @@ describe("keno paytable + exact RTP", () => {
     expect(rtpExact(1)).toEqual({ num: 37n, den: 40n }); // 1/4 × 3.7 exactly
   });
 
-  it("bet ladder × top pay never exceeds MAX_WIN (cap never cuts a published single-card pay)", () => {
+  it("bet ladder × top pay never exceeds MAX_WIN_PER_CARD (cap never cuts a published single-card pay)", () => {
     const top = Math.max(...Object.values(PAYTABLE_X10).flatMap((r) => Object.values(r))) / 10;
     expect(top).toBeLessThanOrEqual(CARD_CAP_MULTIPLIER);
-    expect(top * Math.max(...BET_LEVELS)).toBeLessThanOrEqual(MAX_WIN);
+    expect(top * Math.max(...BET_LEVELS)).toBeLessThanOrEqual(MAX_WIN_PER_CARD);
   });
 });
 
@@ -277,24 +278,32 @@ describe("keno settlement + caps", () => {
         }
   });
 
-  it("top single-card pay (10 of 10 @ 50) = MAX_WIN exactly and is not capped", () => {
+  it("top single-card pay (10 of 10 @ 50) = MAX_WIN_PER_CARD exactly and is not capped", () => {
     const spots = Array.from({ length: 10 }, (_, i) => i + 1);
     const r = resolveKeno(drawn1to20, [{ spots, bet: 50 }], "single");
-    expect(r.totalReturn).toBe(MAX_WIN);
+    expect(r.totalReturn).toBe(MAX_WIN_PER_CARD);
     expect(r.capped).toBe(false);
   });
 
-  it("quad: game total is capped at MAX_WIN and Σ card payouts === totalReturn", () => {
-    const a = [1, 2, 3, 4, 5, 6, 7, 8]; // 8/8 → 10000× → 500,000
-    const b = [1, 2, 3, 4, 5, 6, 7, 8, 60]; // 8/9 → 4000× → 200,000
-    const c = [9, 10]; // 2/2 → 15.5× → 775
-    const r = resolveKeno(drawn1to20, [{ spots: a, bet: 50 }, { spots: b, bet: 50 }, { spots: c, bet: 50 }], "quad");
-    expect(r.capped).toBe(true);
-    expect(r.totalReturn).toBe(MAX_WIN);
-    expect(r.results.map((x) => x.payout)).toEqual([500_000, 0, 0]);
-    expect(r.results.map((x) => x.multiplier)).toEqual([10000, 4000, 15.5]);
-    expect(r.totalWagered).toBe(150);
-    expect(r.netProfit).toBe(MAX_WIN - 150);
+  it("quad: overlapping cards that win together are all paid in full (RESULTS.md M2)", () => {
+    // Draw 1..20, four 8-spot subsets of {1..9}, bet 50. Each card catches 8 of 8.
+    const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const cards = [1, 2, 3, 4].map((skip) => ({ spots: nine.filter((n) => n !== skip), bet: 50 }));
+    const r = resolveKeno(drawn1to20, cards, "quad");
+    expect(r.results.map((x) => x.payout)).toEqual([500_000, 500_000, 500_000, 500_000]);
+    expect(r).toMatchObject({ totalWagered: 200, totalReturn: 2_000_000, netProfit: 1_999_800, capped: false });
+    expect(r.totalReturn).toBe(MAX_WIN_PER_GAME.quad);
+  });
+
+  it("a card pays the same whatever the other cards do, so the published RTP holds per card", () => {
+    const cards = [
+      { spots: [1, 2, 3, 4, 5, 6, 7, 8], bet: 50 },
+      { spots: [1, 2, 3, 4, 5, 6, 7, 8, 60], bet: 50 },
+      { spots: [9, 10], bet: 50 },
+    ];
+    const alone = cards.map((c) => resolveKeno(drawn1to20, [c], "single").totalReturn);
+    expect(alone).toEqual([500_000, 200_000, 775]);
+    expect(resolveKeno(drawn1to20, cards, "quad").results.map((x) => x.payout)).toEqual(alone);
   });
 
   it("quad below the cap is not capped and sums per-card payouts", () => {

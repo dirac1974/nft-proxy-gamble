@@ -6,12 +6,12 @@ import { Wallet } from "ethers";
 jest.mock("../../src/config/index.js", () => {
   const actual = jest.requireActual("../../src/config/index.js") as { config: Record<string, unknown> };
   return {
+    ...actual,
     config: {
       ...actual.config,
       NODE_ENV: "production",
       SIWE_DOMAIN: "api.casino.example",
       SIWE_URI: "https://api.casino.example",
-      SIWE_CHAIN_ID: 137,
     },
   };
 });
@@ -31,7 +31,7 @@ describe("auth in production", () => {
     expect(n.status).toBe(200);
     expect(n.body.message).toMatch(/^api\.casino\.example wants you to sign in/);
     expect(n.body.message).toContain("\nURI: https://api.casino.example\n");
-    expect(n.body.message).toContain("\nChain ID: 137\n");
+    expect(n.body.message).toContain("\nChain ID: 31337\n");
   });
 
   it("refuses the legacy bare-nonce signature", async () => {

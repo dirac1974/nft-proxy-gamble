@@ -26,6 +26,16 @@ export function errorHandler(
     res.status(400).json({ error: "Invalid request" });
     return;
   }
+  // Body parser: client errors, not server faults.
+  const { type } = err as { type?: string };
+  if (type === "entity.too.large") {
+    res.status(413).json({ error: "Request too large" });
+    return;
+  }
+  if (type === "entity.parse.failed") {
+    res.status(400).json({ error: "Invalid JSON" });
+    return;
+  }
   // Prisma unique constraint violation
   if ((err as NodeJS.ErrnoException).code === "P2002") {
     res.status(409).json({ error: "Duplicate record" });

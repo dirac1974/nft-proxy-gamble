@@ -144,18 +144,11 @@ export function evaluateBonusPoker(cards: number[]): BonusRank {
   return job as BonusRank;
 }
 
-const DEUCES_ORDER: DeucesRank[] = [
-  "LOSE", "THREE_OF_A_KIND", "STRAIGHT", "FLUSH", "FULL_HOUSE",
-  "FOUR_OF_A_KIND", "STRAIGHT_FLUSH", "FIVE_OF_A_KIND", "WILD_ROYAL", "FOUR_DEUCES", "NATURAL_ROYAL",
-];
-const deucesRankOf = (r: DeucesRank) => DEUCES_ORDER.indexOf(r);
-
-// Map a wild-substituted natural category to a Deuces Wild pay category. Below
-// three-of-a-kind pays nothing in Deuces Wild.
-function naturalToDeuces(cat: NaturalCat, wildsUsed: boolean): DeucesRank {
+// Deuces Wild pay category of a hand without deuces. Below three-of-a-kind pays
+// nothing in Deuces Wild.
+function naturalToDeuces(cat: NaturalCat): DeucesRank {
   switch (cat) {
-    case "FIVE_OF_A_KIND": return "FIVE_OF_A_KIND";
-    case "ROYAL_FLUSH": return wildsUsed ? "WILD_ROYAL" : "NATURAL_ROYAL";
+    case "ROYAL_FLUSH": return "NATURAL_ROYAL";
     case "STRAIGHT_FLUSH": return "STRAIGHT_FLUSH";
     case "FOUR_OF_A_KIND": return "FOUR_OF_A_KIND";
     case "FULL_HOUSE": return "FULL_HOUSE";
@@ -166,32 +159,38 @@ function naturalToDeuces(cat: NaturalCat, wildsUsed: boolean): DeucesRank {
   }
 }
 
+// Do these distinct ranks fit in one five-card straight, wilds filling the gaps?
+// The ace (12) also counts as low (-1), for A-2-3-4-5.
+function fitsStraight(ranks: number[]): boolean {
+  const within5 = (rs: number[]) => Math.max(...rs) - Math.min(...rs) <= 4;
+  return within5(ranks) || within5(ranks.map((r) => (r === 12 ? -1 : r)));
+}
+
+// Direct evaluation: with w deuces and the other cards ("naturals") known, each
+// category reduces to a condition on the naturals, tested from best to worst.
+// tests/unit/deucesWild.test.ts checks it against trying every substitution.
 export function evaluateDeucesWild(cards: number[]): DeucesRank {
   if (cards.length !== 5) throw new Error("evaluateDeucesWild requires 5 cards");
-  const wildPositions = cards.filter((c) => ((c % 13) + 13) % 13 === 0);
   const naturals = cards.filter((c) => ((c % 13) + 13) % 13 !== 0);
-  const w = wildPositions.length;
-
+  const w = 5 - naturals.length;
   if (w === 4) return "FOUR_DEUCES";
-  if (w === 0) {
-    const cl = classify5(cards);
-    return naturalToDeuces(cl.cat, false);
-  }
+  if (w === 0) return naturalToDeuces(classify5(cards).cat);
 
-  // Brute-force each wild over all 52 cards; take the best resulting category.
-  // w ≤ 3 here (w===4 handled above), so at most 52^3 ≈ 140k cheap evaluations.
-  let best: DeucesRank = "LOSE";
-  const assign = (idx: number, chosen: number[]): void => {
-    if (idx === w) {
-      const cl = classify5([...naturals, ...chosen]);
-      const mapped = naturalToDeuces(cl.cat, true);
-      if (deucesRankOf(mapped) > deucesRankOf(best)) best = mapped;
-      return;
-    }
-    for (let card = 0; card < 52; card++) assign(idx + 1, [...chosen, card]);
-  };
-  assign(0, []);
-  return best;
+  const ranks = naturals.map((c) => ((c % 13) + 13) % 13);
+  const suits = naturals.map((c) => Math.floor(c / 13) % 4);
+  const distinct = new Set(ranks).size;
+  const mostAlike = w + Math.max(...ranks.map((r) => ranks.filter((x) => x === r).length));
+  const suited = suits.every((s) => s === suits[0]);
+  const straight = distinct === ranks.length && fitsStraight(ranks);
+
+  if (suited && straight && ranks.every((r) => r >= 8)) return "WILD_ROYAL"; // 10 or higher
+  if (mostAlike === 5) return "FIVE_OF_A_KIND";
+  if (suited && straight) return "STRAIGHT_FLUSH";
+  if (mostAlike === 4) return "FOUR_OF_A_KIND";
+  if (distinct === 2) return "FULL_HOUSE"; // two pair plus one deuce; anything stronger is above
+  if (suited) return "FLUSH";
+  if (straight) return "STRAIGHT";
+  return mostAlike === 3 ? "THREE_OF_A_KIND" : "LOSE";
 }
 
 // ---- Paytables (× bet in coins; royal pays 800× on a 5-coin max bet) ----------

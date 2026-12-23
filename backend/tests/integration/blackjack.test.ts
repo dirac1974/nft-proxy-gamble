@@ -1,7 +1,7 @@
 import request from "supertest";
 import { Wallet } from "ethers";
 import { createApp } from "../../src/app.js";
-import { prisma, setupTestDb, teardownTestDb } from "./setup.js";
+import { LICENSED, prisma, setupTestDb, teardownTestDb } from "./setup.js";
 import { generateShoe } from "../../src/services/blackjack.js";
 
 const app = createApp();
@@ -42,7 +42,7 @@ interface RoundResp {
 beforeAll(async () => {
   await setupTestDb();
   await auth();
-  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 5000, ageConfirmed: true } });
+  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 5000, ...LICENSED } });
 });
 
 afterAll(() => teardownTestDb());
@@ -141,6 +141,7 @@ describe("red team", () => {
     const nonceRes = await request(app).get(`/auth/nonce?address=${other.address}`);
     const sig = await other.signMessage((nonceRes.body as { nonce: string }).nonce);
     const otherToken = (await request(app).post("/auth/verify").send({ address: other.address, signature: sig })).body.token;
+    await prisma.user.update({ where: { walletAddress: other.address.toLowerCase() }, data: LICENSED });
 
     const res = await request(app)
       .post("/blackjack/deal")

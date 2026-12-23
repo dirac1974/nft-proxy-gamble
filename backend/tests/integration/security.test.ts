@@ -1,7 +1,7 @@
 import request from "supertest";
 import { Wallet } from "ethers";
 import { createApp } from "../../src/app.js";
-import { prisma, setupTestDb, teardownTestDb } from "./setup.js";
+import { LICENSED, prisma, setupTestDb, teardownTestDb } from "./setup.js";
 import { verifyBalanceSig } from "../../src/services/balanceSigning.js";
 
 const app = createApp();
@@ -18,9 +18,8 @@ beforeAll(async () => {
     .send({ address: testWallet.address, signature });
   authToken = (authRes.body as { token: string }).token;
   userId = (authRes.body as { userId: string }).userId;
-  // ageConfirmed: cashout money-path is gated on it (see routes/game.ts). A real
-  // user only reaches cashout after /auth/confirm-age.
-  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 10_000, ageConfirmed: true } });
+  // Play and cash-out need the simulated licence checks (services/compliance.ts).
+  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 10_000, ...LICENSED } });
 });
 
 afterAll(() => teardownTestDb());
@@ -143,32 +142,16 @@ describe("POST /game/cashout — rate limiting", () => {
   });
 });
 
-describe("IAP replay attack prevention", () => {
-  it("returns 409 on duplicate receipt", async () => {
-    const receipt = `test-receipt-${Date.now()}`;
-    const payload = { platform: "apple", receiptData: receipt };
-
-    // First attempt — mocked to succeed in test env with a known hash pattern
-    // We'll directly insert an IAPReceipt to simulate the first purchase
-    const { createHash } = await import("crypto");
-    const receiptHash = createHash("sha256").update(receipt).digest("hex");
-    await prisma.iAPReceipt.create({
-      data: { userId, platform: "apple", receiptHash, productId: "nfpg.coins.100", coinsGranted: 100 },
-    });
-
-    // Second attempt — should be rejected as duplicate
-    const res = await request(app)
-      .post("/iap/verify-purchase")
-      .set("Authorization", `Bearer ${authToken}`)
-      .send(payload);
-
-    // The backend will try to verify with Apple API (fails in test), but even if it gets through,
-    // the DB unique constraint should catch it. In test environment, Apple API is unavailable,
-    // so we expect 422 (invalid receipt). The DB catch is separately tested above.
-    // What matters: no 200 with coins credited for a pre-existing hash.
-    expect([409, 422]).toContain(res.status);
-
-    await prisma.iAPReceipt.deleteMany({ where: { userId, receiptHash } });
+describe("purchase replay prevention", () => {
+  it("one idempotency key credits once, however often it is sent", async () => {
+    await prisma.user.update({ where: { id: userId }, data: { coinBalance: 0 } });
+    const buy = () =>
+      request(app).post("/demo/purchase").set("Authorization", `Bearer ${authToken}`).send({ packId: "coins-500", idempotencyKey: "replay-key-1" });
+    const results = await Promise.all([buy(), buy(), buy()]);
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    expect(user.coinBalance).toBe(500);
+    expect(await prisma.simulatedPurchase.count({ where: { userId } })).toBe(1);
   });
 });
 

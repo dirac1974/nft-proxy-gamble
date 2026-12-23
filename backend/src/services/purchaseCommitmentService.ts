@@ -1,16 +1,16 @@
-import type { IAPReceipt } from "@prisma/client";
+import type { SimulatedPurchase } from "@prisma/client";
 import { prisma } from "../db/client.js";
 import { config } from "../config/index.js";
 import { classifyChainError, type ChainCall, type MinterChain } from "./mintOrchestrator.js";
 import { BroadcastError, backoffMs, bumpFees, signPersistBroadcast, withSenderLock } from "./chainSender.js";
 
-// On-chain PurchaseCommitted audit trail (M-4). The IAPReceipt row IS the job
+// On-chain SimulatedPurchaseCommitted audit trail (M-4). The SimulatedPurchase row IS the job
 // (commitStatus PENDING -> SENT -> COMMITTED | FAILED), so nothing is lost on
-// restart, the IAP request never waits on the chain, and commits share the
+// restart, the purchase request never waits on the chain, and commits share the
 // single-flight minter sender with mints (no shared broken nonce state).
 // Commitments are audit-only: failure never touches balances.
 
-type CommitJob = IAPReceipt & { user: { walletAddress: string } };
+type CommitJob = SimulatedPurchase & { user: { walletAddress: string } };
 
 let pendingCount = 0;
 
@@ -20,11 +20,11 @@ export function getPendingBatchSize(): number {
 }
 
 function commitCall(r: CommitJob): ChainCall {
-  return { fn: "commitPurchase", args: [r.user.walletAddress, BigInt(r.coinsGranted), `0x${r.receiptHash}`] };
+  return { fn: "commitPurchase", args: [r.user.walletAddress, BigInt(r.coinsGranted), r.receiptHash] };
 }
 
 async function markCommitted(id: string, hash: string): Promise<void> {
-  await prisma.iAPReceipt.update({
+  await prisma.simulatedPurchase.update({
     where: { id },
     data: { commitStatus: "COMMITTED", onChainTxHash: hash, commitLastError: null },
   });
@@ -33,8 +33,8 @@ async function markCommitted(id: string, hash: string): Promise<void> {
 async function deferCommit(r: CommitJob, detail: string, terminal: boolean): Promise<void> {
   const attempts = r.commitAttempts + 1;
   const failed = terminal || attempts >= config.MINT_MAX_ATTEMPTS * 2;
-  if (failed) console.error("[ALERT][commitPurchase] giving up on audit commitment", { iapReceiptId: r.id, detail });
-  await prisma.iAPReceipt.update({
+  if (failed) console.error("[ALERT][commitPurchase] giving up on audit commitment", { purchaseId: r.id, detail });
+  await prisma.simulatedPurchase.update({
     where: { id: r.id },
     data: {
       commitStatus: failed ? "FAILED" : "PENDING",
@@ -50,12 +50,12 @@ class StateChanged extends Error {}
 async function sendCommit(r: CommitJob, chain: MinterChain): Promise<void> {
   const call = commitCall(r);
   await withSenderLock(async () => {
-    const cur = await prisma.iAPReceipt.findUnique({ where: { id: r.id } });
+    const cur = await prisma.simulatedPurchase.findUnique({ where: { id: r.id } });
     if (!cur || cur.commitStatus === "COMMITTED" || cur.commitStatus === "FAILED" || cur.onChainTxHash !== r.onChainTxHash) return;
     try {
       await chain.preflight(call);
       await signPersistBroadcast(chain, call, {}, async (s) => {
-        const u = await prisma.iAPReceipt.updateMany({
+        const u = await prisma.simulatedPurchase.updateMany({
           where: { id: r.id, commitStatus: { in: ["PENDING", "SENT"] }, onChainTxHash: r.onChainTxHash },
           data: {
             commitStatus: "SENT",
@@ -72,7 +72,7 @@ async function sendCommit(r: CommitJob, chain: MinterChain): Promise<void> {
     } catch (err) {
       if (err instanceof StateChanged) return;
       if (err instanceof BroadcastError) {
-        await prisma.iAPReceipt.update({ where: { id: r.id }, data: { commitSentAt: new Date(0), commitLastError: err.message.slice(0, 500) } });
+        await prisma.simulatedPurchase.update({ where: { id: r.id }, data: { commitSentAt: new Date(0), commitLastError: err.message.slice(0, 500) } });
         return;
       }
       const { kind, detail } = classifyChainError(err);
@@ -113,7 +113,7 @@ export async function processCommitment(r: CommitJob, chain: MinterChain): Promi
         const prev = r.onChainTxHash ? await chain.getTx(r.onChainTxHash) : null;
         try {
           await signPersistBroadcast(chain, commitCall(r), { nonce: r.commitNonce!, fees: prev ? bumpFees(prev) : undefined }, async (s) => {
-            const u = await prisma.iAPReceipt.updateMany({
+            const u = await prisma.simulatedPurchase.updateMany({
               where: { id: r.id, commitStatus: "SENT", onChainTxHash: r.onChainTxHash },
               data: { onChainTxHash: s.hash, commitTxHashes: { push: s.hash }, commitSentAt: new Date() },
             });
@@ -121,7 +121,7 @@ export async function processCommitment(r: CommitJob, chain: MinterChain): Promi
           });
         } catch (err) {
           if (err instanceof StateChanged) return;
-          await prisma.iAPReceipt.update({ where: { id: r.id }, data: { commitLastError: `REPLACE: ${(err as Error).message}`.slice(0, 500) } });
+          await prisma.simulatedPurchase.update({ where: { id: r.id }, data: { commitLastError: `REPLACE: ${(err as Error).message}`.slice(0, 500) } });
         }
       });
       return;
@@ -138,7 +138,7 @@ export async function processCommitment(r: CommitJob, chain: MinterChain): Promi
 }
 
 export async function runCommitPass(chain: MinterChain, keepLease: () => Promise<boolean>): Promise<void> {
-  const due = await prisma.iAPReceipt.findMany({
+  const due = await prisma.simulatedPurchase.findMany({
     where: { commitStatus: { in: ["PENDING", "SENT"] }, commitNextAttemptAt: { lte: new Date() } },
     include: { user: { select: { walletAddress: true } } },
     orderBy: { createdAt: "asc" },
@@ -152,5 +152,5 @@ export async function runCommitPass(chain: MinterChain, keepLease: () => Promise
       console.error("[commitPurchase] processing error", r.id, err);
     }
   }
-  pendingCount = await prisma.iAPReceipt.count({ where: { commitStatus: { in: ["PENDING", "SENT"] } } });
+  pendingCount = await prisma.simulatedPurchase.count({ where: { commitStatus: { in: ["PENDING", "SENT"] } } });
 }

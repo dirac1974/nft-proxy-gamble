@@ -1,7 +1,7 @@
 import request from "supertest";
 import { Wallet } from "ethers";
 import { createApp } from "../../src/app.js";
-import { prisma, setupTestDb, teardownTestDb } from "./setup.js";
+import { LICENSED, prisma, setupTestDb, teardownTestDb } from "./setup.js";
 
 const app = createApp();
 const wallet = Wallet.createRandom();
@@ -28,13 +28,13 @@ beforeAll(async () => {
   const authRes = await request(app).post("/auth/verify").send({ address: wallet.address, signature });
   token = (authRes.body as { token: string }).token;
   userId = (authRes.body as { userId: string }).userId;
-  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 0, ageConfirmed: true } });
+  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 0, ...LICENSED } });
 });
 
 // Each test starts with a clean daily-limit window.
 beforeEach(async () => {
   await prisma.transaction.deleteMany({ where: { userId } });
-  await prisma.nFTVoucher.deleteMany({ where: { userId } });
+  await prisma.$executeRaw`TRUNCATE TABLE "NFTVoucher" CASCADE`;
 });
 
 afterAll(() => teardownTestDb());
@@ -94,12 +94,14 @@ describe("POST /wallet/cashout", () => {
     expect(await balance()).toBe(400_000);
   });
 
-  it("402 on insufficient balance, 403 without age confirmation", async () => {
+  it("402 on insufficient balance, 403 while a licence check is missing", async () => {
     await setBalance(150);
     expect((await walletCashout({ coinsToCashout: 200 })).status).toBe(402);
-    await prisma.user.update({ where: { id: userId }, data: { ageConfirmed: false } });
-    expect((await walletCashout({ coinsToCashout: 100 })).status).toBe(403);
-    await prisma.user.update({ where: { id: userId }, data: { ageConfirmed: true } });
+    await prisma.user.update({ where: { id: userId }, data: { identityCheckedAt: null } });
+    const refused = await walletCashout({ coinsToCashout: 100 });
+    expect(refused.status).toBe(403);
+    expect(refused.body).toMatchObject({ code: "COMPLIANCE_REQUIRED", missing: ["identity"], simulated: true });
+    await prisma.user.update({ where: { id: userId }, data: { ...LICENSED } });
     expect(await balance()).toBe(150);
   });
 

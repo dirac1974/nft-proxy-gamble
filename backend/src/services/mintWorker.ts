@@ -1,6 +1,7 @@
 import type { MintStatus, NFTVoucher } from "@prisma/client";
 import { prisma } from "../db/client.js";
 import { config } from "../config/index.js";
+import { currentDeploymentId } from "./chainSync.js";
 import {
   classifyChainError,
   gameTypeToBytes32,
@@ -40,14 +41,21 @@ export const ACTIVE_MINT_STATUSES: MintStatus[] = ["PENDING", "MINTING", "FAILED
 export const MANUAL_REVIEW_PREFIX = "MANUAL_REVIEW: ";
 const INLINE_WAIT_MS = 20_000;
 
-type VoucherJob = NFTVoucher & { user: { walletAddress: string } };
+const JOB_INCLUDE = { user: { select: { walletAddress: true } }, record: { select: { recordHash: true } } } as const;
+export type VoucherJob = NFTVoucher & { user: { walletAddress: string }; record: { recordHash: string } | null };
+
+export function loadVoucherJob(id: string): Promise<VoucherJob> {
+  return prisma.nFTVoucher.findUniqueOrThrow({ where: { id }, include: JOB_INCLUDE });
+}
 
 function alert(msg: string, extra?: Record<string, unknown>): void {
   console.error(`[ALERT][mint] ${msg}`, extra ?? "");
 }
 
 function mintCall(v: VoucherJob, sessionId32: string): ChainCall {
-  return { fn: "mint", args: [v.user.walletAddress, BigInt(v.coinBalance), gameTypeToBytes32(v.gameType), sessionId32] };
+  // Written with the voucher in one transaction, so this means corrupted data.
+  if (!v.record) throw new Error(`voucher ${v.id} has no play record`);
+  return { fn: "mint", args: [v.user.walletAddress, BigInt(v.coinBalance), gameTypeToBytes32(v.gameType), sessionId32, v.record.recordHash] };
 }
 
 async function lookupOnChain(chain: MinterChain, sessionId32: string, to: string): Promise<SessionMintInfo> {
@@ -67,7 +75,14 @@ async function lookupOnChain(chain: MinterChain, sessionId32: string, to: string
 async function markMinted(v: VoucherJob, tokenId: string, txHash: string | null | undefined): Promise<void> {
   const r = await prisma.nFTVoucher.updateMany({
     where: { id: v.id, mintStatus: { in: ACTIVE_MINT_STATUSES } },
-    data: { mintStatus: "MINTED", tokenId, txHash: txHash ?? v.txHash, lastMintError: null },
+    data: {
+      mintStatus: "MINTED",
+      tokenId,
+      txHash: txHash ?? v.txHash,
+      lastMintError: null,
+      deploymentId: currentDeploymentId(),
+      ...(v.ownerAddress ? {} : { ownerAddress: v.user.walletAddress }),
+    },
   });
   if (r.count === 0) {
     const cur = await prisma.nFTVoucher.findUnique({ where: { id: v.id }, select: { mintStatus: true } });
@@ -232,7 +247,7 @@ async function sendFresh(v: VoucherJob, chain: MinterChain, sid: string): Promis
   if (sentHash) {
     const r = await chain.waitForReceipt(sentHash, Math.min(INLINE_WAIT_MS, config.MINT_TX_TIMEOUT_MS));
     if (r?.status === 1) {
-      const fresh = await prisma.nFTVoucher.findUniqueOrThrow({ where: { id: v.id }, include: { user: { select: { walletAddress: true } } } });
+      const fresh = await loadVoucherJob(v.id);
       await markMinted(fresh, tokenIdFromLogs(r.logs, sid), r.hash);
     }
   }
@@ -314,7 +329,7 @@ export async function processVoucher(v: VoucherJob, chain: MinterChain): Promise
 export async function manualRefund(voucherId: string, reason: string, chain: MinterChain | null): Promise<RefundOutcome | "NO_CHAIN"> {
   if (!chain) return "NO_CHAIN";
   return withSenderLock(async () => {
-    const v = await prisma.nFTVoucher.findUnique({ where: { id: voucherId }, include: { user: { select: { walletAddress: true } } } });
+    const v = await prisma.nFTVoucher.findUnique({ where: { id: voucherId }, include: JOB_INCLUDE });
     if (!v || !ACTIVE_MINT_STATUSES.includes(v.mintStatus)) return "NOT_REFUNDABLE";
     return refundIfSafe(v, chain, `MANUAL: ${reason}`);
   });
@@ -323,7 +338,7 @@ export async function manualRefund(voucherId: string, reason: string, chain: Min
 export async function runMintPass(chain: MinterChain, keepLease: () => Promise<boolean>): Promise<void> {
   const due = await prisma.nFTVoucher.findMany({
     where: { mintStatus: { in: ACTIVE_MINT_STATUSES }, nextAttemptAt: { lte: new Date() } },
-    include: { user: { select: { walletAddress: true } } },
+    include: JOB_INCLUDE,
     orderBy: { createdAt: "asc" },
     take: 25,
   });

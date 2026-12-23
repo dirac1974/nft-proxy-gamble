@@ -1,7 +1,7 @@
 // Full money-shaped loop against the REAL local stack (no mocks), with simulated value:
 //   sign in -> licence checks -> simulated purchase -> all games -> cash out -> mint -> verify record
 //   -> transfer -> redeem -> replay attempts rejected.
-// Needs the demo running (npm start). One player per game plus one mixed player, run concurrently.
+// Needs the demo running (npm start). Four players run concurrently; every game is covered twice.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -31,7 +31,7 @@ class Player {
   async call(method, url, body, expect) {
     for (let i = 0; ; i++) {
       const r = await fetch(BASE + url, { method, headers: { "content-type": "application/json", ...(this.token && { authorization: `Bearer ${this.token}` }) }, body: body && JSON.stringify(body) });
-      if (r.status === 429 && i < 12 && expect !== 429) { await sleep(6000); continue; } // the limiter is real; wait it out
+      if (r.status === 429 && i < 35 && expect !== 429) { await sleep(2000); continue; } // the limiter is real; wait it out
       const json = await r.json().catch(() => null);
       if (expect !== undefined) assert.equal(r.status, expect, `${this.name} ${method} ${url}: ${r.status} ${JSON.stringify(json)}`);
       else assert.ok(r.ok, `${this.name} ${method} ${url}: ${r.status} ${JSON.stringify(json)}`);
@@ -42,23 +42,30 @@ class Player {
   post(url, body, expect) { return this.call("POST", url, body, expect); }
   get(url, expect) { return this.call("GET", url, undefined, expect); }
   async signIn() {
-    const { message } = await this.post("/auth/nonce", { address: this.wallet.address });
+    const { message } = await this.get(`/auth/nonce?address=${this.wallet.address}`);
     this.token = (await this.post("/auth/verify", { address: this.wallet.address, message, signature: await this.wallet.signMessage(message) })).token;
   }
 }
 
+// Start a session the way the app does: hold the server's commitment first, then choose a client seed.
+async function start(p, url, body = {}) {
+  const { nextServerSeedHash: committed } = await p.get("/fairness/commitment");
+  const s = await p.post(url, { ...body, clientSeed: seed(), expectedServerSeedHash: committed });
+  assert.equal(s.serverSeedHash, committed, "session must use the seed committed beforehand");
+  return s;
+}
 const seed = () => `e2e_${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
 const BJ_DONE = (s) => s.serverSeed !== undefined;
 
 const GAMES = {
   "video-poker": async (p) => {
     const variant = ["jacks-or-better", "bonus-poker", "deuces-wild"][Math.floor(Math.random() * 3)];
-    const { sessionId } = await p.post("/game/start-session", { betAmount: 5, variant, clientSeed: seed() });
+    const { sessionId } = await start(p, "/game/start-session", { betAmount: 5, variant });
     await p.post("/game/deal", { sessionId });
     await p.post("/game/draw", { sessionId, holds: [true, true, false, false, false] });
   },
   blackjack: async (p) => {
-    const { sessionId } = await p.post("/blackjack/start-session", { clientSeed: seed() });
+    const { sessionId } = await start(p, "/blackjack/start-session");
     let s = await p.post("/blackjack/deal", { sessionId, bet: 10 });
     for (let i = 0; !BJ_DONE(s) && i < 12; i++) {
       s = /insurance/i.test(JSON.stringify(s.phase ?? s.status ?? "")) ? await p.post("/blackjack/insurance", { sessionId, take: false }) : await p.post("/blackjack/action", { sessionId, action: "stand" });
@@ -66,17 +73,17 @@ const GAMES = {
     assert.ok(BJ_DONE(s), "blackjack hand never settled");
   },
   roulette: async (p) => {
-    const { sessionId } = await p.post("/roulette/start-session", { clientSeed: seed() });
+    const { sessionId } = await start(p, "/roulette/start-session");
     await p.post("/roulette/spin", { sessionId, bets: [{ type: "red", amount: 10 }, { type: "straight", amount: 1, numbers: [17] }] });
   },
   keno: async (p) => {
     const quad = Math.random() < 0.5;
-    const { sessionId } = await p.post("/keno/start-session", { mode: quad ? "quad" : "single", clientSeed: seed() });
-    const card = (o) => ({ spots: [1, 2, 3, 4, 5].map((n) => n + o), bet: 1 });
+    const { sessionId } = await start(p, "/keno/start-session", { mode: quad ? "quad" : "single" });
+    const card = (o) => ({ spots: [1, 2, 3, 4, 5].map((n) => n + o), bet: 10 });
     await p.post("/keno/play", { sessionId, cards: quad ? [0, 10, 20, 30].map(card) : [card(0)] });
   },
   slot: async (p) => {
-    const { sessionId } = await p.post("/slots/start-session", { clientSeed: seed() });
+    const { sessionId } = await start(p, "/slots/start-session");
     const r = await p.post("/slots/spin", { sessionId, betLevel: 1 });
     if (r.feature.triggered) await p.post("/slots/feature", { sessionId, option: r.feature.defaultOption });
   },
@@ -98,11 +105,11 @@ async function loop(name, games) {
   await p.post("/demo/purchase", { packId: cfg.packs[0].id, idempotencyKey: seed() }, 451);
   await p.post("/compliance/simulate", { step: "region", region: cfg.regions.find((r) => r.licensed).code });
 
-  const pack = cfg.packs.find((x) => x.coins === 1000), key = seed();
+  const pack = cfg.packs.find((x) => x.coins === 2500), key = seed();
   const bought = await p.post("/demo/purchase", { packId: pack.id, idempotencyKey: key });
   assert.equal(bought.coinsGranted, pack.coins);
   assert.equal(p.balance, pack.coins);
-  await p.post("/demo/purchase", { packId: pack.id, idempotencyKey: key }).catch(() => {}); // replay
+  assert.equal((await p.post("/demo/purchase", { packId: pack.id, idempotencyKey: key })).replayed, true);
   assert.equal((await p.get("/balance")).coinBalance, pack.coins, "replayed purchase must not credit twice");
 
   for (let i = 0; i < ROUNDS; i++) for (const g of games) await GAMES[g](p);
@@ -149,7 +156,10 @@ for (const method of ["hardhat_setBalance", "evm_mine", "eth_sendTransaction", "
 }
 
 const t = Date.now();
-const results = await Promise.allSettled([...Object.keys(GAMES).map((g) => loop(g, [g])), loop("mixed", Object.keys(GAMES))]);
+const results = await Promise.allSettled([
+  // Four players, not one per game: sign-in is limited to 10 requests a minute per address and each needs two.
+  loop("cards", ["video-poker", "blackjack"]), loop("numbers", ["roulette", "keno"]), loop("slot", ["slot"]), loop("mixed", Object.keys(GAMES)),
+]);
 for (const r of results) console.log(r.status === "fulfilled" ? `PASS ${r.value}` : `FAIL ${r.reason.stack}`);
 console.log(`${Math.round((Date.now() - t) / 1000)}s`);
 provider.destroy();

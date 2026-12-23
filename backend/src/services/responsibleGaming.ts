@@ -165,7 +165,7 @@ export function rgError(block: RgBlock, message: string = MESSAGES[block.code], 
 type Db = Prisma.TransactionClient;
 
 export async function depositsToday(db: Db, userId: string, now: Date): Promise<number> {
-  const r = await db.iAPReceipt.aggregate({
+  const r = await db.simulatedPurchase.aggregate({
     where: { userId, createdAt: { gte: utcDayStart(now) } },
     _sum: { coinsGranted: true },
   });

@@ -1,8 +1,9 @@
 import { Wallet, encodeBytes32String, keccak256, toUtf8Bytes } from "ethers";
 import { prisma, setupTestDb, teardownTestDb } from "./setup";
 import { FakeChain, revertError } from "../helpers/fakeChain";
-import { manualRefund, processVoucher, runMintPass } from "../../src/services/mintWorker";
+import { loadVoucherJob as job, manualRefund, processVoucher, runMintPass } from "../../src/services/mintWorker";
 import { processCommitment, runCommitPass } from "../../src/services/purchaseCommitmentService";
+import { hashRecord } from "../../src/services/playRecord";
 import { acquireLease } from "../../src/services/chainWorker";
 import { sessionIdToBytes32, setMinterChainForTest } from "../../src/services/mintOrchestrator";
 
@@ -24,14 +25,12 @@ async function makeVoucher(coins: number, opts: { legacy?: boolean; status?: "PE
       onChainSessionId: opts.legacy ? null : sessionIdToBytes32(s.id),
     },
   });
+  const canonical = JSON.stringify({ voucherId: v.id });
+  await prisma.voucherRecord.create({ data: { voucherId: v.id, canonical, recordHash: hashRecord(canonical), createdAt: new Date() } });
   await prisma.transaction.create({
     data: { userId, type: "CASHOUT_MINT", coinDelta: -coins, balanceAfter: opts.balanceAfter ?? 0, sessionId: s.id, nftVoucherId: v.id },
   });
   return v;
-}
-
-async function job(id: string) {
-  return prisma.nFTVoucher.findUniqueOrThrow({ where: { id }, include: { user: { select: { walletAddress: true } } } });
 }
 
 async function balance(): Promise<number> {
@@ -49,8 +48,8 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await prisma.transaction.deleteMany({});
-  await prisma.nFTVoucher.deleteMany({});
-  await prisma.iAPReceipt.deleteMany({});
+  await prisma.$executeRaw`TRUNCATE TABLE "NFTVoucher" CASCADE`;
+  await prisma.simulatedPurchase.deleteMany({});
   await prisma.user.update({ where: { id: userId }, data: { coinBalance: 0 } });
 });
 
@@ -86,14 +85,15 @@ describe("mint worker — nonce handling (red-team HIGH: NonceManager desync)", 
     expect(m.txHash).toBe(chain.broadcasts[0]);
     expect(chain.minted[0].sessionId).toBe(keccak256(toUtf8Bytes(v.sessionId)));
     expect(chain.minted[0].to.toLowerCase()).toBe(wallet.toLowerCase());
+    expect(chain.minted[0].recordHash).toBe(m.record!.recordHash);
   });
 
   it("persists the tx hash BEFORE broadcasting; a failed broadcast is rebroadcast at the same nonce", async () => {
     const chain = new FakeChain();
     const v = await makeVoucher(400);
-    let seenInDb: string | null = null;
+    let seenInDb: Promise<string | null> | undefined;
     chain.broadcastError = (p) => {
-      void prisma.nFTVoucher.findUnique({ where: { id: v.id } }).then((r) => (seenInDb = r?.txHash ?? null));
+      seenInDb = prisma.nFTVoucher.findUnique({ where: { id: v.id } }).then((r) => r?.txHash ?? null);
       return chain.broadcasts.length === 0 && p ? new Error("connection reset") : null;
     };
     await processVoucher(await job(v.id), chain);
@@ -101,8 +101,7 @@ describe("mint worker — nonce handling (red-team HIGH: NonceManager desync)", 
     expect(row.mintStatus).toBe("MINTING");
     expect(row.txHash).toBeTruthy();
     expect(row.mintNonce).toBe(0);
-    await new Promise((r) => setTimeout(r, 50));
-    expect(seenInDb).toBe(row.txHash);
+    expect(await seenInDb).toBe(row.txHash);
 
     chain.broadcastError = null;
     await processVoucher(row, chain); // txSentAt=epoch → immediate rebroadcast
@@ -350,18 +349,18 @@ describe("worker lease", () => {
 
 describe("purchase commitments (M-4: durable queue, shared serialized sender)", () => {
   async function makeReceipt(extra: Record<string, unknown> = {}) {
-    return prisma.iAPReceipt.create({
+    return prisma.simulatedPurchase.create({
       data: {
         userId,
-        platform: "google",
-        receiptHash: keccak256(toUtf8Bytes(String(Math.random()))).slice(2),
-        productId: "nfpg.coins.100",
-        coinsGranted: 100,
+        packId: "coins-500",
+        idempotencyKey: String(Math.random()),
+        receiptHash: keccak256(toUtf8Bytes(String(Math.random()))),
+        coinsGranted: 500,
         ...extra,
       },
     });
   }
-  const rjob = (id: string) => prisma.iAPReceipt.findUniqueOrThrow({ where: { id }, include: { user: { select: { walletAddress: true } } } });
+  const rjob = (id: string) => prisma.simulatedPurchase.findUniqueOrThrow({ where: { id }, include: { user: { select: { walletAddress: true } } } });
 
   it("PENDING receipt → commitPurchase sent (hash persisted) → COMMITTED", async () => {
     const chain = new FakeChain();
@@ -374,7 +373,7 @@ describe("purchase commitments (M-4: durable queue, shared serialized sender)", 
     await processCommitment(row, chain);
     row = await rjob(r.id);
     expect(row.commitStatus).toBe("COMMITTED");
-    expect(chain.commits).toEqual([{ user: wallet.toLowerCase(), coins: 100n, receiptHash: `0x${r.receiptHash}` }]);
+    expect(chain.commits).toEqual([{ user: wallet.toLowerCase(), coins: 500n, receiptHash: r.receiptHash }]);
   });
 
   it("mints and commits share one nonce sequence", async () => {

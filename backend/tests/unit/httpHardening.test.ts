@@ -6,6 +6,7 @@ import jwt from "jsonwebtoken";
 jest.mock("../../src/config/index.js", () => {
   const actual = jest.requireActual("../../src/config/index.js") as { config: Record<string, unknown> };
   return {
+    ...actual,
     config: {
       ...actual.config,
       NODE_ENV: "production",
@@ -49,6 +50,19 @@ describe("trust proxy + CORS (createApp)", () => {
   it("requests without Origin (native mobile) are unaffected", async () => {
     const res = await request(app).get("/health");
     expect(res.status).toBe(200);
+  });
+});
+
+describe("directly connected clients (TRUST_PROXY=0, as with DEMO_LAN)", () => {
+  it("cannot dodge the per-IP limit by inventing X-Forwarded-For", async () => {
+    const { config } = jest.requireMock("../../src/config/index.js") as { config: { TRUST_PROXY: number } };
+    config.TRUST_PROXY = 0;
+    const app = createApp();
+    config.TRUST_PROXY = 1;
+    const codes: number[] = [];
+    for (let i = 0; i < 12; i++) codes.push((await request(app).post("/auth/verify").set("X-Forwarded-For", `10.0.0.${i}`).send({})).status);
+    expect(codes.slice(0, 10)).toEqual(Array(10).fill(400));
+    expect(codes.slice(10)).toEqual([429, 429]);
   });
 });
 

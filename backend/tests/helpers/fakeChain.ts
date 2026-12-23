@@ -2,17 +2,20 @@ import { keccak256, toUtf8Bytes } from "ethers";
 import {
   voucherInterface,
   type ChainCall,
+  type ChainIdentity,
   type ChainReceipt,
   type ChainTxInfo,
   type FeeFields,
   type MinterChain,
   type SessionMintInfo,
   type SignedTx,
+  type VoucherEvent,
 } from "../../src/services/mintOrchestrator";
 
 // In-memory model of the minter account + voucher contract: account nonce,
 // mempool, mining (automine or manual), on-chain sessionId uniqueness, the
-// leaky-bucket mint budget and VoucherMinted logs.
+// leaky-bucket mint budget and VoucherMinted logs. Also blocks, token status and
+// ownership events, so chain sync and chain resets can be tested.
 
 interface Pending {
   hash: string;
@@ -41,7 +44,7 @@ export class FakeChain implements MinterChain {
   sessions = new Map<string, bigint>();
   nextTokenId = 0n;
   broadcasts: string[] = [];
-  minted: { sessionId: string; tokenId: bigint; to: string; coins: bigint }[] = [];
+  minted: { sessionId: string; tokenId: bigint; to: string; coins: bigint; recordHash: string }[] = [];
   commits: { user: string; coins: bigint; receiptHash: string }[] = [];
   // Hooks to inject failures.
   preflightError: ((call: ChainCall) => Error | null) | null = null;
@@ -50,6 +53,15 @@ export class FakeChain implements MinterChain {
   dropOnBroadcast = false; // accepted but never reaches the mempool
   omitVoucherEvent = false;
   private counter = 0;
+  // Read side (ChainReader).
+  chainId = 31337;
+  contractAddress = "0x5fbdb2315678afecb367f032d93f642f64180aa3";
+  hasContract = true;
+  offline = false;
+  genesis = `genesis-${Math.random()}`;
+  blocks: string[] = ["genesis"]; // salt per block; index = block number
+  log: VoucherEvent[] = [];
+  statuses = new Map<string, number>();
 
   minterAddress(): string {
     return "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
@@ -123,12 +135,14 @@ export class FakeChain implements MinterChain {
       this.commits.push({ user, coins, receiptHash });
       return { hash: p.hash, status: 1, logs: [] };
     }
-    const [to, coins, gameType, sid] = p.call.args as [string, bigint, string, string];
+    const [to, coins, gameType, sid, recordHash] = p.call.args as [string, bigint, string, string, string];
     const tokenId = this.nextTokenId++;
     this.sessions.set(sid, tokenId);
     if (this.budget !== null) this.budget -= coins;
-    this.minted.push({ sessionId: sid, tokenId, to, coins });
-    const ev = voucherInterface.encodeEventLog("VoucherMinted", [tokenId, to, coins, gameType, sid]);
+    this.minted.push({ sessionId: sid, tokenId, to, coins, recordHash });
+    this.statuses.set(tokenId.toString(), 1);
+    this.emit({ kind: "minted", tokenId: tokenId.toString(), to: to.toLowerCase(), sessionId: sid, recordHash }, p.hash);
+    const ev = voucherInterface.encodeEventLog("VoucherMinted", [tokenId, to, coins, gameType, sid, recordHash]);
     const transferSingle = { topics: [keccak256(toUtf8Bytes("TransferSingle(address,address,address,uint256,uint256)"))], data: "0x" };
     return { hash: p.hash, status: 1, logs: this.omitVoucherEvent ? [transferSingle] : [transferSingle, ev] };
   }
@@ -171,4 +185,69 @@ export class FakeChain implements MinterChain {
   async mintBudgetAvailable(): Promise<bigint | null> {
     return this.legacyContract ? null : this.budget;
   }
+
+  // ── Read side ──────────────────────────────────────────────────────────────
+
+  private emit(e: DistributiveOmit<VoucherEvent, "block" | "logIndex" | "txHash">, txHash = `0xtx${this.blocks.length}`): void {
+    this.blocks.push(`b${this.counter++}`);
+    this.log.push({ ...e, block: this.blocks.length - 1, logIndex: 0, txHash } as VoucherEvent);
+  }
+
+  transfer(tokenId: string, from: string, to: string): void {
+    this.emit({ kind: "transfer", tokenId, from: from.toLowerCase(), to: to.toLowerCase(), at: new Date() });
+  }
+
+  redeem(tokenId: string, redeemer: string): void {
+    this.statuses.set(tokenId, 2);
+    this.emit({ kind: "redeemed", tokenId, redeemer: redeemer.toLowerCase(), at: new Date() });
+  }
+
+  setStatus(tokenId: string, status: number): void {
+    this.statuses.set(tokenId, status);
+    this.emit({ kind: "status", tokenId });
+  }
+
+  /** The node was restarted: a new, empty chain with the contract deployed at the same address. */
+  restart(): void {
+    const fresh = new FakeChain();
+    const { genesis, blocks, log, statuses, mempool, signed, receipts, sessions, minted, commits, broadcasts } = fresh;
+    Object.assign(this, { genesis, blocks, log, statuses, mempool, signed, receipts, sessions, minted, commits, broadcasts, latestNonce: 0, nextTokenId: 0n, budget: 1_000_000n });
+  }
+
+  /** evm_revert: drop every block after `block`, then mine an unrelated one. */
+  rewind(block: number): void {
+    this.blocks = [...this.blocks.slice(0, block + 1), `fork${this.counter++}`];
+    this.log = this.log.filter((e) => e.block <= block);
+  }
+
+  private up(): void {
+    if (this.offline) throw new Error("connect ECONNREFUSED");
+  }
+
+  async identity(): Promise<ChainIdentity> {
+    this.up();
+    return { chainId: this.chainId, genesisHash: (await this.blockHash(0))!, contractAddress: this.contractAddress, hasContract: this.hasContract };
+  }
+
+  async blockNumber(): Promise<number> {
+    this.up();
+    return this.blocks.length - 1;
+  }
+
+  async blockHash(block: number): Promise<string | null> {
+    this.up();
+    return block < this.blocks.length ? keccak256(toUtf8Bytes(`${this.genesis}:${block}:${this.blocks[block]}`)) : null;
+  }
+
+  async events(from: number, to: number): Promise<VoucherEvent[]> {
+    this.up();
+    return this.log.filter((e) => e.block >= from && e.block <= to);
+  }
+
+  async statusOf(tokenId: string): Promise<number> {
+    this.up();
+    return this.statuses.get(tokenId) ?? 0;
+  }
 }
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;

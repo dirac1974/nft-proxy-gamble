@@ -3,6 +3,7 @@
 // Every start is a clean slate: the chain is in memory, so the database is reset to match it.
 //
 //   --rebuild      rebuild the web app even if a build exists
+//   --no-web       API only, for development (skips the web build)
 //   --lan          let phones on your network connect to the API (chain and database stay on loopback)
 //   --port N       web/API port (default 3000)
 //   --chain-port N --db-port N   (defaults 8545, 54329)
@@ -105,13 +106,14 @@ async function main() {
 
   const hardhat = path.join(dirs.contracts, "node_modules/hardhat/internal/cli/bootstrap.js");
   const prisma = path.join(dirs.backend, "node_modules/prisma/build/index.js");
-  const needWeb = flag("--rebuild") || !existsSync(path.join(WEB_DIST, "index.html"));
+  const noWeb = flag("--no-web");
+  const needWeb = !noWeb && (flag("--rebuild") || !existsSync(path.join(WEB_DIST, "index.html")));
   if (needWeb) rmSync(WEB_DIST, { recursive: true, force: true });
 
   console.log("Starting database, chain" + (needWeb ? " and web build" : "") + " ...");
   const databaseUrl = `postgresql://nftp:nftp_dev@127.0.0.1:${DB_PORT}/aurum_demo`;
   await Promise.all([
-    startDb({ port: DB_PORT }).then((d) => { db = d; }).then(() =>
+    startDb({ port: DB_PORT, dir: path.join(here, ".data", `demo-${DB_PORT}`) }).then((d) => { db = d; }).then(() =>
       node("schema", [prisma, "db", "push", "--force-reset"], { cwd: dirs.backend, env: { DATABASE_URL: databaseUrl }, prefix: false })),
     node("chain", [hardhat, "node", "--hostname", "127.0.0.1", "--port", String(CHAIN_PORT)], { cwd: dirs.contracts, prefix: false, until: /Started HTTP/ })
       .then(() => node("deploy", [hardhat, "run", "scripts/deploy-demo.ts", "--network", "localhost"], { cwd: dirs.contracts, env: { CHAIN_RPC: RPC }, prefix: false })),
@@ -128,7 +130,7 @@ async function main() {
     env: {
       NODE_ENV: "development", PORT: String(PORT), DATABASE_URL: databaseUrl, JWT_SECRET: randomBytes(48).toString("hex"),
       CHAIN_RPC: RPC, CONTRACT_ADDRESS: dep.voucher, CREDIT_ADDRESS: dep.credit, MINTER_PRIVATE_KEY: minterKey(dep.minter),
-      SIWE_DOMAIN: `localhost:${PORT}`, SIWE_URI: origin, WEB_DIST, DEMO_LAN: String(flag("--lan")), MINT_WORKER_INTERVAL_MS: "2000",
+      SIWE_DOMAIN: `localhost:${PORT}`, SIWE_URI: origin, ...(noWeb ? {} : { WEB_DIST }), DEMO_LAN: String(flag("--lan")), MINT_WORKER_INTERVAL_MS: "2000",
     },
   });
   const cfg = await (await waitForHttp(`${origin}/demo/config`)).json();
@@ -144,4 +146,4 @@ async function main() {
 process.on("SIGINT", () => void shutdown(0));
 process.on("SIGTERM", () => void shutdown(0));
 process.on("message", (m) => { if (m === "stop") void shutdown(0); }); // Windows has no SIGTERM handlers
-main().catch((e) => shutdown(1, e));
+main().catch((e) => shutdown(1, e ?? new Error("Startup failed without a reason")));

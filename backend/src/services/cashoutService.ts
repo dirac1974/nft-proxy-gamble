@@ -2,7 +2,9 @@ import { prisma } from "../db/client.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { sessionIdToBytes32 } from "./mintOrchestrator.js";
 import { kickChainWorker } from "./chainWorker.js";
-import { recordAnalyticsEvent, getRiskLevel } from "./analyticsService.js";
+import { assertCompliant } from "./compliance.js";
+import { createPlayRecord, lockLedger } from "./playRecord.js";
+import { queueAnalytics, getRiskLevel } from "./analyticsService.js";
 import { checkDeviceAttestation } from "./deviceAttestationService.js";
 import type { Request } from "express";
 import type { AttestationPlatform } from "../types/index.js";
@@ -11,11 +13,9 @@ import type { AttestationPlatform } from "../types/index.js";
 // POST /wallet/cashout (no game session). Both routes get identical limits,
 // risk/attestation gates, atomic debit, ledger rows and async mint.
 
-// Bounds mirror contracts/src/NFTProxyVoucher.sol mint(): MIN_COIN_BALANCE = 100,
+// Bounds mirror contracts/src/DemoPlayVoucher.sol mint(): MIN_COIN_BALANCE = 100,
 // MAX_COIN_BALANCE = 100_000. A larger amount would be debited here and then
 // revert on-chain, leaving a FAILED voucher for coins already removed.
-// (The contract's NatSpec says "multiple of COINS_PER_USDC" but mint() does not
-// enforce it and redeem() pays coins * USDC_UNITS_PER_COIN, so any integer works.)
 export const MIN_CASHOUT_COINS = 100;
 export const MAX_CASHOUT_COINS = 100_000;
 export const MAX_CASHOUTS_PER_DAY = 5;
@@ -67,6 +67,15 @@ function assertAmount(coins: number): void {
   }
 }
 
+// A session with a dealt but unsettled hand must not be closed by a cash-out:
+// the stake is already taken, and the player could never finish the hand.
+async function assertRoundFinished(db: Pick<typeof prisma, "gameSession">, sessionId: string): Promise<void> {
+  const s = await db.gameSession.findUnique({ where: { id: sessionId }, select: { hands: true, settledRound: { select: { sessionId: true } } } });
+  if (s && (s.hands as unknown[]).length > 0 && !s.settledRound) {
+    throw new AppError(409, "Finish the round in progress before cashing out with this session.", { code: "ROUND_IN_PROGRESS" });
+  }
+}
+
 // Replays an earlier wallet cashout with the same idempotency key. The key is
 // stored as the internal session's clientSeed (no schema change needed).
 async function findReplay(
@@ -108,15 +117,16 @@ export async function performCashout(req: CashoutRequest): Promise<CashoutResult
     if (!session || session.userId !== userId) throw new AppError(404, "Session not found");
     if (NON_ANCHOR_GAME_TYPES.has(session.gameType)) throw new AppError(409, "Session cannot be used for cashout");
     if (session.state !== "ACTIVE") throw new AppError(409, "Session must be ACTIVE to cashout");
+    await assertRoundFinished(prisma, session.id);
     gameType = session.gameType;
   }
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { ageConfirmed: true, coinBalance: true, walletAddress: true },
+    select: { coinBalance: true },
   });
   if (!user) throw new AppError(404, "User not found");
-  if (!user.ageConfirmed) throw new AppError(403, "Age confirmation required before cashout.");
+  await assertCompliant(prisma, userId, "cashout");
   // UX early-outs (balance here, daily limit below) are skipped for keyed
   // requests: a duplicate in flight may drain the balance before this read, and
   // it must resolve to a replay inside the locked transaction, not a 402/429.
@@ -141,15 +151,16 @@ export async function performCashout(req: CashoutRequest): Promise<CashoutResult
   let result: { voucherId: string; mintStatus: string; sessionId: string; postBalance: number; cashoutsToday: number } | { replay: { voucherId: string; mintStatus: string } };
   try {
     result = await prisma.$transaction(async (tx) => {
-      // Per-user serialization point. Every cashout for this user queues here, so
-      // the daily-limit count and the idempotency lookup below are race-free
-      // (the pre-tx count above is only a UX early-out).
-      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+      // Per-user serialization point. Every cashout, purchase and round for this
+      // user queues here, so the daily-limit count, the idempotency lookup and the
+      // play record are race-free (the pre-tx count above is only a UX early-out).
+      const now = await lockLedger(tx, userId);
 
       if (idemKey) {
         const replay = await findReplay(tx, userId, idemKey, coinsToCashout);
         if (replay) return { replay };
       }
+      await assertCompliant(tx, userId, "cashout");
 
       const cashoutsToday = await countToday(tx);
       if (cashoutsToday >= MAX_CASHOUTS_PER_DAY) throw dailyLimitError();
@@ -163,6 +174,7 @@ export async function performCashout(req: CashoutRequest): Promise<CashoutResult
 
       let sessionId: string;
       if (anchor.kind === "session") {
+        await assertRoundFinished(tx, anchor.sessionId);
         await tx.gameSession.update({
           where: { id: anchor.sessionId, state: "ACTIVE" },
           data: { state: "CASHED_OUT" },
@@ -200,6 +212,9 @@ export async function performCashout(req: CashoutRequest): Promise<CashoutResult
           onChainSessionId: sessionIdToBytes32(sessionId),
         },
       });
+      // Same transaction: a voucher never exists without the record it is minted with.
+      const record = await createPlayRecord(tx, { userId, voucherId: v.id, sessionId, coins: coinsToCashout, now });
+      await tx.nFTVoucher.update({ where: { id: v.id }, data: { createdAt: record.createdAt } });
       await tx.transaction.create({
         data: {
           userId,
@@ -208,10 +223,11 @@ export async function performCashout(req: CashoutRequest): Promise<CashoutResult
           balanceAfter: updatedUser.coinBalance,
           sessionId,
           nftVoucherId: v.id,
+          createdAt: now,
         },
       });
       return { voucherId: v.id, mintStatus: v.mintStatus, sessionId, postBalance: updatedUser.coinBalance, cashoutsToday };
-    });
+    }, { timeout: 15_000 }); // a long play history makes a long record
   } catch (e) {
     if ((e as { code?: string }).code === "P2025") {
       throw new AppError(409, "Cashout could not be completed atomically — balance or session state changed.");
@@ -221,9 +237,7 @@ export async function performCashout(req: CashoutRequest): Promise<CashoutResult
 
   if ("replay" in result) return replayResult(userId, result.replay);
 
-  recordAnalyticsEvent(userId, { type: "cashout" }).catch((err) =>
-    console.error("[analytics] cashout event error:", err),
-  );
+  queueAnalytics(userId, { type: "cashout" });
 
   // Durable async mint: the PENDING voucher row is picked up by the chain
   // worker (retry / reconcile / refund). Client polls /nfts/:id for status.

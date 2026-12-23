@@ -17,7 +17,7 @@ export function userOrIpKey(req: Request): string {
 // client could opt out by sending junk headers. Now the throttle applies to
 // every money-path request, per user. Attestation itself is verified in the
 // route (checkDeviceAttestation, fail-closed in production). The budget is well
-// above legitimate use (cashouts are capped at 5/day; IAP is human-paced).
+// above legitimate use (cashouts are capped at 5/day; purchases are human-paced).
 export const moneyPathRateLimit = rateLimit({
   windowMs: 60_000,
   max: 10,

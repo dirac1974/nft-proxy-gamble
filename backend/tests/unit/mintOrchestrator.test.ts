@@ -19,7 +19,7 @@ const TO = "0x1111111111111111111111111111111111111111";
 const SID = sessionIdToBytes32("cm0session0000000000000001");
 
 function voucherLog(tokenId: bigint, sid = SID) {
-  return voucherInterface.encodeEventLog("VoucherMinted", [tokenId, TO, 100n, encodeBytes32String("Game1"), sid]);
+  return voucherInterface.encodeEventLog("VoucherMinted", [tokenId, TO, 100n, encodeBytes32String("Game1"), sid, "0x" + "ab".repeat(32)]);
 }
 const transferSingleLog = {
   topics: [TRANSFER_SINGLE_SIG, addressTopic(TO), pad32("0"), addressTopic(TO)],
@@ -73,6 +73,7 @@ describe("classifyChainError", () => {
     ["Below min coin balance", "TERMINAL"],
     ["Invalid game type", "TERMINAL"],
     ["Invalid session id", "TERMINAL"],
+    ["Invalid record hash", "TERMINAL"],
     ["Something else", "UNKNOWN_REVERT"],
   ])("%s → %s", (reason, kind) => {
     expect(classifyChainError(revertError(reason)).kind).toBe(kind);

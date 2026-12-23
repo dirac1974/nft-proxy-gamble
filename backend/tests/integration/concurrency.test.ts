@@ -1,7 +1,7 @@
 import request from "supertest";
 import { Wallet } from "ethers";
 import { createApp } from "../../src/app.js";
-import { prisma, setupTestDb, teardownTestDb } from "./setup.js";
+import { LICENSED, prisma, setupTestDb, teardownTestDb } from "./setup.js";
 import {
   DEFAULT_NUM_DECKS,
   applyAction,
@@ -41,7 +41,7 @@ beforeAll(async () => {
   const authRes = await request(app).post("/auth/verify").send({ address: wallet.address, signature });
   token = (authRes.body as { token: string }).token;
   userId = (authRes.body as { userId: string }).userId;
-  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 100_000, ageConfirmed: true } });
+  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 100_000, ...LICENSED } });
 });
 
 afterAll(() => teardownTestDb());

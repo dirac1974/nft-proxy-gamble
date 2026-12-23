@@ -4,7 +4,7 @@ import { createHmac } from "crypto";
 import { createApp } from "../../src/app.js";
 import { hashServerSeed } from "../../src/services/videoPoker.js";
 import { resolveBaseSpin, resolveFeature, REEL_STRIPS, SLOTS_GAME_TYPE } from "../../src/services/slots.js";
-import { prisma, setupTestDb, teardownTestDb } from "./setup.js";
+import { LICENSED, prisma, setupTestDb, teardownTestDb } from "./setup.js";
 
 // Independent recompute of a reel stop from the revealed seed (spec message format).
 function refStop(serverSeed: string, clientSeed: string, nonce: number, reel: number): number {
@@ -69,9 +69,11 @@ async function spin(sessionId: string, betLevel = 1, t = token) {
 beforeAll(async () => {
   await setupTestDb();
   ({ token, userId } = await login());
-  ({ token: otherToken } = await login());
+  const other = await login();
+  otherToken = other.token;
+  await prisma.user.update({ where: { id: other.userId }, data: LICENSED });
   await setBalance(100_000);
-  await prisma.user.update({ where: { id: userId }, data: { ageConfirmed: true } });
+  await prisma.user.update({ where: { id: userId }, data: { ...LICENSED } });
 });
 
 afterAll(() => teardownTestDb());

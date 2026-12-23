@@ -6,8 +6,9 @@ import { requireAuth } from "../middleware/auth.js";
 import { requireCanWager } from "../middleware/responsibleGaming.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { signBalance } from "../services/balanceSigning.js";
-import { recordAnalyticsEvent } from "../services/analyticsService.js";
-import { consumeServerSeed, prismaChainStore } from "../services/serverSeedChain.js";
+import { queueAnalytics } from "../services/analyticsService.js";
+import { lockLedger, recordSettledRound } from "../services/playRecord.js";
+import { consumeServerSeed, expectedServerSeedHashSchema, prismaChainStore } from "../services/serverSeedChain.js";
 import {
   SLOTS_GAME_TYPE,
   SLOTS_MATH_VERSION,
@@ -117,6 +118,7 @@ async function settleFeature(
   };
 
   const balance = await prisma.$transaction(async (tx) => {
+    const now = await lockLedger(tx, userId);
     const claimed = await tx.$executeRaw`
       UPDATE "GameSession" SET "state" = 'AWAITING_DRAW', "updatedAt" = NOW()
       WHERE "id" = ${session.id} AND "userId" = ${userId} AND "state" = 'FEATURE_PENDING'
@@ -147,12 +149,12 @@ async function settleFeature(
         totalPayout: { increment: feature.totalWin },
       },
     });
+    // One record entry for the whole round: base spin plus free games.
+    await recordSettledRound(tx, session, { stake: base.wager, payout: roundReturn, settledAt: now });
     return bal;
   });
 
-  recordAnalyticsEvent(userId, { type: "game_result", win: roundReturn > base.wager }).catch((err) =>
-    console.error("[analytics] slots feature event error:", err),
-  );
+  queueAnalytics(userId, { type: "game_result", win: roundReturn > base.wager });
   return { base, feature, roundReturn, balance };
 }
 
@@ -191,12 +193,17 @@ router.get("/paytable", (_req, res) => {
 // player never loses an awarded feature (abandonment / app kill).
 const startSchema = z.object({
   clientSeed: z.string().regex(CLIENT_SEED_RE, "clientSeed must match /^[A-Za-z0-9_-]{1,64}$/").optional(),
+  expectedServerSeedHash: expectedServerSeedHashSchema,
 });
 
 router.post("/start-session", requireAuth, requireCanWager, async (req, res, next) => {
   try {
-    const { clientSeed: clientSeedOverride } = parse(startSchema, req.body);
+    const { clientSeed: clientSeedOverride, expectedServerSeedHash } = parse(startSchema, req.body);
     const userId = req.user!.userId;
+
+    // First, so that a refused start (stale commitment) has settled nothing that
+    // its error response could not report.
+    const { serverSeed, serverSeedHash, nextServerSeedHash } = await consumeServerSeed(prismaChainStore, userId, expectedServerSeedHash);
 
     const pending = await prisma.gameSession.findMany({
       where: { userId, gameType: SLOTS_GAME_TYPE, state: "FEATURE_PENDING" },
@@ -216,7 +223,6 @@ router.post("/start-session", requireAuth, requireCanWager, async (req, res, nex
       }
     }
 
-    const { serverSeed, serverSeedHash, nextServerSeedHash } = await consumeServerSeed(prismaChainStore, userId);
     const clientSeed = clientSeedOverride ?? generateClientSeed();
     const session = await prisma.gameSession.create({
       data: { userId, gameType: SLOTS_GAME_TYPE, betAmount: 0, serverSeed, serverSeedHash, clientSeed },
@@ -281,6 +287,7 @@ router.post("/spin", requireAuth, requireCanWager, async (req, res, next) => {
     let postBalance: number;
     try {
       postBalance = await prisma.$transaction(async (tx) => {
+        const now = await lockLedger(tx, userId);
         // Single-statement claim also requiring hands = [] so a concurrent loser
         // re-evaluated after the winner commits (ACTIVE/FEATURE_PENDING with a
         // hand) claims 0 rows.
@@ -319,6 +326,10 @@ router.post("/spin", requireAuth, requireCanWager, async (req, res, next) => {
             totalPayout: { increment: r.baseWin },
           },
         });
+        // A triggered feature keeps the round open; settleFeature records it.
+        if (!r.featureTriggered) {
+          await recordSettledRound(tx, session, { stake: r.wager, payout: r.baseWin, settledAt: now });
+        }
         return balance;
       });
     } catch (e) {
@@ -327,9 +338,7 @@ router.post("/spin", requireAuth, requireCanWager, async (req, res, next) => {
     }
 
     if (!r.featureTriggered) {
-      recordAnalyticsEvent(userId, { type: "game_result", win: r.baseWin > r.wager }).catch((err) =>
-        console.error("[analytics] slots spin event error:", err),
-      );
+      queueAnalytics(userId, { type: "game_result", win: r.baseWin > r.wager });
     }
 
     res.json({
