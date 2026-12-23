@@ -227,13 +227,13 @@ jobs:
       - name: Install
         working-directory: demo
         run: npm ci && npm run setup
-      - name: Start the demo and run both end-to-end tests
+      - name: Start the demo and run the end-to-end tests
         working-directory: demo
         run: |
           npm start > "$RUNNER_TEMP/demo.log" 2>&1 &
           for i in $(seq 180); do curl -fsS http://localhost:3000/demo/config >/dev/null 2>&1 && break; sleep 2; done
-          # Both tests sign people in from one address. The pause lets the sign-in rate limit (per minute) reset.
-          npm run test:api && sleep 61 && npm run test:browser && sleep 61 && EDGE=1 npm run test:browser && npm run test:keyboard || { tail -200 "$RUNNER_TEMP/demo.log"; exit 1; }
+          # They sign people in from one address. The pauses let the sign-in rate limit (per minute) reset.
+          npm run test:api && sleep 61 && npm run test:browser && sleep 61 && EDGE=1 npm run test:browser && npm run test:keyboard && sleep 61 && npm run test:wallet || { tail -200 "$RUNNER_TEMP/demo.log"; exit 1; }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

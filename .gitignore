@@ -61,4 +61,6 @@ contracts/deployments/*.local.json
 demo/.data/
 demo/e2e/shots/
 demo/e2e/shots-edge/
+demo/e2e/shots-wallet/
+demo/e2e/shots-metamask/
 phone-results/

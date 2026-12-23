@@ -10,6 +10,8 @@
     "db": "node db.mjs",
     "test:api": "node e2e/api-loop.mjs",
     "test:browser": "node e2e/browser-loop.mjs",
+    "test:wallet": "node e2e/wallet-loop.mjs",
+    "test:metamask": "node e2e/metamask-loop.mjs",
     "test:keyboard": "node e2e/keyboard-loop.mjs"
   },
   "dependencies": {
