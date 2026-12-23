@@ -9,6 +9,8 @@ const ONE_DAY = 24 * 60 * 60;
 const GAME = ethers.encodeBytes32String("jacks-or-better-9-6");
 const SESSION = ethers.encodeBytes32String("sess_abc123");
 const RECORD = ethers.keccak256(ethers.toUtf8Bytes("{}"));
+// 12 rounds, 340 staked, 295 won, blackjack and baccarat.
+const PLAY = ethers.solidityPacked(["uint32", "uint96", "uint96", "uint32"], [12, 340, 295, 0b100010]);
 const COIN_AMOUNT = 1250n;
 const CREDIT_DECIMALS = 6;
 
@@ -50,13 +52,13 @@ describe("DemoPlayVoucher", function () {
   // ============================================================
 
   it("T1. mints a voucher with correct on-chain balance", async function () {
-    await voucher.connect(minter).mint(user1.address, COIN_AMOUNT, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, COIN_AMOUNT, GAME, SESSION, RECORD, PLAY);
     expect(await voucher.coinBalance(0)).to.equal(COIN_AMOUNT);
     expect(await voucher.balanceOf(user1.address, 0)).to.equal(1n);
   });
 
   it("T2. redeems correctly (100 coins = 1 DEMO)", async function () {
-    await voucher.connect(minter).mint(user1.address, 500, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 500, GAME, SESSION, RECORD, PLAY);
     const before = await credit.balanceOf(user1.address);
     await voucher.connect(user1).redeem(0);
     expect(await voucher.balanceOf(user1.address, 0)).to.equal(0n);
@@ -69,27 +71,27 @@ describe("DemoPlayVoucher", function () {
 
   it("T3. reverts when non-minter tries to mint", async function () {
     await expect(
-      voucher.connect(user1).mint(user1.address, 100, GAME, SESSION, RECORD)
+      voucher.connect(user1).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY)
     ).to.be.revertedWithCustomError(voucher, "AccessControlUnauthorizedAccount");
   });
 
   it("T4. reverts mint below MIN_COIN_BALANCE (0 and 99)", async function () {
     await expect(
-      voucher.connect(minter).mint(user1.address, 0, GAME, SESSION, RECORD)
+      voucher.connect(minter).mint(user1.address, 0, GAME, SESSION, RECORD, PLAY)
     ).to.be.revertedWith("Below min coin balance");
     await expect(
-      voucher.connect(minter).mint(user1.address, 99, GAME, SESSION, RECORD)
+      voucher.connect(minter).mint(user1.address, 99, GAME, SESSION, RECORD, PLAY)
     ).to.be.revertedWith("Below min coin balance");
   });
 
   it("T5. prevents double redeem", async function () {
-    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY);
     await voucher.connect(user1).redeem(0);
     await expect(voucher.connect(user1).redeem(0)).to.be.reverted;
   });
 
   it("T5b. redeem is terminal: coinBalance drops to 0, audit data stays readable", async function () {
-    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY);
     expect(await voucher.coinBalance(0)).to.equal(100);
     const mintedAt = await voucher.mintedTimestamp(0);
     expect(mintedAt).to.be.greaterThan(0);
@@ -105,14 +107,14 @@ describe("DemoPlayVoucher", function () {
   });
 
   it("T6. prevents non-owner from redeeming", async function () {
-    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY);
     await expect(voucher.connect(user2).redeem(0)).to.be.revertedWith(
       "Not owner or already redeemed"
     );
   });
 
   it("T7. handles 6-decimal DEMO math (12,300 coins = 123.00 DEMO)", async function () {
-    await voucher.connect(minter).mint(user1.address, 12_300, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 12_300, GAME, SESSION, RECORD, PLAY);
     const before = await credit.balanceOf(user1.address);
     await voucher.connect(user1).redeem(0);
     expect(await credit.balanceOf(user1.address)).to.equal(
@@ -122,24 +124,24 @@ describe("DemoPlayVoucher", function () {
 
   it("T8. emits VoucherMinted with correct data (bytes32 gameType + sessionId + recordHash)", async function () {
     await expect(
-      voucher.connect(minter).mint(user1.address, 500, GAME, SESSION, RECORD)
+      voucher.connect(minter).mint(user1.address, 500, GAME, SESSION, RECORD, PLAY)
     )
       .to.emit(voucher, "VoucherMinted")
       .withArgs(0, user1.address, 500n, GAME, SESSION, RECORD);
   });
 
   it("T9. emits VoucherRedeemed", async function () {
-    await voucher.connect(minter).mint(user1.address, 300, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 300, GAME, SESSION, RECORD, PLAY);
     await expect(voucher.connect(user1).redeem(0))
       .to.emit(voucher, "VoucherRedeemed")
       .withArgs(0, user1.address, demo("3"));
   });
 
   it("T10. blocks mint and redeem when paused", async function () {
-    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY);
     await voucher.connect(pauser).pause();
     await expect(
-      voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD)
+      voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY)
     ).to.be.revertedWithCustomError(voucher, "EnforcedPause");
     await expect(voucher.connect(user1).redeem(0)).to.be.revertedWithCustomError(
       voucher,
@@ -151,21 +153,21 @@ describe("DemoPlayVoucher", function () {
     await voucher.connect(pauser).pause();
     await voucher.connect(pauser).unpause();
     await expect(
-      voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD)
+      voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY)
     ).to.not.be.reverted;
   });
 
   it("T12. supports the documented max coin amount (MAX_COIN_BALANCE = 100,000)", async function () {
     const max = await voucher.MAX_COIN_BALANCE();
     expect(max).to.equal(100_000n);
-    await voucher.connect(minter).mint(user1.address, max, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, max, GAME, SESSION, RECORD, PLAY);
     expect(await voucher.coinBalance(0)).to.equal(max);
   });
 
   it("T13. emergency withdrawal can no longer drain DEMO owed to voucher holders (M-1)", async function () {
     // Previously this test drained the whole float and asserted redeem then failed. Under the
     // solvency invariant the withdrawal is capped at freeLiquidity(), so the holder stays whole.
-    await voucher.connect(minter).mint(user1.address, 10_000, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 10_000, GAME, SESSION, RECORD, PLAY);
     const liquidity = await credit.balanceOf(voucherAddr);
     await expect(
       voucher.connect(owner).initiateEmergencyWithdrawal(liquidity, owner.address)
@@ -179,24 +181,24 @@ describe("DemoPlayVoucher", function () {
   });
 
   it("T14. supports multiple vouchers per user", async function () {
-    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY);
     await voucher
       .connect(minter)
-      .mint(user1.address, 200, GAME, ethers.encodeBytes32String("s2"), RECORD);
+      .mint(user1.address, 200, GAME, ethers.encodeBytes32String("s2"), RECORD, PLAY);
     expect(await voucher.balanceOf(user1.address, 0)).to.equal(1n);
     expect(await voucher.balanceOf(user1.address, 1)).to.equal(1n);
   });
 
   it("T15. tracks gameType (bytes32) per token", async function () {
     const bj = ethers.encodeBytes32String("blackjack-3-2");
-    await voucher.connect(minter).mint(user1.address, 500, bj, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 500, bj, SESSION, RECORD, PLAY);
     expect(await voucher.gameType(0)).to.equal(bj);
   });
 
   it("T16. stores mintedTimestamp near block.timestamp", async function () {
     const tx = await voucher
       .connect(minter)
-      .mint(user1.address, 100, GAME, SESSION, RECORD);
+      .mint(user1.address, 100, GAME, SESSION, RECORD, PLAY);
     const receipt = await tx.wait();
     const block = await ethers.provider.getBlock(receipt!.blockNumber);
     const stamped = await voucher.mintedTimestamp(0);
@@ -214,10 +216,10 @@ describe("DemoPlayVoucher", function () {
   });
 
   it("T19. supports ERC1155 batch transfer", async function () {
-    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY);
     await voucher
       .connect(minter)
-      .mint(user1.address, 200, GAME, ethers.encodeBytes32String("s2"), RECORD);
+      .mint(user1.address, 200, GAME, ethers.encodeBytes32String("s2"), RECORD, PLAY);
     await expect(
       voucher
         .connect(user1)
@@ -230,7 +232,7 @@ describe("DemoPlayVoucher", function () {
   // ============================================================
 
   it("T21. redeem after P2P transfer — new owner can redeem, original cannot", async function () {
-    await voucher.connect(minter).mint(user1.address, 500, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 500, GAME, SESSION, RECORD, PLAY);
     await voucher
       .connect(user1)
       .safeTransferFrom(user1.address, user2.address, 0, 1, "0x");
@@ -258,10 +260,10 @@ describe("DemoPlayVoucher", function () {
     await reent.mint(vAddr, demo("1000"));
 
     // Two vouchers so the reentrant call targets a different tokenId than the outer call.
-    await v.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD);
+    await v.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY);
     await v
       .connect(minter)
-      .mint(user1.address, 100, GAME, ethers.encodeBytes32String("s2"), RECORD);
+      .mint(user1.address, 100, GAME, ethers.encodeBytes32String("s2"), RECORD, PLAY);
 
     await reent.setAttack(vAddr, 1);
 
@@ -277,14 +279,14 @@ describe("DemoPlayVoucher", function () {
   });
 
   it("T23. MAX_COIN_BALANCE boundary — exactly 100,000 OK; 100,001 reverts", async function () {
-    await voucher.connect(minter).mint(user1.address, 100_000, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 100_000, GAME, SESSION, RECORD, PLAY);
     await expect(
-      voucher.connect(minter).mint(user1.address, 100_001, GAME, SESSION, RECORD)
+      voucher.connect(minter).mint(user1.address, 100_001, GAME, SESSION, RECORD, PLAY)
     ).to.be.revertedWith("Above max coin balance");
   });
 
   it("T24. arbitrary non-round coinAmounts (350, 12_345) mint cleanly with exact DEMO math", async function () {
-    await voucher.connect(minter).mint(user1.address, 350, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 350, GAME, SESSION, RECORD, PLAY);
     const before = await credit.balanceOf(user1.address);
     await voucher.connect(user1).redeem(0);
     // 350 * 10_000 = 3_500_000 raw units = 3.50 DEMO
@@ -293,7 +295,7 @@ describe("DemoPlayVoucher", function () {
     );
 
     // Distinct sessionId: sessions are single-use on-chain since the H-2 fix.
-    await voucher.connect(minter).mint(user1.address, 12_345, GAME, ethers.encodeBytes32String("s2"), RECORD);
+    await voucher.connect(minter).mint(user1.address, 12_345, GAME, ethers.encodeBytes32String("s2"), RECORD, PLAY);
     const before2 = await credit.balanceOf(user1.address);
     await voucher.connect(user1).redeem(1);
     // 12_345 * 10_000 = 123_450_000 raw units = 123.45 DEMO
@@ -303,7 +305,7 @@ describe("DemoPlayVoucher", function () {
   });
 
   it("T25. transfers are allowed while paused (only mint+redeem are gated)", async function () {
-    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY);
     await voucher.connect(pauser).pause();
     await expect(
       voucher
@@ -419,7 +421,7 @@ describe("DemoPlayVoucher", function () {
     await voucher.connect(owner).revokeRole(MINTER, minter.address);
     expect(await voucher.hasRole(MINTER, minter.address)).to.equal(false);
     await expect(
-      voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD)
+      voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY)
     ).to.be.revertedWithCustomError(voucher, "AccessControlUnauthorizedAccount");
   });
 
@@ -431,12 +433,12 @@ describe("DemoPlayVoucher", function () {
     if ((hre as unknown as { __SOLIDITY_COVERAGE_RUNNING?: boolean }).__SOLIDITY_COVERAGE_RUNNING) {
       this.skip();
     }
-    // Mint budget was 150k before recordHash: one extra zero-to-non-zero SSTORE costs ~22k.
+    // Mint budget was 150k before recordHash and the play totals: each zero-to-non-zero SSTORE costs ~22k.
     const tx1 = await voucher
       .connect(minter)
-      .mint(user1.address, 500, GAME, SESSION, RECORD);
+      .mint(user1.address, 500, GAME, SESSION, RECORD, PLAY);
     const r1 = await tx1.wait();
-    expect(Number(r1!.gasUsed)).to.be.lessThan(175_000);
+    expect(Number(r1!.gasUsed)).to.be.lessThan(200_000);
 
     const tx2 = await voucher.connect(user1).redeem(0);
     const r2 = await tx2.wait();
@@ -459,7 +461,7 @@ describe("DemoPlayVoucher", function () {
           const vAddr = await v.getAddress();
           await u.mint(vAddr, demo("10000000"));
 
-          await v.connect(minter).mint(user1.address, coinAmount, GAME, SESSION, RECORD);
+          await v.connect(minter).mint(user1.address, coinAmount, GAME, SESSION, RECORD, PLAY);
           const before = await u.balanceOf(user1.address);
           await v.connect(user1).redeem(0);
           const got = (await u.balanceOf(user1.address)) - before;
@@ -472,7 +474,7 @@ describe("DemoPlayVoucher", function () {
   });
 
   it("T30. uri() is on-chain data for minted tokens and reverts for unminted ids", async function () {
-    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD);
+    await voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, RECORD, PLAY);
     expect(await voucher.uri(0)).to.match(/^data:application\/json;base64,/);
     await expect(voucher.uri(99)).to.be.revertedWithCustomError(voucher, "InvalidToken").withArgs(99);
   });
@@ -514,13 +516,13 @@ describe("DemoPlayVoucher", function () {
     await expect(
       voucher
         .connect(minter)
-        .mint(user1.address, 100, ethers.ZeroHash, SESSION, RECORD)
+        .mint(user1.address, 100, ethers.ZeroHash, SESSION, RECORD, PLAY)
     ).to.be.revertedWith("Invalid game type");
     await expect(
-      voucher.connect(minter).mint(user1.address, 100, GAME, ethers.ZeroHash, RECORD)
+      voucher.connect(minter).mint(user1.address, 100, GAME, ethers.ZeroHash, RECORD, PLAY)
     ).to.be.revertedWith("Invalid session id");
     await expect(
-      voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, ethers.ZeroHash)
+      voucher.connect(minter).mint(user1.address, 100, GAME, SESSION, ethers.ZeroHash, PLAY)
     ).to.be.revertedWith("Invalid record hash");
   });
 

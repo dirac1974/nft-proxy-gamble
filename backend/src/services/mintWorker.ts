@@ -2,6 +2,7 @@ import type { MintStatus, NFTVoucher } from "@prisma/client";
 import { prisma } from "../db/client.js";
 import { config } from "../config/index.js";
 import { currentDeploymentId } from "./chainSync.js";
+import { packPlaySummary, type PlayRecord } from "./playRecord.js";
 import {
   classifyChainError,
   gameTypeToBytes32,
@@ -41,8 +42,8 @@ export const ACTIVE_MINT_STATUSES: MintStatus[] = ["PENDING", "MINTING", "FAILED
 export const MANUAL_REVIEW_PREFIX = "MANUAL_REVIEW: ";
 const INLINE_WAIT_MS = 20_000;
 
-const JOB_INCLUDE = { user: { select: { walletAddress: true } }, record: { select: { recordHash: true } } } as const;
-export type VoucherJob = NFTVoucher & { user: { walletAddress: string }; record: { recordHash: string } | null };
+const JOB_INCLUDE = { user: { select: { walletAddress: true } }, record: { select: { recordHash: true, canonical: true } } } as const;
+export type VoucherJob = NFTVoucher & { user: { walletAddress: string }; record: { recordHash: string; canonical: string } | null };
 
 export function loadVoucherJob(id: string): Promise<VoucherJob> {
   return prisma.nFTVoucher.findUniqueOrThrow({ where: { id }, include: JOB_INCLUDE });
@@ -55,7 +56,8 @@ function alert(msg: string, extra?: Record<string, unknown>): void {
 function mintCall(v: VoucherJob, sessionId32: string): ChainCall {
   // Written with the voucher in one transaction, so this means corrupted data.
   if (!v.record) throw new Error(`voucher ${v.id} has no play record`);
-  return { fn: "mint", args: [v.user.walletAddress, BigInt(v.coinBalance), gameTypeToBytes32(v.gameType), sessionId32, v.record.recordHash] };
+  const play = packPlaySummary(JSON.parse(v.record.canonical) as PlayRecord);
+  return { fn: "mint", args: [v.user.walletAddress, BigInt(v.coinBalance), gameTypeToBytes32(v.gameType), sessionId32, v.record.recordHash, play] };
 }
 
 async function lookupOnChain(chain: MinterChain, sessionId32: string, to: string): Promise<SessionMintInfo> {

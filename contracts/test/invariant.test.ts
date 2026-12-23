@@ -14,6 +14,8 @@ const UNITS = 10_000n;
 const FLOAT_COINS = 250_000n; // small on purpose, so backing is a constraint mints actually hit
 const GAME = ethers.encodeBytes32String("wallet-cashout");
 const RECORD = ethers.id("record");
+// 12 rounds, 340 staked, 295 won, blackjack and baccarat.
+const PLAY = ethers.solidityPacked(["uint32", "uint96", "uint96", "uint32"], [12, 340, 295, 0b100010]);
 
 type Op =
   | { t: "mint"; who: number; coins: number }
@@ -82,7 +84,7 @@ describe("invariant: credit held is always >= liabilities", function () {
         const tok = tokens[id];
         switch (o.t) {
           case "mint":
-            await v.connect(minter).mint(users[o.who].address, o.coins, GAME, ethers.id(`i-${session++}`), RECORD);
+            await v.connect(minter).mint(users[o.who].address, o.coins, GAME, ethers.id(`i-${session++}`), RECORD, PLAY);
             tokens.push({ owner: o.who, coins: BigInt(o.coins), state: "live", frozen: false, quarantined: false });
             break;
           case "transfer": {

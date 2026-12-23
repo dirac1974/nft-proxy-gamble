@@ -51,10 +51,46 @@ export interface RecordCheck {
   matchesChain: boolean;
   /** The server's canonical string is really canonical (nothing can hide in formatting or duplicate keys). */
   isCanonical: boolean;
+  /** The totals in the token's own metadata are the record's totals. */
+  matchesMetadata: boolean;
   ok: boolean;
 }
 
-export function checkRecord(canonical: string, chainHash: string): RecordCheck {
+/** Names as the voucher contract writes them (contracts/src/VoucherRenderer.sol gameNames), in its order. */
+const GAME_NAMES: [RegExp, string][] = [
+  [/^(jacks-or-better|bonus-poker|deuces-wild)/, "Video poker"],
+  [/^blackjack/, "Blackjack"],
+  [/^roulette/, "Roulette"],
+  [/^keno/, "Keno"],
+  [/^slots/, "Slot"],
+  [/^baccarat/, "Baccarat"],
+  [/^derby/, "Horse racing"],
+];
+export const gameName = (gameType: string): string => GAME_NAMES.find(([re]) => re.test(gameType))?.[1] ?? "Other";
+
+type Attributes = readonly { trait_type: string; value: string | number }[];
+
+/** What the token's metadata must say if it was minted from this record. */
+export function playAttributes(record: Pick<PlayRecord, "totals" | "games">): Record<string, string | number> {
+  const played = new Set(record.games.map((g) => gameName(g.gameType)));
+  return {
+    "Games played": [...GAME_NAMES.map(([, n]) => n), "Other"].filter((n) => played.has(n)).join(", ") || "None",
+    "Rounds played": record.totals.rounds,
+    "Coins staked": record.totals.staked,
+    "Coins won": record.totals.won,
+  };
+}
+
+function metadataMatches(canonical: string, attributes: Attributes): boolean {
+  try {
+    const want = Object.entries(playAttributes(parseRecord(canonical)));
+    return want.every(([k, v]) => attributes.find((a) => a.trait_type === k)?.value === v);
+  } catch {
+    return false;
+  }
+}
+
+export function checkRecord(canonical: string, chainHash: string, attributes: Attributes): RecordCheck {
   const computedHash = hashCanonical(canonical);
   const matchesChain = computedHash.toLowerCase() === chainHash.toLowerCase();
   let isCanonical = false;
@@ -63,7 +99,8 @@ export function checkRecord(canonical: string, chainHash: string): RecordCheck {
   } catch {
     isCanonical = false;
   }
-  return { computedHash, matchesChain, isCanonical, ok: matchesChain && isCanonical };
+  const matchesMetadata = metadataMatches(canonical, attributes);
+  return { computedHash, matchesChain, isCanonical, matchesMetadata, ok: matchesChain && isCanonical && matchesMetadata };
 }
 
 /** The record to display is always parsed from the hashed string, never from a separate field. */

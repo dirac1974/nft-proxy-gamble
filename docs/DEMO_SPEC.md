@@ -30,7 +30,7 @@ worthless demo token. It exists so that a lawyer, regulator or licensed operator
   `totalLiabilitiesCredits()`.
 - Both contracts revert `LocalChainOnly()` in the constructor AND in mint / redeem / token transfer whenever
   `block.chainid != 31337`.
-- `mint(address to, uint256 coinAmount, bytes32 gameType, bytes32 sessionId, bytes32 recordHash) returns (uint256)`;
+- `mint(address to, uint256 coinAmount, bytes32 gameType, bytes32 sessionId, bytes32 recordHash, bytes32 play) returns (uint256)`;
   `recordHash` must be non-zero. `recordHashOf(tokenId)` view.
   Event: `VoucherMinted(uint256 indexed tokenId, address indexed to, uint256 coinAmount, bytes32 indexed gameType, bytes32 sessionId, bytes32 recordHash)`.
 - `redeem(uint256 tokenId)` burns and pays coins * 10_000 raw DEMO units.

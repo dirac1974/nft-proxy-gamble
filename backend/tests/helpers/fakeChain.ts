@@ -44,7 +44,7 @@ export class FakeChain implements MinterChain {
   sessions = new Map<string, bigint>();
   nextTokenId = 0n;
   broadcasts: string[] = [];
-  minted: { sessionId: string; tokenId: bigint; to: string; coins: bigint; recordHash: string }[] = [];
+  minted: { sessionId: string; tokenId: bigint; to: string; coins: bigint; recordHash: string; play: string }[] = [];
   commits: { user: string; coins: bigint; receiptHash: string }[] = [];
   // Hooks to inject failures.
   preflightError: ((call: ChainCall) => Error | null) | null = null;
@@ -135,11 +135,11 @@ export class FakeChain implements MinterChain {
       this.commits.push({ user, coins, receiptHash });
       return { hash: p.hash, status: 1, logs: [] };
     }
-    const [to, coins, gameType, sid, recordHash] = p.call.args as [string, bigint, string, string, string];
+    const [to, coins, gameType, sid, recordHash, play] = p.call.args as [string, bigint, string, string, string, string];
     const tokenId = this.nextTokenId++;
     this.sessions.set(sid, tokenId);
     if (this.budget !== null) this.budget -= coins;
-    this.minted.push({ sessionId: sid, tokenId, to, coins, recordHash });
+    this.minted.push({ sessionId: sid, tokenId, to, coins, recordHash, play });
     this.statuses.set(tokenId.toString(), 1);
     this.emit({ kind: "minted", tokenId: tokenId.toString(), to: to.toLowerCase(), sessionId: sid, recordHash }, p.hash);
     const ev = voucherInterface.encodeEventLog("VoucherMinted", [tokenId, to, coins, gameType, sid, recordHash]);

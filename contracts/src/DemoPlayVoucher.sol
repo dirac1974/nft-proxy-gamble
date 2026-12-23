@@ -92,6 +92,8 @@ contract DemoPlayVoucher is LocalChainGuard, ERC1155, AccessControlDefaultAdminR
     mapping(uint256 => bytes32) public gameType;
     /// @dev keccak256 of the voucher's canonical play record. Written once at mint, never cleared.
     mapping(uint256 => bytes32) private _recordHashes;
+    /// @dev Totals of that record, readable without fetching it. Packed; see VoucherRenderer.unpackPlay.
+    mapping(uint256 => bytes32) private _playSummaries;
     /// @dev sessionId => tokenId + 1 (0 = unused). Never cleared: a session can mint at most once, ever.
     mapping(bytes32 => uint256) private _sessionTokenIdPlusOne;
 
@@ -197,12 +199,15 @@ contract DemoPlayVoucher is LocalChainGuard, ERC1155, AccessControlDefaultAdminR
     ///                   "Session id already used" (look up tokenIdForSession for the original).
     ///                   Use keccak256(utf8(sessionUuid)) — encodeBytes32String truncates/rejects >31 bytes.
     /// @param recordHash keccak256(utf8(canonical play record JSON)). Required: no voucher without a record.
+    /// @param play       The record's totals: rounds, coins staked, coins won and which games, packed as in
+    ///                   VoucherRenderer.unpackPlay. Zero when nothing was played since the last voucher.
     function mint(
         address to,
         uint256 coinAmount,
         bytes32 _gameType,
         bytes32 sessionId,
-        bytes32 recordHash
+        bytes32 recordHash,
+        bytes32 play
     ) external onlyLocalChain onlyRole(MINTER_ROLE) whenNotPaused returns (uint256 tokenId) {
         require(coinAmount >= MIN_COIN_BALANCE, "Below min coin balance");
         require(coinAmount <= MAX_COIN_BALANCE, "Above max coin balance");
@@ -236,6 +241,7 @@ contract DemoPlayVoucher is LocalChainGuard, ERC1155, AccessControlDefaultAdminR
         });
         gameType[tokenId] = _gameType;
         _recordHashes[tokenId] = recordHash;
+        if (play != bytes32(0)) _playSummaries[tokenId] = play;
         _sessionTokenIdPlusOne[sessionId] = tokenId + 1;
 
         _mint(to, tokenId, 1, "");
@@ -289,6 +295,11 @@ contract DemoPlayVoucher is LocalChainGuard, ERC1155, AccessControlDefaultAdminR
     /// @notice Hash of the voucher's canonical play record; zero only if the token was never minted.
     function recordHashOf(uint256 tokenId) external view returns (bytes32) {
         return _recordHashes[tokenId];
+    }
+
+    /// @notice Packed totals of the play record behind a voucher. Decode with renderer.unpackPlay.
+    function playSummaryOf(uint256 tokenId) external view returns (bytes32) {
+        return _playSummaries[tokenId];
     }
 
     /// @notice 0 none, 1 live, 2 redeemed, 3 voided, 4 frozen (explicitly or by quarantine).
@@ -576,6 +587,7 @@ contract DemoPlayVoucher is LocalChainGuard, ERC1155, AccessControlDefaultAdminR
                 mintedAt: d.mintedAt,
                 gameType: gameType[tokenId],
                 recordHash: _recordHashes[tokenId],
+                play: _playSummaries[tokenId],
                 status: status
             })
         );

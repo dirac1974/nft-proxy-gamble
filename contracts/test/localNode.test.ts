@@ -14,6 +14,8 @@ const ROOT = path.join(__dirname, "..");
 const HARDHAT = path.join(ROOT, "node_modules", "hardhat", "internal", "cli", "cli.js");
 const GAME = ethers.encodeBytes32String("wallet-cashout");
 const RECORD = ethers.id("record");
+// 12 rounds, 340 staked, 295 won, blackjack and baccarat.
+const PLAY = ethers.solidityPacked(["uint32", "uint96", "uint96", "uint32"], [12, 340, 295, 0b100010]);
 const FREE = { gasPrice: 0 };
 
 const freePort = () =>
@@ -89,7 +91,7 @@ describe("live local node: deploy script and zero-ETH wallets", function () {
     const alice = ethers.Wallet.createRandom(provider);
     const bob = ethers.Wallet.createRandom(provider);
     for (const session of ["a", "b"]) {
-      await (await voucher.mint(alice.address, 1250, GAME, ethers.id(session), RECORD, FREE)).wait();
+      await (await voucher.mint(alice.address, 1250, GAME, ethers.id(session), RECORD, PLAY, FREE)).wait();
     }
     await (await voucher.connect(alice).safeTransferFrom(alice.address, bob.address, 0, 1, "0x", FREE)).wait();
     await (await voucher.connect(bob).redeem(0, FREE)).wait();

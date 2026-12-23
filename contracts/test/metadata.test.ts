@@ -6,6 +6,8 @@ import * as fc from "fast-check";
 
 const DAY = 24 * 60 * 60;
 const RECORD = ethers.id('{"version":1}');
+// 12 rounds, 340 staked, 295 won, blackjack and baccarat.
+const PLAY = ethers.solidityPacked(["uint32", "uint96", "uint96", "uint32"], [12, 340, 295, 0b100010]);
 const GAME = ethers.encodeBytes32String("wallet-cashout");
 
 function decode(uri: string, mime: string): string {
@@ -34,7 +36,7 @@ function parse(uri: string) {
   const withoutNamespace = (text + svg).replace("http://www.w3.org/2000/svg", "");
   expect(withoutNamespace).to.not.match(/https?:|href|<script|<image|<foreignObject|\son\w+=/i);
   const attrs = Object.fromEntries(json.attributes.map((a: any) => [a.trait_type, a.value]));
-  expect(json.attributes).to.have.length(6);
+  expect(json.attributes).to.have.length(10);
   return { json, svg, attrs, texts: Array.from(root.getElementsByTagName("text")).map((t) => t.textContent) };
 }
 
@@ -42,9 +44,9 @@ describe("on-chain audit data and metadata", function () {
   let v: any, credit: any, admin: any, minter: any, guardian: any, user: any, other: any;
   let n = 0;
 
-  const mint = async (coins: number, game = GAME, record = RECORD): Promise<bigint> => {
+  const mint = async (coins: number, game = GAME, record = RECORD, play = PLAY): Promise<bigint> => {
     const id = await v.nextTokenId();
-    await v.connect(minter).mint(user.address, coins, game, ethers.id(`m-${n++}`), record);
+    await v.connect(minter).mint(user.address, coins, game, ethers.id(`m-${n++}`), record, play);
     return id;
   };
   const freeze = async (id: bigint) => {
@@ -82,6 +84,19 @@ describe("on-chain audit data and metadata", function () {
     expect(await v.recordHashOf(a)).to.equal(RECORD);
     expect(await v.recordHashOf(b)).to.equal(r2);
     expect(await v.recordHashOf(99)).to.equal(ethers.ZeroHash);
+  });
+
+  it("play totals: stored once, survive redemption, zero when nothing was played", async function () {
+    const played = await mint(500);
+    const idle = await mint(500, GAME, RECORD, ethers.ZeroHash);
+    await v.connect(user).redeem(played);
+    expect(await v.playSummaryOf(played)).to.equal(PLAY);
+    expect(await v.playSummaryOf(idle)).to.equal(ethers.ZeroHash);
+    expect(parse(await v.uri(played)).attrs["Coins staked"]).to.equal(340);
+    expect(parse(await v.uri(idle)).attrs).to.include({ "Games played": "None", "Rounds played": 0, "Coins won": 0 });
+    const r = await ethers.getContractAt("VoucherRenderer", await v.renderer());
+    expect(await r.gameNames(0b1111111)).to.equal("Video poker, Blackjack, Roulette, Keno, Slot, Baccarat, Horse racing");
+    expect(await r.gameNames(1 << 7)).to.equal("Other");
   });
 
   it("statusOf: every state and transition", async function () {
@@ -161,10 +176,12 @@ describe("on-chain audit data and metadata", function () {
       expect(json.name).to.equal(`Demo Play Voucher #${id}`);
       expect(json.description).to.contain("Demo voucher. No monetary value.").and.contain("gambling licence");
       expect(attrs).to.deep.equal({
-        Coins: coins, "Demo credit value": value, Game: "wallet-cashout", Status: status, Minted: minted, "Record hash": RECORD,
+        Coins: coins, "Demo credit value": value, Game: "wallet-cashout", "Games played": "Blackjack, Baccarat",
+        "Rounds played": 12, "Coins staked": 340, "Coins won": 295, Status: status, Minted: minted, "Record hash": RECORD,
       });
       expect(texts).to.include.members([
         "DEMO \u00b7 NO REAL MONEY", String(coins), value, status, "wallet-cashout", minted, RECORD,
+        "Blackjack, Baccarat", "Rounds 12 \u00b7 staked 340 \u00b7 won 295",
       ]);
     }
   });
@@ -189,17 +206,19 @@ describe("on-chain audit data and metadata", function () {
     const bytes32 = fc.uint8Array({ minLength: 32, maxLength: 32 }).map((b) => ethers.hexlify(b));
     await fc.assert(
       fc.asyncProperty(
-        bytes32, bytes32, fc.integer({ min: 100, max: 100_000 }), fc.integer({ min: 0, max: 2 ** 40 - 1 }),
+        bytes32, bytes32, bytes32, fc.integer({ min: 100, max: 100_000 }), fc.integer({ min: 0, max: 2 ** 40 - 1 }),
         fc.integer({ min: 1, max: 4 }),
-        async (gameType, recordHash, coins, mintedAt, status) => {
+        async (gameType, recordHash, play, coins, mintedAt, status) => {
           const { attrs } = parse(await renderer.tokenURI({
-            tokenId: 7, coins, creditCents: coins, mintedAt, gameType, recordHash, status,
+            tokenId: 7, coins, creditCents: coins, mintedAt, gameType, recordHash, play, status,
           }));
           const expected = Buffer.from(ethers.getBytes(gameType)).toString("latin1")
             .replace(/\0+$/, "").replace(/[^A-Za-z0-9 ._-]/g, "?");
           expect(attrs.Game).to.equal(expected);
           expect(attrs["Record hash"]).to.equal(recordHash);
           expect(attrs.Coins).to.equal(coins);
+          expect(attrs["Rounds played"]).to.equal(parseInt(play.slice(2, 10), 16));
+          expect(await renderer.unpackPlay(play)).to.deep.equal([[2, 10], [10, 34], [34, 58], [58, 66]].map(([a, b]) => BigInt("0x" + play.slice(a, b))));
         }
       ),
       { numRuns: 200 }

@@ -11,7 +11,13 @@ The voucher is a transparent record of a cash-out from a gambling product. It is
 
 ## On-chain metadata
 `uri(tokenId)` returns the full JSON and image from the contract itself, so there is no metadata server to trust or lose. Attributes: coins,
-DEMO value, game, status, mint time and record hash. They stay readable after redemption for audit.
+DEMO value, game, games played, rounds played, coins staked, coins won, status, mint time and record hash. They stay readable after
+redemption for audit.
+
+The four play attributes come from one 32-byte word given to `mint` and readable through `playSummaryOf(tokenId)`: rounds (32 bits),
+coins staked (96), coins won (96), and one bit per game (32), high bits first. `VoucherRenderer.unpackPlay` decodes it. The word is
+zero when nothing was played since the last voucher. The app's Verify button checks these totals against the full record as well as
+checking the record's hash.
 
 ## Play record
 Built in the same database transaction as the cash-out. It covers everything since the player's previous voucher and links to it through

@@ -10,7 +10,7 @@ import { useLayout } from "@/components/layout/useLayout";
 import { StatusPill, voucherDisplayStatus } from "@/components/wallet/StatusPill";
 import { VoucherActions } from "@/components/wallet/VoucherActions";
 import { voucherApi } from "@/services/api";
-import { checkRecord, parseRecord, type PlayRecord } from "@/services/recordVerify";
+import { checkRecord, gameName, parseRecord, type PlayRecord } from "@/services/recordVerify";
 import { readVoucher, svgFromDataUri, type OnChainVoucher } from "@/services/voucherChain";
 import { useDemoStore } from "@/stores/demoStore";
 import { useWalletStore } from "@/stores/walletStore";
@@ -89,7 +89,7 @@ function RecordView({ record }: { record: PlayRecord }) {
         {record.games.map((g) => (
           <Row
             key={g.gameType}
-            label={`${g.gameType} · ${g.rounds} ${g.rounds === 1 ? "round" : "rounds"}`}
+            label={`${gameName(g.gameType)} (${g.gameType}) · ${g.rounds} ${g.rounds === 1 ? "round" : "rounds"}`}
             value={`staked ${formatCoins(g.staked)} · won ${formatCoins(g.won)}`}
           />
         ))}
@@ -98,7 +98,7 @@ function RecordView({ record }: { record: PlayRecord }) {
         <Panel title={`Every round (${record.rounds.length})`}>
           {rounds.map((r) => (
             <View key={r.id} style={styles.round}>
-              <Row label={`${r.gameType} · ${when(r.settledAt)}`} value={`${formatCoins(r.stake)} staked, ${formatCoins(r.payout)} paid`} />
+              <Row label={`${gameName(r.gameType)} · ${when(r.settledAt)}`} value={`${formatCoins(r.stake)} staked, ${formatCoins(r.payout)} paid`} />
               <AppText style={styles.seed} selectable numberOfLines={1}>
                 seed hash {r.serverSeedHash} · client {r.clientSeed}
               </AppText>
@@ -131,7 +131,7 @@ export default function VoucherScreen() {
   const verify = useMutation({
     mutationFn: async () => {
       const [onChain, served] = await Promise.all([read(), voucherApi.record(tokenId!)]);
-      return { ...checkRecord(served.canonical, onChain.recordHash), chainHash: onChain.recordHash };
+      return { ...checkRecord(served.canonical, onChain.recordHash, onChain.metadata?.attributes ?? []), chainHash: onChain.recordHash };
     },
     onSuccess: (r) => haptic(r.ok ? "success" : "error"),
   });
@@ -164,7 +164,7 @@ export default function VoucherScreen() {
           </View>
         )}
         {c.metadata?.attributes.map((a) => (
-          <Row key={a.trait_type} label={a.trait_type} value={readable(String(a.value))} mono={String(a.value).startsWith("0x")} />
+          <Row key={a.trait_type} label={a.trait_type} value={typeof a.value === "number" && a.trait_type !== "Minted" ? formatCoins(a.value) : readable(String(a.value))} mono={String(a.value).startsWith("0x")} />
         ))}
         <Row label="Token" value={`#${tokenId}`} />
         <Row label="Contract" value={contract ?? ""} mono />
@@ -187,7 +187,7 @@ export default function VoucherScreen() {
     <Panel title="Verify record">
       <AppText variant="bodySmall">
         The record's fingerprint was written into the voucher when it was minted. This recomputes it on your device and compares
-        it with the chain.
+        it with the chain. It also checks that the rounds, stakes and wins written in the NFT are the ones in the record.
       </AppText>
       <Button label="Verify record" icon="shield-checkmark-outline" onPress={() => verify.mutate()} loading={verify.isPending} fullWidth testID="verify-record" />
       {verify.data && (
@@ -204,6 +204,7 @@ export default function VoucherScreen() {
           </View>
           <Row label="Computed here" value={verify.data.computedHash} mono testID="verify-computed" />
           <Row label="On chain" value={verify.data.chainHash} mono testID="verify-onchain" />
+          <Row label="Totals in the NFT" value={verify.data.matchesMetadata ? "Match the record" : "Do not match the record"} testID="verify-metadata" />
         </View>
       )}
       {verify.isError && (

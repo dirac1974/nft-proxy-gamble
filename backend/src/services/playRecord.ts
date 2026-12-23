@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { keccak256, toUtf8Bytes } from "ethers";
+import { keccak256, solidityPacked, toUtf8Bytes } from "ethers";
 import { prisma } from "../db/client.js";
 import { AppError } from "../middleware/errorHandler.js";
 
@@ -64,6 +64,26 @@ export function canonicalJson(value: unknown): string {
 
 export function hashRecord(canonical: string): string {
   return keccak256(toUtf8Bytes(canonical));
+}
+
+// Which game a gameType belongs to, as the bit the voucher contract names it by
+// (contracts/src/VoucherRenderer.sol gameNames). Append only.
+const GAME_BITS: [RegExp, number][] = [
+  [/^(jacks-or-better|bonus-poker|deuces-wild)/, 0],
+  [/^blackjack/, 1],
+  [/^roulette/, 2],
+  [/^keno/, 3],
+  [/^slots/, 4],
+  [/^baccarat/, 5],
+  [/^derby/, 6],
+];
+const OTHER_GAME_BIT = 31;
+export const gameBit = (gameType: string): number => GAME_BITS.find(([re]) => re.test(gameType))?.[1] ?? OTHER_GAME_BIT;
+
+/** The record's totals in one word, as the voucher contract stores and shows them (VoucherRenderer.unpackPlay). */
+export function packPlaySummary(record: Pick<PlayRecord, "totals" | "games">): string {
+  const games = record.games.reduce((mask, g) => (mask | (1 << gameBit(g.gameType))) >>> 0, 0);
+  return solidityPacked(["uint32", "uint96", "uint96", "uint32"], [record.totals.rounds, record.totals.staked, record.totals.won, games]);
 }
 
 /**

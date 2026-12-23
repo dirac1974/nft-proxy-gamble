@@ -14,6 +14,8 @@ import type { EthereumProvider } from "hardhat/types";
 const OTHER_CHAIN_ID = 137;
 const GAME = ethers.encodeBytes32String("wallet-cashout");
 const RECORD = ethers.id("record");
+// 12 rounds, 340 staked, 295 won, blackjack and baccarat.
+const PLAY = ethers.solidityPacked(["uint32", "uint96", "uint96", "uint32"], [12, 340, 295, 0b100010]);
 const FREE = { gasPrice: 0, gasLimit: 5_000_000 };
 
 async function otherNetwork(forkUrl?: string): Promise<EthereumProvider> {
@@ -60,7 +62,7 @@ describe("chain lock (31337 only)", function () {
       );
       await c.connect(admin).mint(await v.getAddress(), 10n ** 12n);
       await c.connect(admin).mint(user.address, 1_000n);
-      await v.connect(minter).mint(user.address, 500, GAME, ethers.id("s0"), RECORD);
+      await v.connect(minter).mint(user.address, 500, GAME, ethers.id("s0"), RECORD, PLAY);
       local = { credit: c, voucher: v };
 
       server = new JsonRpcServer({ hostname: "127.0.0.1", port: 0, provider: hre.network.provider });
@@ -90,7 +92,7 @@ describe("chain lock (31337 only)", function () {
     it("mint, redeem, transfers, void and purchases all revert LocalChainOnly", async function () {
       const [admin, minter, guardian, user, other] = signers;
       const attempts: Record<string, () => Promise<unknown>> = {
-        "voucher.mint": () => voucher.connect(minter).mint(user.address, 500, GAME, ethers.id("s1"), RECORD, FREE),
+        "voucher.mint": () => voucher.connect(minter).mint(user.address, 500, GAME, ethers.id("s1"), RECORD, PLAY, FREE),
         "voucher.redeem": () => voucher.connect(user).redeem(0, FREE),
         "voucher.safeTransferFrom": () =>
           voucher.connect(user).safeTransferFrom(user.address, other.address, 0, 1, "0x", FREE),

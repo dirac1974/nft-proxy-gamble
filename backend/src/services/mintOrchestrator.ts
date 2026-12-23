@@ -19,7 +19,7 @@ import { DEMO_CHAIN_ID, config } from "../config/index.js";
 // (red-team HIGH). Every send reads the account nonce from the chain.
 
 export const VOUCHER_ABI = [
-  "function mint(address to, uint256 coinAmount, bytes32 gameType, bytes32 sessionId, bytes32 recordHash) external returns (uint256)",
+  "function mint(address to, uint256 coinAmount, bytes32 gameType, bytes32 sessionId, bytes32 recordHash, bytes32 play) external returns (uint256)",
   "function commitPurchase(address user, uint256 coinsAdded, bytes32 receiptHash) external",
   // VoucherMinted carries the canonical tokenId. Parse it via the interface; the
   // ERC1155 TransferSingle log comes FIRST and its topics[3] is the recipient.
@@ -34,6 +34,7 @@ export const VOUCHER_ABI = [
   "event TransferBatch(address indexed operator, address indexed from, address indexed to, uint256[] ids, uint256[] values)",
   "function statusOf(uint256 tokenId) external view returns (uint8)",
   "function recordHashOf(uint256 tokenId) external view returns (bytes32)",
+  "function playSummaryOf(uint256 tokenId) external view returns (bytes32)",
   "function usedSessionId(bytes32 sessionId) external view returns (bool)",
   "function tokenIdForSession(bytes32 sessionId) external view returns (uint256)",
   "function mintBudgetAvailable() external view returns (uint256)",

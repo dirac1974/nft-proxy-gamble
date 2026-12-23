@@ -1,4 +1,4 @@
-import { Wallet, encodeBytes32String, keccak256, toUtf8Bytes } from "ethers";
+import { Wallet, encodeBytes32String, keccak256, solidityPacked, toUtf8Bytes } from "ethers";
 import { prisma, setupTestDb, teardownTestDb } from "./setup";
 import { FakeChain, revertError } from "../helpers/fakeChain";
 import { loadVoucherJob as job, manualRefund, processVoucher, runMintPass } from "../../src/services/mintWorker";
@@ -25,7 +25,7 @@ async function makeVoucher(coins: number, opts: { legacy?: boolean; status?: "PE
       onChainSessionId: opts.legacy ? null : sessionIdToBytes32(s.id),
     },
   });
-  const canonical = JSON.stringify({ voucherId: v.id });
+  const canonical = JSON.stringify({ voucherId: v.id, totals: { rounds: 2, staked: 30, won: 10, net: -20 }, games: [{ gameType: "baccarat-8deck-nc-1-0", rounds: 2, staked: 30, won: 10 }] });
   await prisma.voucherRecord.create({ data: { voucherId: v.id, canonical, recordHash: hashRecord(canonical), createdAt: new Date() } });
   await prisma.transaction.create({
     data: { userId, type: "CASHOUT_MINT", coinDelta: -coins, balanceAfter: opts.balanceAfter ?? 0, sessionId: s.id, nftVoucherId: v.id },
@@ -86,6 +86,7 @@ describe("mint worker — nonce handling (red-team HIGH: NonceManager desync)", 
     expect(chain.minted[0].sessionId).toBe(keccak256(toUtf8Bytes(v.sessionId)));
     expect(chain.minted[0].to.toLowerCase()).toBe(wallet.toLowerCase());
     expect(chain.minted[0].recordHash).toBe(m.record!.recordHash);
+    expect(chain.minted[0].play).toBe(solidityPacked(["uint32", "uint96", "uint96", "uint32"], [2, 30, 10, 1 << 5]));
   });
 
   it("persists the tx hash BEFORE broadcasting; a failed broadcast is rebroadcast at the same nonce", async () => {

@@ -1,9 +1,28 @@
-import { canonicalize, checkRecord, hashCanonical, parseRecord } from "@/services/recordVerify";
+import { canonicalize, checkRecord, hashCanonical, parseRecord, playAttributes } from "@/services/recordVerify";
 import { parseTokenUri, svgFromDataUri } from "@/services/voucherChain";
 import { voucherDisplayStatus } from "@/components/wallet/StatusPill";
 import { normalizeCompliance } from "@/services/api";
 
-const record = { version: 1, coins: 500, rounds: [{ b: 2, a: 1 }], previousRecordHash: null };
+const record = {
+  version: 1,
+  coins: 500,
+  rounds: [{ b: 2, a: 1 }],
+  previousRecordHash: null,
+  totals: { rounds: 3, staked: 70, won: 40, net: -30 },
+  games: [
+    { gameType: "derby-6horse-1-0", rounds: 1, staked: 50, won: 40 },
+    { gameType: "bonus-poker-8-5", rounds: 1, staked: 10, won: 0 },
+    { gameType: "jacks-or-better-9-6", rounds: 1, staked: 10, won: 0 },
+  ],
+};
+// As the contract writes them.
+const attributes = [
+  { trait_type: "Coins", value: 500 },
+  { trait_type: "Games played", value: "Video poker, Horse racing" },
+  { trait_type: "Rounds played", value: 3 },
+  { trait_type: "Coins staked", value: 70 },
+  { trait_type: "Coins won", value: 40 },
+];
 
 describe("play record verification", () => {
   it("canonical JSON sorts keys and has no whitespace", () => {
@@ -19,15 +38,24 @@ describe("play record verification", () => {
   it("verifies an untouched record and rejects a changed one", () => {
     const canonical = canonicalize(record);
     const chain = hashCanonical(canonical);
-    expect(checkRecord(canonical, chain.toUpperCase().replace("0X", "0x")).ok).toBe(true);
+    expect(checkRecord(canonical, chain.toUpperCase().replace("0X", "0x"), attributes).ok).toBe(true);
     const tampered = canonical.replace('"coins":500', '"coins":900');
-    expect(checkRecord(tampered, chain)).toMatchObject({ ok: false, matchesChain: false });
+    expect(checkRecord(tampered, chain, attributes)).toMatchObject({ ok: false, matchesChain: false });
     expect(parseRecord(canonical).coins).toBe(500);
+  });
+
+  it("rejects an NFT whose own totals differ from the record, or are missing", () => {
+    const canonical = canonicalize(record);
+    const chain = hashCanonical(canonical);
+    const altered = attributes.map((a) => (a.trait_type === "Coins won" ? { ...a, value: 41 } : a));
+    expect(checkRecord(canonical, chain, altered)).toMatchObject({ matchesChain: true, matchesMetadata: false, ok: false });
+    expect(checkRecord(canonical, chain, []).ok).toBe(false);
+    expect(playAttributes({ totals: { rounds: 0, staked: 0, won: 0, net: 0 }, games: [] })["Games played"]).toBe("None");
   });
 
   it("rejects text that is not canonical even if its hash is the one on chain", () => {
     const sneaky = '{"coins":1,"coins":500}';
-    expect(checkRecord(sneaky, hashCanonical(sneaky))).toMatchObject({ matchesChain: true, isCanonical: false, ok: false });
+    expect(checkRecord(sneaky, hashCanonical(sneaky), attributes)).toMatchObject({ matchesChain: true, isCanonical: false, ok: false });
   });
 });
 

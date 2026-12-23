@@ -19,6 +19,7 @@ contract VoucherRenderer {
         uint256 mintedAt;
         bytes32 gameType;
         bytes32 recordHash;
+        bytes32 play; // see unpackPlay
         uint8 status; // 1 live, 2 redeemed, 3 voided, 4 frozen
     }
 
@@ -31,18 +32,31 @@ contract VoucherRenderer {
         string status;
         string minted;
         string hash;
+        string games;
+        string rounds;
+        string staked;
+        string won;
     }
 
-    function tokenURI(Voucher calldata v) external pure returns (string memory) {
-        Text memory t = Text({
+    function _text(Voucher calldata v) private pure returns (Text memory) {
+        (uint256 rounds, uint256 staked, uint256 won, uint256 games) = unpackPlay(v.play);
+        return Text({
             id: v.tokenId.toString(),
             coins: v.coins.toString(),
             value: string.concat((v.creditCents / 100).toString(), ".", _pad2(v.creditCents % 100), " DEMO"),
             game: sanitize(v.gameType),
             status: _status(v.status),
             minted: isoDate(v.mintedAt),
-            hash: uint256(v.recordHash).toHexString(32)
+            hash: uint256(v.recordHash).toHexString(32),
+            games: gameNames(games),
+            rounds: rounds.toString(),
+            staked: staked.toString(),
+            won: won.toString()
         });
+    }
+
+    function tokenURI(Voucher calldata v) external pure returns (string memory) {
+        Text memory t = _text(v);
         bytes memory head = abi.encodePacked(
             '{"name":"Demo Play Voucher #',
             t.id,
@@ -55,12 +69,39 @@ contract VoucherRenderer {
         bytes memory tail = bytes.concat(
             _attr("Demo credit value", t.value),
             _attr("Game", t.game),
+            _playAttrs(t),
             _attr("Status", t.status),
             _attr("Minted", t.minted),
             _attr("Record hash", t.hash),
             "]}"
         );
         return string.concat("data:application/json;base64,", Base64.encode(bytes.concat(head, "}", tail)));
+    }
+
+    /// @notice Play totals since the holder's previous voucher, packed into one word, high bits first:
+    ///         rounds (32 bits), coins staked (96), coins won (96), games played (32, one bit per game).
+    function unpackPlay(bytes32 play)
+        public
+        pure
+        returns (uint256 rounds, uint256 staked, uint256 won, uint256 games)
+    {
+        uint256 p = uint256(play);
+        return (p >> 224, uint96(p >> 128), uint96(p >> 32), uint32(p));
+    }
+
+    /// @notice Names for the games bits, for example "Blackjack, Baccarat". Unknown bits read "Other".
+    function gameNames(uint256 games) public pure returns (string memory list) {
+        if (games == 0) return "None";
+        string[7] memory names =
+            ["Video poker", "Blackjack", "Roulette", "Keno", "Slot", "Baccarat", "Horse racing"];
+        for (uint256 i; i < names.length; ++i) {
+            if (games & (1 << i) != 0) list = _append(list, names[i]);
+        }
+        if (games >> names.length != 0) list = _append(list, "Other");
+    }
+
+    function _append(string memory list, string memory name) private pure returns (string memory) {
+        return bytes(list).length == 0 ? name : string.concat(list, ", ", name);
     }
 
     /// @notice Printable form of a bytes32 label: [A-Za-z0-9 ._-] is kept, every other byte (quotes,
@@ -126,14 +167,31 @@ contract VoucherRenderer {
             t.status,
             "</text>"
         );
-        bytes memory bottom = abi.encodePacked(
-            '<text x="300" y="480" font-size="',
-            bytes(t.game).length > 20 ? "16" : "24", // 32 of the widest glyphs still fit at 16
+        return bytes.concat(top, middle, _playLines(t), _fingerprintBlock(t, recordHash, tint));
+    }
+
+    /// @dev What was played: origin, games, figures and mint time.
+    function _playLines(Text memory t) private pure returns (bytes memory) {
+        return abi.encodePacked(
+            '<text x="300" y="456" font-size="',
+            bytes(t.game).length > 20 ? "16" : "20", // 32 of the widest glyphs still fit at 16
             '">',
             t.game,
-            '</text><text x="300" y="516" font-size="18" opacity=".7">',
+            '</text><text x="300" y="484" font-size="',
+            bytes(t.games).length > 40 ? "15" : "20",
+            '" fill="#ffd36b">',
+            t.games,
+            '</text><text x="300" y="510" font-size="16">Rounds ',
+            _figures(t),
+            '</text><text x="300" y="534" font-size="15" opacity=".7">',
             t.minted,
-            '</text><path stroke="',
+            "</text>"
+        );
+    }
+
+    function _fingerprintBlock(Text memory t, bytes32 recordHash, string memory tint) private pure returns (bytes memory) {
+        return abi.encodePacked(
+            '<path stroke="',
             tint,
             '" stroke-width="8" d="',
             _fingerprint(recordHash),
@@ -143,7 +201,19 @@ contract VoucherRenderer {
             '</text><text x="300" y="752" font-size="16" opacity=".7">'
             "A live version would need a gambling licence.</text></svg>"
         );
-        return bytes.concat(top, middle, bottom);
+    }
+
+    function _playAttrs(Text memory t) private pure returns (bytes memory) {
+        return bytes.concat(
+            _attr("Games played", t.games),
+            _numberAttr("Rounds played", t.rounds),
+            _numberAttr("Coins staked", t.staked),
+            _numberAttr("Coins won", t.won)
+        );
+    }
+
+    function _figures(Text memory t) private pure returns (bytes memory) {
+        return bytes.concat(bytes(t.rounds), " &#183; staked ", bytes(t.staked), " &#183; won ", bytes(t.won));
     }
 
     /// @dev One bar per record-hash byte: two vouchers with different records look different.
@@ -168,6 +238,10 @@ contract VoucherRenderer {
     /// @dev String attribute, preceded by the list separator (the numeric Coins attribute comes first).
     function _attr(string memory name, string memory value) private pure returns (bytes memory) {
         return abi.encodePacked(',{"trait_type":"', name, '","value":"', value, '"}');
+    }
+
+    function _numberAttr(string memory name, string memory value) private pure returns (bytes memory) {
+        return abi.encodePacked(',{"trait_type":"', name, '","value":', value, "}");
     }
 
     function _pad2(uint256 n) private pure returns (string memory) {
