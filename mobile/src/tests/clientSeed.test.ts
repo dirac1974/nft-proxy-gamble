@@ -1,12 +1,11 @@
 import { newClientSeed, assertClientSeedEcho } from "@/services/clientSeed";
-import { gameApi, rouletteApi, blackjackApi, resolveApiBaseUrl } from "@/services/api";
+import { gameApi, rouletteApi, blackjackApi } from "@/services/api";
 import { kenoApi } from "@/services/kenoApi";
 import { slotApi } from "@/services/slotApi";
 
 jest.mock("@/stores/walletStore", () => ({
   useWalletStore: { getState: () => ({ jwtToken: "jwt", userId: "u1", disconnect: jest.fn() }) },
 }));
-jest.mock("@/services/deviceAttestationService", () => ({ getAttestationHeaders: jest.fn(async () => ({})) }));
 
 type Body = Record<string, unknown>;
 const fetchMock = jest.fn();
@@ -16,6 +15,7 @@ beforeEach(() => {
   echo = (b) => b.clientSeed;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+    if (_url.includes("/fairness/commitment")) return { ok: true, status: 200, json: async () => ({ nextServerSeedHash: "0xabc" }) };
     const body = JSON.parse(String(init.body)) as Body;
     return {
       ok: true,
@@ -26,8 +26,10 @@ beforeEach(() => {
   (globalThis as { fetch: unknown }).fetch = fetchMock;
 });
 
+const startCall = () => fetchMock.mock.calls.find((c) => !String(c[0]).includes("/fairness/commitment"))!;
+
 function sentBody(): Body {
-  return JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as Body;
+  return JSON.parse(String(startCall()[1].body)) as Body;
 }
 
 describe("newClientSeed", () => {
@@ -78,7 +80,9 @@ const starters: [string, string, () => Promise<{ clientSeed: string }>, (seed: s
 describe.each(starters)("%s startSession", (_name, path, startDefault, startWith) => {
   it("generates and sends a device client seed when the caller passes none", async () => {
     const resp = await startDefault();
-    expect(String(fetchMock.mock.calls[0]![0])).toContain(path);
+    expect(String(startCall()[0])).toContain(path);
+    // The published commitment is read before the client seed leaves the device.
+    expect(String(fetchMock.mock.calls[0]![0])).toContain("/fairness/commitment");
     const body = sentBody();
     expect(body.clientSeed).toMatch(/^[0-9a-f]{32}$/);
     expect(resp.clientSeed).toBe(body.clientSeed);
@@ -101,29 +105,3 @@ describe.each(starters)("%s startSession", (_name, path, startDefault, startWith
   });
 });
 
-describe("resolveApiBaseUrl (M2)", () => {
-  it("dev: falls back to localhost and allows http", () => {
-    expect(resolveApiBaseUrl(undefined, undefined, true)).toBe("http://localhost:3000");
-    expect(resolveApiBaseUrl("http://10.0.2.2:3000/", undefined, true)).toBe("http://10.0.2.2:3000");
-  });
-
-  it("release: requires a configured URL", () => {
-    expect(() => resolveApiBaseUrl(undefined, undefined, false)).toThrow(/not configured/);
-  });
-
-  it("release: rejects http and non-allow-listed hosts", () => {
-    expect(() => resolveApiBaseUrl("http://api.nftproxygamble.com", undefined, false)).toThrow(/https/);
-    expect(() => resolveApiBaseUrl("https://evil.example.com", undefined, false)).toThrow(/not allow-listed/);
-    expect(() => resolveApiBaseUrl("https://api.nftproxygamble.com.evil.io", undefined, false)).toThrow(/not allow-listed/);
-    expect(() => resolveApiBaseUrl("https://user@evil.io/api.nftproxygamble.com", undefined, false)).toThrow();
-  });
-
-  it("release: accepts allow-listed hosts and an https host from app.config extra", () => {
-    expect(resolveApiBaseUrl("https://api.nftproxygamble.com/", undefined, false)).toBe("https://api.nftproxygamble.com");
-    expect(resolveApiBaseUrl("https://api-staging.nftproxygamble.com", undefined, false)).toBe(
-      "https://api-staging.nftproxygamble.com",
-    );
-    expect(resolveApiBaseUrl(undefined, "https://api.partner.io", false)).toBe("https://api.partner.io");
-    expect(() => resolveApiBaseUrl(undefined, "http://api.partner.io", false)).toThrow(/https/);
-  });
-});

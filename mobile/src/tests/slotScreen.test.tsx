@@ -62,7 +62,7 @@ describe("Slot screen", () => {
   it("shows the connect EmptyState when not connected", () => {
     auth.isAuthenticated = false;
     const { getByTestId, getByText, unmount, qc } = renderScreen();
-    expect(getByText("Connect to play")).toBeTruthy();
+    expect(getByText("Sign in to play")).toBeTruthy();
     expect(getByTestId("slot-connect")).toBeTruthy();
     expect(slotApi.startSession).not.toHaveBeenCalled();
     unmount();

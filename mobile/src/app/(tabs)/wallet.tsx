@@ -1,29 +1,57 @@
-import React, { useCallback, useEffect } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AppText, EmptyState } from "@/components/ui";
+import { AppText, Button, EmptyState } from "@/components/ui";
 import { BalanceHero, MIN_CASHOUT_COINS } from "@/components/wallet/BalanceHero";
-import { coinsToUsd, formatCoins } from "@/config/brand";
 import { VoucherCard } from "@/components/wallet/VoucherCard";
+import { useLayout, useTabBarPad } from "@/components/layout/useLayout";
+import { formatCoins, formatCredits } from "@/config/brand";
 import { useWalletStore } from "@/stores/walletStore";
 import { useGameStore } from "@/stores/gameStore";
 import { useUiStore } from "@/stores/uiStore";
 import { balanceApi, nftApi, type Voucher } from "@/services/api";
-import { palette, spacing } from "@/theme";
+import { fonts, palette, radius, spacing } from "@/theme";
+
+/** A voucher received from another wallet can be opened by its number. */
+function VoucherLookup() {
+  const [value, setValue] = useState("");
+  const id = value.trim().replace(/^#/, "");
+  const valid = /^\d{1,30}$/.test(id);
+  const open = () => valid && router.push(`/voucher/${id}` as never);
+  return (
+    <View style={styles.lookup}>
+      <AppText variant="overline">Received a voucher?</AppText>
+      <View style={styles.lookupRow}>
+        <TextInput
+          value={value}
+          onChangeText={setValue}
+          onSubmitEditing={open}
+          placeholder="Voucher number"
+          placeholderTextColor={palette.textFaint}
+          keyboardType="number-pad"
+          style={styles.input}
+          accessibilityLabel="Voucher number"
+          testID="voucher-lookup-input"
+        />
+        <Button label="Open" size="sm" variant="secondary" onPress={open} disabled={!valid} testID="voucher-lookup-open" />
+      </View>
+    </View>
+  );
+}
 
 export default function WalletScreen() {
   const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
-  const address = useWalletStore((s) => s.address);
   const coinBalance = useGameStore((s) => s.coinBalance);
   const setBalance = useGameStore((s) => s.setBalance);
   const openCashOut = useUiStore((s) => s.openCashOut);
-  const openIAP = useUiStore((s) => s.openIAP);
+  const openBuy = useUiStore((s) => s.openBuy);
   const openConnect = useUiStore((s) => s.openConnect);
-  const tabBarHeight = useBottomTabBarHeight();
+  const tabPad = useTabBarPad();
+  const { isDesktop, contentWidth } = useLayout();
   const qc = useQueryClient();
+  const columns = contentWidth >= 1100 ? 2 : contentWidth >= 700 && !isDesktop ? 2 : 1;
 
   const { data: balanceData, refetch: refetchBalance } = useQuery({
     queryKey: ["balance"],
@@ -35,30 +63,25 @@ export default function WalletScreen() {
     if (typeof balanceData === "number") setBalance(balanceData);
   }, [balanceData, setBalance]);
 
-  // Refresh the balance whenever this tab comes into view.
-  useFocusEffect(
-    useCallback(() => {
-      if (isAuthenticated) void refetchBalance();
-    }, [isAuthenticated, refetchBalance]),
-  );
-
   const { data, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ["nfts"],
     queryFn: nftApi.list,
     enabled: isAuthenticated,
-    // Only poll while there are vouchers in a transient state. Once everything
-    // is MINTED or FAILED, polling adds zero value and just burns battery + data.
+    // Only poll while a voucher is still being minted.
     refetchInterval: (q) => {
       const vouchers = q.state.data ?? [];
-      const anyPending = vouchers.some((v) => v.mintStatus === "PENDING" || v.mintStatus === "MINTING");
-      return anyPending ? 5_000 : false;
+      return vouchers.some((v) => v.mintStatus === "PENDING" || v.mintStatus === "MINTING") ? 3_000 : false;
     },
   });
 
-  const handleRedeemed = useCallback(() => {
-    qc.invalidateQueries({ queryKey: ["nfts"] });
-    qc.invalidateQueries({ queryKey: ["balance"] });
-  }, [qc]);
+  // Refresh whenever this tab comes into view.
+  useFocusEffect(
+    useCallback(() => {
+      if (!isAuthenticated) return;
+      void refetchBalance();
+      void refetch();
+    }, [isAuthenticated, refetchBalance, refetch]),
+  );
 
   const onRefresh = useCallback(() => {
     void refetch();
@@ -66,8 +89,10 @@ export default function WalletScreen() {
   }, [refetch, qc]);
 
   const header = (
-    <SafeAreaView edges={["top"]} style={styles.header}>
-      <AppText variant="title">Wallet</AppText>
+    <SafeAreaView edges={["top"]} style={[styles.header, isDesktop && styles.desktopPad]}>
+      <AppText variant="title" accessibilityRole="header">
+        Wallet
+      </AppText>
     </SafeAreaView>
   );
 
@@ -75,12 +100,12 @@ export default function WalletScreen() {
     return (
       <View style={styles.root}>
         {header}
-        <View style={[styles.centred, { paddingBottom: tabBarHeight }]}>
+        <View style={[styles.centred, { paddingBottom: tabPad }]}>
           <EmptyState
             icon="wallet-outline"
-            title="Connect to see your wallet"
-            body="Your coins, cash-outs and vouchers live here once your wallet is connected."
-            cta={{ label: "Connect wallet", onPress: openConnect, testID: "wallet-connect" }}
+            title="Sign in to see your wallet"
+            body="Your coins and vouchers appear here once your demo wallet is signed in."
+            cta={{ label: "Demo wallet", onPress: openConnect, testID: "wallet-connect" }}
           />
         </View>
       </View>
@@ -93,43 +118,47 @@ export default function WalletScreen() {
   return (
     <View style={styles.root}>
       {header}
-      <FlatList
+      <ScrollView
         style={styles.flex}
-        contentContainerStyle={[styles.listContent, { paddingBottom: tabBarHeight + spacing.lg }]}
-        data={vouchers}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <VoucherCard item={item} walletAddress={address ?? ""} onRedeemed={handleRedeemed} />
-        )}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        contentContainerStyle={[styles.content, isDesktop && [styles.contentDesktop, styles.desktopPad], { paddingBottom: tabPad + spacing.lg }]}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={onRefresh} tintColor={palette.gold} />}
         showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
-          <View style={styles.listHeader}>
-            <BalanceHero balance={coinBalance} onCashOut={openCashOut} onBuy={openIAP} />
-            <AppText variant="overline" style={styles.sectionTitle}>
-              Your cash-outs
-            </AppText>
-          </View>
-        }
-        ListEmptyComponent={
-          isLoading ? (
-            <ActivityIndicator color={palette.gold} style={styles.loading} />
+      >
+        <View style={[styles.side, isDesktop && styles.sideDesktop]}>
+          <BalanceHero balance={coinBalance} onCashOut={openCashOut} onBuy={openBuy} />
+          <VoucherLookup />
+        </View>
+        <View style={[styles.list, isDesktop && styles.flex]}>
+          <AppText variant="overline" style={styles.sectionTitle} accessibilityRole="header">
+            Your cash-outs
+          </AppText>
+          {vouchers.length === 0 ? (
+            isLoading ? (
+              <ActivityIndicator color={palette.gold} style={styles.loading} />
+            ) : (
+              <EmptyState
+                icon="ticket-outline"
+                title="No cash-outs yet"
+                body={
+                  canCashOut
+                    ? "When you cash out, your coins become a voucher here with a record of your play."
+                    : `When you cash out, your coins become a voucher here. Cash-outs start at ${formatCoins(MIN_CASHOUT_COINS)} coins (${formatCredits(MIN_CASHOUT_COINS)}).`
+                }
+                cta={canCashOut ? { label: "Cash out", onPress: openCashOut, testID: "empty-cashout" } : undefined}
+                testID="vouchers-empty"
+              />
+            )
           ) : (
-            <EmptyState
-              icon="ticket-outline"
-              title="No cash-outs yet"
-              body={
-                canCashOut
-                  ? "When you cash out, your coins become a voucher here. Turn it into USDC whenever you like."
-                  : `When you cash out, your coins become a voucher here. Cash-outs start at ${formatCoins(MIN_CASHOUT_COINS)} coins (${coinsToUsd(MIN_CASHOUT_COINS)}).`
-              }
-              cta={canCashOut ? { label: "Cash out", onPress: openCashOut, testID: "empty-cashout" } : undefined}
-              testID="vouchers-empty"
-            />
-          )
-        }
-      />
+            <View style={styles.grid}>
+              {vouchers.map((v) => (
+                <View key={v.id} style={{ width: columns === 1 ? "100%" : "49%" }}>
+                  <VoucherCard item={v} />
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -137,11 +166,29 @@ export default function WalletScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.bg },
   flex: { flex: 1 },
-  header: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.s12, backgroundColor: palette.bg },
+  header: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.s12, width: "100%", maxWidth: 1240, alignSelf: "center" },
+  desktopPad: { paddingHorizontal: spacing.xl },
   centred: { flex: 1, justifyContent: "center" },
-  listContent: { paddingHorizontal: spacing.md, paddingTop: spacing.xs },
-  listHeader: { gap: spacing.lg, marginBottom: spacing.s12 },
-  sectionTitle: { marginLeft: spacing.xs, marginBottom: -spacing.xs },
-  separator: { height: spacing.s12 },
+  content: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, gap: spacing.lg, width: "100%", maxWidth: 1240, alignSelf: "center" },
+  contentDesktop: { flexDirection: "row", alignItems: "flex-start" },
+  side: { gap: spacing.md, width: "100%", maxWidth: 560, alignSelf: "center" },
+  sideDesktop: { width: 360, alignSelf: "flex-start" },
+  list: { gap: spacing.s12 },
+  sectionTitle: { marginLeft: spacing.xs },
+  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: spacing.s12 },
   loading: { marginTop: spacing.xl },
+  lookup: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.hairline },
+  lookupRow: { flexDirection: "row", gap: spacing.sm, alignItems: "center" },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    height: 36,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: palette.hairlineStrong,
+    backgroundColor: palette.bg,
+    paddingHorizontal: spacing.s12,
+    color: palette.text,
+    fontFamily: fonts.medium,
+  },
 });

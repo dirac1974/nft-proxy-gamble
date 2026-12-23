@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { Linking, Pressable, Share, StyleSheet, View } from "react-native";
+import { pokerPaysMatch } from "@/services/payouts";
+import type { PokerVariant } from "@/services/api";
+import { commitmentFor, fairStatus, type Commitment } from "@/services/commitment";
+import { Pressable, Share, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, palette, radius, spacing, typography } from "@/theme";
 import { AppText, Button, Sheet, haptic } from "@/components/ui";
@@ -13,14 +16,19 @@ interface ProvablyFairModalProps {
   session: GameSession;
   dealt: DealtState;
   result: DrawResult;
+  variant?: PokerVariant;
 }
 
-const VERIFY_URL = "https://docs.nftproxygamble.com/provably-fair";
 // One hand per session (backend enforces it), so the hand number is always 0.
 const HAND_NUMBER = 0;
 
-export function verifyVideoPokerHand(session: GameSession, dealt: DealtState, result: DrawResult): VerificationResult {
-  return verifyHand(
+export function verifyVideoPokerHand(
+  session: GameSession,
+  dealt: DealtState,
+  result: DrawResult,
+  variant: PokerVariant = "jacks-or-better",
+): VerificationResult & { payoutMatches: boolean; commitment: Commitment } {
+  const v = verifyHand(
     result.serverSeed,
     session.serverSeedHash,
     session.clientSeed,
@@ -29,10 +37,20 @@ export function verifyVideoPokerHand(session: GameSession, dealt: DealtState, re
     result.drawnCards,
     dealt.holds,
   );
+  // The payout is judged on the hand rebuilt from the seed, not the one reported.
+  const finalHand = dealt.holds.reduce<{ cards: number[]; next: number }>(
+    (a, held, i) => (held ? { ...a, cards: [...a.cards, v.expectedDealt[i]!] } : { cards: [...a.cards, v.expectedDraw[a.next]!], next: a.next + 1 }),
+    { cards: [], next: 0 },
+  ).cards;
+  return {
+    ...v,
+    payoutMatches: pokerPaysMatch(finalHand, variant, session.betAmount, result),
+    commitment: commitmentFor(session.serverSeedHash),
+  };
 }
 
-export function isVerified(v: Pick<VerificationResult, "seedHashMatches" | "deckMatches">): boolean {
-  return v.seedHashMatches && v.deckMatches;
+export function isVerified(v: Pick<VerificationResult, "seedHashMatches" | "deckMatches"> & { payoutMatches?: boolean }): boolean {
+  return v.seedHashMatches && v.deckMatches && v.payoutMatches !== false;
 }
 
 function SeedRow({ label, value, testID }: { label: string; value: string; testID?: string }) {
@@ -72,10 +90,11 @@ function CheckRow({ label, ok }: { label: string; ok: boolean }) {
   );
 }
 
-export function ProvablyFairModal({ visible, onClose, session, dealt, result }: ProvablyFairModalProps) {
+export function ProvablyFairModal({ visible, onClose, session, dealt, result, variant = "jacks-or-better" }: ProvablyFairModalProps) {
   const [showTech, setShowTech] = useState(false);
-  const verification = useMemo(() => verifyVideoPokerHand(session, dealt, result), [session, dealt, result]);
-  const passed = isVerified(verification);
+  const verification = useMemo(() => verifyVideoPokerHand(session, dealt, result, variant), [session, dealt, result, variant]);
+  const status = fairStatus(isVerified(verification), verification.commitment);
+  const passed = status !== "failed";
 
   return (
     <Sheet
@@ -86,7 +105,7 @@ export function ProvablyFairModal({ visible, onClose, session, dealt, result }: 
       testID="fairness-sheet"
       footer={<Button label="Done" variant="secondary" onPress={onClose} fullWidth testID="fairness-done" />}
     >
-      <VerificationBadge passed={passed} />
+      <VerificationBadge passed={passed} status={status} />
 
       <View style={styles.explain}>
         <AppText variant="bodyStrong">How this works</AppText>
@@ -126,17 +145,8 @@ export function ProvablyFairModal({ visible, onClose, session, dealt, result }: 
           <SeedRow label="Server seed hash (before deal)" value={session.serverSeedHash} testID="seed-hash" />
           <SeedRow label="Server seed (revealed)" value={result.serverSeed} testID="seed-server" />
           <SeedRow label="Client seed" value={session.clientSeed} testID="seed-client" />
-          <Pressable
-            onPress={() => void Linking.openURL(VERIFY_URL)}
-            accessibilityRole="link"
-            accessibilityLabel="How to verify independently"
-            style={styles.link}
-          >
-            <AppText variant="bodySmall" tone="gold">
-              How to verify independently
-            </AppText>
-            <Ionicons name="open-outline" size={14} color={palette.gold} />
-          </Pressable>
+          <CheckRow label="Payout recomputed" ok={verification.payoutMatches} />
+          <AppText variant="caption">Deck: keccak256 Fisher-Yates over serverSeed:clientSeed:0. Fingerprint: keccak256(serverSeed).</AppText>
         </View>
       )}
     </Sheet>

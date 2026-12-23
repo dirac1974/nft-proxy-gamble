@@ -1,4 +1,5 @@
 import React from "react";
+import { COMMITMENT_COPY, type FairStatus } from "@/services/commitment";
 import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, palette, radius, spacing } from "@/theme";
@@ -7,24 +8,31 @@ import { AppText } from "@/components/ui";
 interface VerificationBadgeProps {
   passed: boolean;
   testID?: string;
+  status?: FairStatus;
 }
 
-export function VerificationBadge({ passed, testID = "verification-badge" }: VerificationBadgeProps) {
-  const color = passed ? palette.emerald : palette.danger;
+export function VerificationBadge({ passed, testID = "verification-badge", status }: VerificationBadgeProps) {
+  const unchecked = status === "unchecked";
+  const color = unchecked ? palette.warn : passed ? palette.emerald : palette.danger;
+  const title = unchecked ? "Commitment not checked" : passed ? "Verified fair" : "Verification failed";
   return (
     <View
       style={[styles.wrap, passed ? styles.pass : styles.fail]}
       testID={testID}
       accessible
       accessibilityRole="summary"
-      accessibilityLabel={passed ? "Verified fair" : "Verification failed"}
+      accessibilityLabel={title}
     >
       <View style={[styles.ring, { borderColor: color }]}>
         <Ionicons name={passed ? "shield-checkmark" : "shield-outline"} size={36} color={color} />
       </View>
-      <AppText style={[styles.title, { color }]}>{passed ? "Verified fair" : "Verification failed"}</AppText>
+      <AppText style={[styles.title, { color }]}>{title}</AppText>
       <AppText variant="bodySmall" align="center">
-        {passed ? "This hand matches the deck the server committed to." : "This hand does not match the committed deck."}
+        {unchecked
+          ? COMMITMENT_COPY.unchecked
+          : passed
+            ? "The cards and the payout match the deck the server committed to before the deal."
+            : "The cards, the payout or the seed fingerprint did not match."}
       </AppText>
     </View>
   );

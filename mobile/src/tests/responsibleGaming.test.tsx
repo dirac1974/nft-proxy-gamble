@@ -7,7 +7,6 @@ jest.mock("react-native-reanimated", () => require("react-native-reanimated/mock
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }));
 jest.mock("expo-blur", () => ({ BlurView: () => null }));
 jest.mock("@/services/soundService", () => ({ playSound: jest.fn(() => Promise.resolve()) }));
-jest.mock("@/services/iapService", () => ({ purchaseProduct: jest.fn(() => Promise.resolve()) }));
 const mockAuth = { isAuthenticated: true, jwtToken: "jwt", disconnect: jest.fn() };
 jest.mock("@/stores/walletStore", () => {
   const hook = (sel?: (s: unknown) => unknown) => (sel ? sel(mockAuth) : mockAuth);
@@ -23,7 +22,8 @@ import { router } from "expo-router";
 import { rgApi, type RgStatus } from "@/services/api";
 import * as realApi from "@/services/api";
 import { ResponsibleGamingSection, pendingNote } from "@/components/shell/ResponsibleGamingSection";
-import { IAPSheet } from "@/components/IAPSheet";
+import { PurchaseSheet } from "@/components/demo/PurchaseSheet";
+import { useDemoStore } from "@/stores/demoStore";
 import { rgBlockFromError, rgMessage, rgTitle } from "@/components/shell/RgBlockNotice";
 
 const rg = rgApi as jest.Mocked<typeof rgApi>;
@@ -191,44 +191,50 @@ describe("ResponsibleGamingSection", () => {
   });
 });
 
-describe("IAPSheet deposit limit", () => {
+describe("PurchaseSheet deposit limit", () => {
+  beforeEach(() => {
+    useDemoStore.setState({
+      config: { packs: [500, 1000, 2500, 5000].map((coins) => ({ id: `demo-${coins}`, coins })) } as never,
+    });
+  });
+
   it("shows usage, disables packs over the remaining limit with an explanation, and links to limits", async () => {
     rg.get.mockResolvedValue(
       status({
-        limits: { dailyDepositLimitCoins: 650, dailyLossLimitCoins: null },
+        limits: { dailyDepositLimitCoins: 1200, dailyLossLimitCoins: null },
         today: { depositsCoins: 500, netLossCoins: 0, resetsAt: "2026-10-13T00:00:00.000Z" },
       }),
     );
     const onClose = jest.fn();
-    wrap(<IAPSheet visible onClose={onClose} />);
-    expect(await screen.findByText(/Daily deposit limit: 500 of 650 used/)).toBeTruthy();
+    wrap(<PurchaseSheet visible onClose={onClose} />);
+    expect(await screen.findByText(/Daily deposit limit: 500 of 1,200 used/)).toBeTruthy();
 
-    const small = screen.getByTestId("coin-pack-100");
-    const big = screen.getByTestId("coin-pack-550");
+    const small = screen.getByTestId("coin-pack-500");
+    const big = screen.getByTestId("coin-pack-1000");
     expect(small.props.accessibilityState.disabled).toBe(false);
     expect(big.props.accessibilityState.disabled).toBe(true);
-    expect(screen.getByTestId("coin-pack-note-550")).toBeTruthy();
-    expect(screen.getAllByText(/Over today's limit — 150 coins left today/)).toHaveLength(2); // 550 + 1200
-    expect(screen.queryByTestId("coin-pack-note-100")).toBeNull();
+    expect(screen.getByTestId("coin-pack-note-1000")).toBeTruthy();
+    expect(screen.getAllByText(/Over today's limit: 700 coins left/)).toHaveLength(3); // 1000, 2500, 5000
+    expect(screen.queryByTestId("coin-pack-note-500")).toBeNull();
 
-    fireEvent.press(screen.getByTestId("iap-set-limits"));
+    fireEvent.press(screen.getByTestId("buy-set-limits"));
     expect(onClose).toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith("/profile");
   });
 
   it("no limit → no usage banner and all packs enabled", async () => {
     rg.get.mockResolvedValue(status());
-    wrap(<IAPSheet visible onClose={jest.fn()} />);
+    wrap(<PurchaseSheet visible onClose={jest.fn()} />);
     await waitFor(() => expect(rg.get).toHaveBeenCalled());
-    expect(screen.queryByTestId("iap-deposit-limit")).toBeNull();
-    expect(screen.getByTestId("coin-pack-1200").props.accessibilityState.disabled).toBe(false);
+    expect(screen.queryByTestId("buy-deposit-limit")).toBeNull();
+    expect(screen.getByTestId("coin-pack-5000").props.accessibilityState.disabled).toBe(false);
   });
 
   it("pauses purchases during a break", async () => {
     rg.get.mockResolvedValue(status({ coolOffUntil: "2026-10-15T15:30:00.000Z" }));
-    wrap(<IAPSheet visible onClose={jest.fn()} />);
-    expect(await screen.findByTestId("iap-rg-paused")).toBeTruthy();
+    wrap(<PurchaseSheet visible onClose={jest.fn()} />);
+    expect(await screen.findByTestId("buy-rg-paused")).toBeTruthy();
     expect(screen.getByText(/taking a break until/)).toBeTruthy();
-    expect(screen.getByTestId("coin-pack-100").props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByTestId("coin-pack-500").props.accessibilityState.disabled).toBe(true);
   });
 });

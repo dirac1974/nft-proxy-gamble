@@ -115,7 +115,7 @@ export function roundVoice(r: BlackjackRound): RoundVoice {
 export function humanError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err ?? "");
   const m = msg.toLowerCase();
-  if (m.includes("session expired")) return "Your session expired. Please reconnect your wallet.";
+  if (m.includes("session expired")) return "Your session expired. Please sign in again.";
   if (m.includes("network request failed") || m.includes("failed to fetch") || m.includes("timeout"))
     return "We couldn't reach the table. Check your connection and try again.";
   if (m.includes("balance") || m.includes("insufficient"))
@@ -123,7 +123,7 @@ export function humanError(err: unknown): string {
   if (m.includes("too small to insure")) return "This bet is too small to insure.";
   if (m.includes("atomically") || m.includes("not in active state"))
     return "The table was busy. Please try that again.";
-  if (m.includes("signature")) return "We couldn't confirm your balance. Please reconnect your wallet.";
+  if (m.includes("signature")) return "We couldn't confirm your balance. Please sign in again.";
   return "Something went wrong. Please try again.";
 }
 

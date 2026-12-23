@@ -58,6 +58,7 @@ export interface KenoVerificationResult {
   seedHashMatches: boolean;
   drawMatches: boolean;
   expectedDrawn: number[];
+  payoutMatches?: boolean;
 }
 
 export function verifyKenoDraw(
@@ -76,5 +77,5 @@ export function verifyKenoDraw(
 }
 
 export function isKenoVerified(v: KenoVerificationResult | null | undefined): boolean {
-  return !!v && v.seedHashMatches && v.drawMatches;
+  return !!v && v.seedHashMatches && v.drawMatches && v.payoutMatches !== false;
 }

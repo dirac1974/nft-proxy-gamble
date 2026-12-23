@@ -1,5 +1,6 @@
 import { createHmac, createPrivateKey, createPublicKey, sign } from "crypto";
-import { verifyAndExtractBalance, type SignedBalanceResponse } from "@/services/balanceVerification";
+import { balancePayload, verifyAndExtractBalance, type SignedBalanceResponse } from "@/services/balanceVerification";
+import { useDemoStore } from "@/stores/demoStore";
 
 jest.mock("@/stores/walletStore", () => ({
   useWalletStore: { getState: () => ({ userId: "user_abc123" }) },
@@ -17,7 +18,6 @@ const privateKey = createPrivateKey({
 const PUBKEY_HEX = (createPublicKey(privateKey).export({ format: "der", type: "spki" }) as Buffer).subarray(12).toString("hex");
 const LEGACY_HMAC_KEY = createHmac("sha256", JWT_SECRET).update("nfpg_balance_v1").digest();
 
-const env = process.env as Record<string, string | undefined>;
 const now = () => Math.floor(Date.now() / 1000);
 
 function signed(coinBalance: number, opts: { userId?: string; ts?: number } = {}): SignedBalanceResponse {
@@ -32,16 +32,9 @@ function hmacSigned(coinBalance: number): SignedBalanceResponse {
   return { coinBalance, balanceSig, sigTimestamp: ts };
 }
 
-const ORIGINAL_NODE_ENV = env.NODE_ENV;
-beforeEach(() => {
-  env.EXPO_PUBLIC_BALANCE_VERIFY_PUBKEY = PUBKEY_HEX;
-  delete env.EXPO_PUBLIC_BALANCE_VERIFY_KEY;
-  env.NODE_ENV = "test";
-});
-afterAll(() => {
-  env.NODE_ENV = ORIGINAL_NODE_ENV;
-  delete env.EXPO_PUBLIC_BALANCE_VERIFY_PUBKEY;
-});
+const setKey = (balancePublicKey: string | null) =>
+  useDemoStore.setState({ config: balancePublicKey ? ({ balancePublicKey } as never) : null });
+beforeEach(() => setKey(PUBKEY_HEX));
 
 describe("verifyAndExtractBalance — ed25519 (H2)", () => {
   it("accepts a valid server signature", () => {
@@ -49,7 +42,7 @@ describe("verifyAndExtractBalance — ed25519 (H2)", () => {
   });
 
   it("accepts a signature without sigAlg (field is optional) and an upper-case pubkey", () => {
-    env.EXPO_PUBLIC_BALANCE_VERIFY_PUBKEY = PUBKEY_HEX.toUpperCase();
+    setKey(PUBKEY_HEX.toUpperCase());
     const { sigAlg: _a, ...rest } = signed(42);
     expect(verifyAndExtractBalance(rest)).toBe(42);
   });
@@ -77,37 +70,17 @@ describe("verifyAndExtractBalance — ed25519 (H2)", () => {
     expect(verifyAndExtractBalance(signed(500, { ts: now() - 61 }))).toBeNull();
   });
 
-  it("rejects HMAC signatures once a pubkey is configured (no downgrade)", () => {
-    env.EXPO_PUBLIC_BALANCE_VERIFY_KEY = LEGACY_HMAC_KEY.toString("hex");
+  it("rejects HMAC signatures (no downgrade)", () => {
     expect(verifyAndExtractBalance(hmacSigned(500))).toBeNull();
     expect(verifyAndExtractBalance({ ...signed(500), sigAlg: "hmac-sha256" })).toBeNull();
   });
 
-  it("works in production with the pubkey", () => {
-    env.NODE_ENV = "production";
-    expect(verifyAndExtractBalance(signed(77))).toBe(77);
-  });
-});
-
-describe("verifyAndExtractBalance — legacy HMAC transition", () => {
-  beforeEach(() => {
-    delete env.EXPO_PUBLIC_BALANCE_VERIFY_PUBKEY;
-    env.EXPO_PUBLIC_BALANCE_VERIFY_KEY = LEGACY_HMAC_KEY.toString("hex");
-  });
-
-  it("accepts HMAC outside production when only the legacy key exists", () => {
-    env.NODE_ENV = "development";
-    expect(verifyAndExtractBalance(hmacSigned(300))).toBe(300);
-  });
-
-  it("refuses HMAC in production even if the legacy key is bundled", () => {
-    env.NODE_ENV = "production";
-    expect(verifyAndExtractBalance(hmacSigned(300))).toBeNull();
-  });
-
-  it("production with no keys at all returns null", () => {
-    delete env.EXPO_PUBLIC_BALANCE_VERIFY_KEY;
-    env.NODE_ENV = "production";
+  it("fails closed when the server has published no key", () => {
+    setKey(null);
     expect(verifyAndExtractBalance(signed(1))).toBeNull();
+  });
+
+  it("signs userId:coinBalance:timestamp", () => {
+    expect(balancePayload("user_abc123", 300, 1700000000)).toBe("user_abc123:300:1700000000");
   });
 });

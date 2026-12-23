@@ -1,4 +1,5 @@
 import React, { memo } from "react";
+import { useSvgId } from "@/components/ui/svgId";
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Line, Path, RadialGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
 import { fonts } from "@/theme";
 import type { SlotSymbolId } from "./slotMath";
@@ -14,7 +15,7 @@ import { C, CIRCLE_D, GlowRings, goldStops, RoundelPlaque, Sheen, f, polar, scal
 const MANE_OUT = scallopPath(50, 52, 41.5, 16, 6.4, -Math.PI / 2);
 const MANE_IN = scallopPath(50, 53, 31.5, 13, 4.6, -Math.PI / 2 + 0.2);
 function Lion() {
-  const id = "ln";
+  const id = useSvgId("ln");
   return (
     <>
       <RoundelPlaque id={id} field={[C.rubyL, C.ruby, C.rubyD]} />
@@ -68,7 +69,7 @@ function Lion() {
 
 // ── CRANE — red-crowned crane in flight over a jade disc ─────────────────────
 function Crane() {
-  const id = "cr";
+  const id = useSvgId("cr");
   const wingL = "M47 54 C37 42 22 30 3 18 C8 28 10 33 9 38 C15 38 18 42 17 46 C24 46 28 50 27 54 C34 54 39 58 44 62 Z";
   const wingR = "M53 54 C63 42 78 30 97 18 C92 28 90 33 91 38 C85 38 82 42 83 46 C76 46 72 50 73 54 C66 54 61 58 56 62 Z";
   return (
@@ -106,7 +107,7 @@ function Crane() {
 
 // ── LANTERN — red silk lantern, glowing ──────────────────────────────────────
 function Lantern() {
-  const id = "lt";
+  const id = useSvgId("lt");
   return (
     <>
       <RoundelPlaque id={id} field={[C.indigoL, C.indigo, C.indigoD]} />
@@ -143,7 +144,7 @@ const PETAL = (len: number, w: number) => `M50 74 C${50 - w} ${74 - len * 0.28} 
 const BACK_PETAL = PETAL(42, 10);
 const FRONT_PETAL = PETAL(33, 9.5);
 function Lotus() {
-  const id = "lo";
+  const id = useSvgId("lo");
   return (
     <>
       <RoundelPlaque id={id} field={["#3E8C9A", "#174652", "#0A222A"]} />
@@ -180,7 +181,7 @@ const BLOOM = scallopPath(52, 52, 10.5, 9, 5, 0.3);
 const BLOOM_IN = scallopPath(52, 52, 6.2, 7, 3.3, 0);
 const BUD = scallopPath(31, 61, 6, 7, 3, 0.5);
 function PeonyFan() {
-  const id = "pf";
+  const id = useSvgId("pf");
   return (
     <>
       <RoundelPlaque id={id} field={["#A63446", "#5E1020", "#2C060D"]} />
@@ -216,7 +217,7 @@ function PeonyFan() {
 
 // ── WILD — festival paifang gate on a gold plaque + WILD wordmark ────────────
 function Wild() {
-  const id = "wd";
+  const id = useSvgId("wd");
   return (
     <>
       <Defs>
@@ -273,7 +274,7 @@ function Wild() {
 
 // ── SCAT — moon gong in a lacquered frame ────────────────────────────────────
 function MoonGong() {
-  const id = "sc";
+  const id = useSvgId("sc");
   return (
     <>
       <Defs>

@@ -10,7 +10,7 @@ import { useUiStore } from "@/stores/uiStore";
 import { newIdempotencyKey, nftApi, walletApi, type Voucher } from "@/services/api";
 import { useSessionStore } from "@/components/shell/sessionStore";
 import { playSound } from "@/services/soundService";
-import { BRAND, coinsToUsd, formatCoins } from "@/config/brand";
+import { DEMO_NOTICE, formatCredits, formatCoins } from "@/config/brand";
 import { fonts, palette, radius, spacing } from "@/theme";
 
 // Backend: POST /wallet/cashout takes { coinsToCashout, idempotencyKey? } with
@@ -19,7 +19,7 @@ import { fonts, palette, radius, spacing } from "@/theme";
 // re-tapping Confirm after a network error replays the original cash-out
 // instead of creating a second one.
 export const MIN_CASHOUT = 100;
-const MAX_CASHOUT = 100_000; // NFTProxyVoucher.MAX_COIN_BALANCE
+const MAX_CASHOUT = 100_000; // DemoPlayVoucher.MAX_COIN_BALANCE
 const STEP = 100;
 
 interface CashOutSheetProps {
@@ -30,12 +30,15 @@ interface CashOutSheetProps {
 function friendlyCashOutError(raw: string): string {
   const msg = raw.toLowerCase();
   if (msg.includes("daily cashout limit")) return "You've reached today's cash-out limit. You can cash out again tomorrow.";
+  if (msg.includes("round in progress")) return "Finish the game you have open, then cash out.";
+  if (msg.includes("could not be reconciled")) return "The play record didn't add up, so nothing was cashed out. Your coins are unchanged.";
   if (msg.includes("insufficient")) return "Your balance changed. Check the amount and try again.";
   if (msg.includes("age confirmation")) return "Please finish confirming your age, then try again.";
   if (msg.includes("not available in your region") || msg.includes("jurisdiction") || msg.includes("region")) {
     return "Cash-outs aren't available in your region.";
   }
-  if (msg.includes("session expired")) return "Your session expired. Reconnect your wallet and try again.";
+  if (msg.includes("session expired")) return "Your session expired. Sign in again and retry.";
+  if (msg.includes("compliance") || msg.includes("licence")) return "Complete the licence checks, then confirm again.";
   return "Cash-out didn't go through. Please try again.";
 }
 
@@ -125,8 +128,8 @@ export function CashOutSheet({ visible, onClose }: CashOutSheetProps) {
           </AppText>
           <AppText variant="body" tone="dim" align="center" testID="cashout-success-copy">
             {minted
-              ? `Your ${coinsToUsd(cashed)} voucher is ready. Turn it into USDC from Wallet whenever you like.`
-              : `Your ${coinsToUsd(cashed)} voucher is being created — usually under a minute. It'll appear in Wallet.`}
+              ? `Your ${formatCredits(cashed)} voucher is in your demo wallet. Redeem it or send it from Wallet.`
+              : `Your ${formatCredits(cashed)} voucher is being minted. It will appear in Wallet shortly.`}
           </AppText>
         </View>
         <Button label="View in Wallet" onPress={viewInWallet} fullWidth testID="cashout-view-wallet" />
@@ -139,9 +142,9 @@ export function CashOutSheet({ visible, onClose }: CashOutSheetProps) {
     <Sheet visible={visible} onClose={onClose} dismissable={!busy} title="Cash out" testID="cashout-sheet">
       {!isAuthenticated ? (
         <View style={styles.below}>
-          <AppText variant="body">Connect your wallet to cash out your coins.</AppText>
+          <AppText variant="body">Sign in with your demo wallet to cash out your coins.</AppText>
           <Button
-            label="Connect wallet"
+            label="Demo wallet"
             onPress={() => useUiStore.getState().openConnect()}
             fullWidth
             style={styles.belowBtn}
@@ -150,7 +153,7 @@ export function CashOutSheet({ visible, onClose }: CashOutSheetProps) {
       ) : !canCashOut ? (
         <View style={styles.below}>
           <AppText variant="body">
-            You need at least {MIN_CASHOUT} coins ({coinsToUsd(MIN_CASHOUT)}) to cash out.
+            You need at least {MIN_CASHOUT} coins ({formatCredits(MIN_CASHOUT)}) to cash out.
           </AppText>
           <AppText variant="bodySmall">You have {formatCoins(balance)} coins right now.</AppText>
           <Button label="Got it" variant="secondary" onPress={onClose} fullWidth style={styles.belowBtn} />
@@ -219,16 +222,24 @@ export function CashOutSheet({ visible, onClose }: CashOutSheetProps) {
             </View>
           </View>
 
-          <View style={styles.summary}>
-            <AppText variant="bodyStrong" align="center">
-              You'll get {coinsToUsd(clamped)} USDC as a voucher
-            </AppText>
-            <AppText variant="bodySmall" align="center">
-              {BRAND.coinsPerUsd} coins = $1. Balance after: {formatCoins(Math.floor(balance) - clamped)} coins.
-            </AppText>
-            <AppText variant="caption" align="center">
-              The voucher appears in Wallet. Turn it into USDC whenever you like.
-            </AppText>
+          <View style={styles.summary} testID="cashout-path">
+            <AppText variant="overline">What happens, start to finish</AppText>
+            {[
+              `${formatCoins(clamped)} coins leave your balance (${formatCoins(Math.floor(balance) - clamped)} remain).`,
+              "This casino mints a voucher to your demo wallet, with a record of your play since your last cash-out.",
+              "You can keep it or send it to another demo wallet.",
+              `Its holder redeems it with this same casino for ${formatCredits(clamped)} credits, which have no monetary value.`,
+            ].map((line, i) => (
+              <View key={line} style={styles.pathRow}>
+                <AppText variant="caption" tone="gold" style={styles.pathNum}>
+                  {i + 1}
+                </AppText>
+                <AppText variant="bodySmall" style={styles.flex}>
+                  {line}
+                </AppText>
+              </View>
+            ))}
+            <AppText variant="caption">{DEMO_NOTICE}</AppText>
           </View>
 
           {mutation.isError && (
@@ -241,7 +252,7 @@ export function CashOutSheet({ visible, onClose }: CashOutSheetProps) {
           )}
 
           <Button
-            label={`Confirm ${coinsToUsd(clamped)} cash-out`}
+            label={`Cash out ${formatCoins(clamped)} coins`}
             onPress={() => mutation.mutate(clamped)}
             loading={busy}
             fullWidth
@@ -294,7 +305,9 @@ const styles = StyleSheet.create({
   quickActive: { backgroundColor: palette.gold, borderColor: palette.gold },
   quickText: { fontFamily: fonts.bold, fontSize: 12, color: palette.textDim },
   quickTextActive: { color: palette.goldInk },
-  summary: { gap: spacing.xs },
+  summary: { gap: spacing.sm },
+  pathRow: { flexDirection: "row", gap: spacing.sm },
+  pathNum: { width: 14, lineHeight: 19 },
   error: {
     flexDirection: "row",
     alignItems: "center",

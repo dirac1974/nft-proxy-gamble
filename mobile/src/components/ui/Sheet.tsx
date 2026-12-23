@@ -5,6 +5,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { palette, radius, spacing } from "@/theme";
 import { AppText } from "./AppText";
+import { ModalRibbon } from "@/components/demo/DemoRibbon";
+import { useLayout } from "@/components/layout/useLayout";
 
 interface SheetProps {
   visible: boolean;
@@ -31,15 +33,17 @@ export function Sheet({
   testID,
 }: SheetProps) {
   const insets = useSafeAreaInsets();
+  // Phones get a bottom sheet; tablets and desktops a centred dialog.
+  const { isWide } = useLayout();
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={isWide ? "fade" : "slide"}
       statusBarTranslucent
       onRequestClose={dismissable ? onClose : undefined}
     >
-      <View style={styles.root} testID={testID}>
+      <View style={[styles.root, isWide && styles.rootWide]} testID={testID}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={dismissable ? onClose : undefined}
@@ -48,8 +52,8 @@ export function Sheet({
           <BlurView intensity={25} tint="dark" style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, styles.scrim]} />
         </Pressable>
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
-          <View style={styles.grabber} />
+        <View style={[styles.sheet, isWide && styles.dialog, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+          {!isWide && <View style={styles.grabber} />}
           {(title || dismissable) && (
             <View style={styles.header}>
               <View style={styles.flex}>
@@ -88,6 +92,7 @@ export function Sheet({
           )}
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </View>
+        <ModalRibbon />
       </View>
     </Modal>
   );
@@ -95,6 +100,8 @@ export function Sheet({
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: "flex-end" },
+  rootWide: { justifyContent: "center", alignItems: "center", padding: spacing.lg },
+  dialog: { width: "100%", maxWidth: 520, borderRadius: radius.xl, borderWidth: 1, maxHeight: "92%" },
   scrim: { backgroundColor: "rgba(4,6,10,0.55)" },
   sheet: {
     backgroundColor: palette.bgRaised,

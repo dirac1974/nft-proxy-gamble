@@ -10,6 +10,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { ModalRibbon } from "@/components/demo/DemoRibbon";
 import { fonts, motion, palette, shadows, spacing } from "@/theme";
 import { AppText, CoinIcon, haptic, useRollingNumber } from "@/components/ui";
 import { formatCoins } from "@/config/brand";
@@ -97,6 +98,7 @@ export function WinOverlay({ visible, tier, title, amount, onDismiss, silent = f
   const big = tier === "big";
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onDismiss} statusBarTranslucent>
+      <ModalRibbon />
       <Pressable style={[styles.backdrop, big && styles.backdropBig]} onPress={onDismiss} accessibilityLabel="Dismiss">
         {big && Array.from({ length: 28 }, (_, i) => <FallingCoin key={i} index={i} />)}
         <Animated.View

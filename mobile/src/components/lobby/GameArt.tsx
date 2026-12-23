@@ -1,4 +1,5 @@
 import { KenoTileArt } from "@/components/keno";
+import { useSvgId } from "@/components/ui/svgId";
 import { SlotTileArt } from "@/components/slot";
 import React from "react";
 import { StyleSheet, View } from "react-native";
@@ -78,23 +79,24 @@ function segment(cx: number, cy: number, rOuter: number, rInner: number, a0: num
 }
 
 function RouletteWheel({ size }: { size: number }) {
+  const uid = useSvgId();
   const step = 360 / WHEEL.length;
   const [ballX, ballY] = polar(50, 50, 37.5, step * 5.5);
   return (
     <View style={[styles.box, { width: size, height: size }]} pointerEvents="none">
       <Svg width={size * 0.9} height={size * 0.9} viewBox="0 0 100 100">
         <Defs>
-          <RadialGradient id="hub" cx="50%" cy="45%" r="50%">
+          <RadialGradient id={`${uid}hub`} cx="50%" cy="45%" r="50%">
             <Stop offset="0" stopColor={palette.goldLight} />
             <Stop offset="0.6" stopColor={palette.gold} />
             <Stop offset="1" stopColor={palette.goldDeep} />
           </RadialGradient>
-          <RadialGradient id="bowl" cx="50%" cy="50%" r="50%">
+          <RadialGradient id={`${uid}bowl`} cx="50%" cy="50%" r="50%">
             <Stop offset="0.6" stopColor="#3A2412" />
             <Stop offset="1" stopColor="#1C1009" />
           </RadialGradient>
         </Defs>
-        <Circle cx={50} cy={50} r={49} fill="url(#bowl)" stroke={palette.goldDeep} strokeWidth={1.5} />
+        <Circle cx={50} cy={50} r={49} fill={`url(#${uid}bowl)`} stroke={palette.goldDeep} strokeWidth={1.5} />
         <G>
           {WHEEL.map((n, i) => (
             <Path
@@ -111,7 +113,7 @@ function RouletteWheel({ size }: { size: number }) {
           const [x, y] = polar(50, 50, 19, deg + 45);
           return <Path key={deg} d={`M50 50 L${x} ${y}`} stroke={palette.gold} strokeWidth={2.2} strokeLinecap="round" />;
         })}
-        <Circle cx={50} cy={50} r={8} fill="url(#hub)" />
+        <Circle cx={50} cy={50} r={8} fill={`url(#${uid}hub)`} />
         <Circle cx={ballX} cy={ballY} r={2.6} fill={palette.ivory} stroke="rgba(0,0,0,0.35)" strokeWidth={0.4} />
       </Svg>
     </View>

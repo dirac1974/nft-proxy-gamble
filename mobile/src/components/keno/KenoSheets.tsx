@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { COMMITMENT_COPY, fairStatus, type Commitment } from "@/services/commitment";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, palette, radius, spacing } from "@/theme";
@@ -35,7 +36,7 @@ export interface KenoRound {
   serverSeedHash: string;
   clientSeed: string;
   nonce: number;
-  verification: KenoVerificationResult;
+  verification: KenoVerificationResult & { commitment?: Commitment };
 }
 
 // ---------------------------------------------------------------------------
@@ -108,7 +109,7 @@ export function RulesSheet({ visible, onClose, mode, speed, onSpeed, reduceMotio
         </View>
         <AppText variant="caption">
           Return to player {RTP_RANGE} depending on spots. Bets {BET_LEVELS.join(" / ")} coins per card. Max win{" "}
-          {formatCoins(MAX_WIN)} coins per game.
+          {formatCoins(MAX_WIN)} coins per card.
         </AppText>
       </View>
 
@@ -229,18 +230,22 @@ interface FairnessSheetProps {
 }
 
 export function FairnessSheet({ visible, onClose, round, nextCommitHash }: FairnessSheetProps) {
-  const ok = isKenoVerified(round?.verification);
+  const status = round ? fairStatus(isKenoVerified(round.verification), round.verification.commitment ?? "unchecked") : null;
+  const ok = status === "verified";
+  const unchecked = status === "unchecked";
   return (
     <Sheet visible={visible} onClose={onClose} title="Fair draw check" subtitle="Every draw is checked on your device" testID="keno-fair-sheet">
       {round ? (
         <Surface border={ok ? "gold" : "hairline"} style={styles.verdict}>
-          <Ionicons name={ok ? "shield-checkmark" : "warning"} size={28} color={ok ? palette.emerald : palette.danger} />
+          <Ionicons name={ok ? "shield-checkmark" : unchecked ? "help-circle" : "warning"} size={28} color={ok ? palette.emerald : unchecked ? palette.warn : palette.danger} />
           <View style={styles.flex}>
-            <AppText variant="heading3">{ok ? "This draw was fair" : "Verification failed"}</AppText>
+            <AppText variant="heading3">{ok ? "This draw was fair" : unchecked ? "Commitment not checked" : "Verification failed"}</AppText>
             <AppText variant="bodySmall">
               {ok
-                ? "The revealed seed matches the fingerprint shown before you played, and your phone re-drew the same 20 numbers in the same order."
-                : "Your phone could not reproduce this draw from the revealed seed. Please don't trust this draw and contact support."}
+                ? "The revealed seed matches the fingerprint published before you played, and your device re-drew the same 20 numbers and the same payout."
+                : unchecked
+                  ? COMMITMENT_COPY.unchecked
+                  : "The draw, the payout or the seed fingerprint did not match. Do not trust this draw."}
             </AppText>
           </View>
         </Surface>
@@ -299,7 +304,8 @@ export function HistorySheet({ visible, onClose, rounds }: HistorySheetProps) {
       ) : (
         rounds.map((r) => {
           const { kind, text } = resultCopy(r.totalReturn, r.totalWagered);
-          const ok = isKenoVerified(r.verification);
+          const status = fairStatus(isKenoVerified(r.verification), r.verification.commitment ?? "unchecked");
+          const ok = status === "verified";
           const expanded = open === r.id;
           return (
             <Pressable
@@ -308,13 +314,13 @@ export function HistorySheet({ visible, onClose, rounds }: HistorySheetProps) {
               style={styles.histRow}
               accessibilityRole="button"
               accessibilityState={{ expanded }}
-              accessibilityLabel={`${new Date(r.at).toLocaleTimeString()}. ${text}. ${ok ? "Verified fair" : "Not verified"}`}
+              accessibilityLabel={`${new Date(r.at).toLocaleTimeString()}. ${text}. ${ok ? "Verified fair" : status === "unchecked" ? "Commitment not checked" : "Verification failed"}`}
             >
               <View style={styles.histHead}>
                 <AppText style={[styles.histMain, kind === "win" && { color: palette.gold }]} numberOfLines={1}>
                   {text}
                 </AppText>
-                <Badge label={ok ? "Fair" : "Check"} tone={ok ? "success" : "danger"} icon={ok ? "shield-checkmark" : "warning"} />
+                <Badge label={ok ? "Fair" : status === "unchecked" ? "Not checked" : "Failed"} tone={ok ? "success" : status === "unchecked" ? "neutral" : "danger"} icon={ok ? "shield-checkmark" : "warning"} />
               </View>
               {r.cards.map((c) => (
                 <AppText key={c.cardIndex} variant="caption">

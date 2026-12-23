@@ -1,5 +1,6 @@
-import { request, extractVerifiedBalance } from "./api";
+import { committed, request, extractVerifiedBalance } from "./api";
 import type { SignedBalanceResponse } from "./balanceVerification";
+import { expecting } from "./commitment";
 import { withClientSeed } from "./clientSeed";
 import {
   BET_LEVELS,
@@ -229,14 +230,14 @@ export function normalizePaytable(raw: Raw): SlotPaytable {
 
 export const slotApi = {
   startSession: async (clientSeed?: string): Promise<SlotSession> =>
-    withClientSeed("Slots", clientSeed, async (seed) =>
+    committed((expected) => withClientSeed("Slots", clientSeed, async (seed) =>
       normalizeSession(
         await request<Raw>("/slots/start-session", {
           method: "POST",
-          body: JSON.stringify({ clientSeed: seed }),
+          body: JSON.stringify({ clientSeed: seed, ...expecting(expected) }),
         }),
       ),
-    ),
+    )),
 
   spin: async (sessionId: string, betLevel: number): Promise<SlotSpinResult> => {
     const resp = await request<SignedBalanceResponse & Raw>("/slots/spin", {

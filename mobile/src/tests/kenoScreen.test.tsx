@@ -3,6 +3,8 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+let mockCommitment = "checked";
+jest.mock("@/services/commitment", () => ({ ...jest.requireActual("@/services/commitment"), commitmentFor: () => mockCommitment }));
 jest.mock("react-native-reanimated", () => require("react-native-reanimated/mock"));
 const params: { mode?: string } = {};
 jest.mock("expo-router", () => ({
@@ -61,7 +63,7 @@ describe("Keno screen", () => {
     auth.isAuthenticated = false;
     const { getByTestId, getByText, unmount, qc } = renderScreen();
     expect(getByTestId("keno-locked")).toBeTruthy();
-    expect(getByText("Connect to play")).toBeTruthy();
+    expect(getByText("Sign in to play")).toBeTruthy();
     expect(getByTestId("keno-connect")).toBeTruthy();
     unmount();
     qc.clear();
@@ -133,7 +135,7 @@ describe("Keno screen", () => {
     expect(kenoApi.play).toHaveBeenCalledWith("k1", [{ spots: [1, 2, 15, 51], bet: 20 }]);
     expect(await findByText("Bet returned", {}, { timeout: 3000 })).toBeTruthy();
     expect(getByText("Catch 2 of 4 · pays 20")).toBeTruthy();
-    expect(getByText("Fairness verified")).toBeTruthy();
+    expect(getByText("Fairness verified")).toBeTruthy(); // commitment "checked", see mock above
     expect(getByTestId("keno-cell-51").props.accessibilityLabel).toBe("51, marked, drawn, hit");
     expect(getByTestId("keno-cell-17").props.accessibilityLabel).toBe("17, drawn");
     unmount();

@@ -13,6 +13,8 @@ interface ScreenProps {
   header?: React.ReactNode;
   footer?: React.ReactNode;
   testID?: string;
+  /** Centres header and content in a column; the background still fills the window. */
+  maxWidth?: number;
 }
 
 export function Screen({
@@ -24,6 +26,7 @@ export function Screen({
   header,
   footer,
   testID,
+  maxWidth,
 }: ScreenProps) {
   return (
     <View style={styles.root} testID={testID}>
@@ -47,7 +50,7 @@ export function Screen({
           />
         </>
       )}
-      <SafeAreaView style={styles.flex} edges={edges}>
+      <SafeAreaView style={[styles.flex, maxWidth ? [styles.column, { maxWidth }] : null]} edges={edges}>
         {header}
         {scroll ? (
           <ScrollView
@@ -69,6 +72,7 @@ export function Screen({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.bg },
   flex: { flex: 1 },
+  column: { width: "100%", alignSelf: "center" },
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   vignetteTop: { position: "absolute", top: 0, left: 0, right: 0, height: 180 },
   vignetteBottom: { position: "absolute", bottom: 0, left: 0, right: 0, height: 260 },

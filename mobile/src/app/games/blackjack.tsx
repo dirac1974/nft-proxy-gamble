@@ -25,7 +25,8 @@ import { useUiStore } from "@/stores/uiStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { preloadGroup, playSound, playVoice, winSoundFor } from "@/services/soundService";
 import { balanceApi, blackjackApi, type BlackjackActionName, type BlackjackRound } from "@/services/api";
-import { verifyBlackjackDeal, type BlackjackVerificationResult } from "@/services/provablyFair";
+import { verifyBlackjackRound, type ReplayAction } from "@/services/blackjackReplay";
+import { commitmentFor, fairStatus, type FairStatus as CheckStatus } from "@/services/commitment";
 import { formatCoins } from "@/config/brand";
 import {
   BET_CHIPS,
@@ -84,13 +85,13 @@ export default function BlackjackScreen() {
 
   if (!isAuthenticated) {
     return (
-      <Screen variant="felt" header={<BareHeader />}>
+      <Screen maxWidth={TABLE_MAX_W} variant="felt" header={<BareHeader />}>
         <View style={styles.center}>
           <EmptyState
             icon="wallet-outline"
-            title="Connect your wallet to start playing"
-            body="Your coins and every hand you play are tied to your wallet."
-            cta={{ label: "Connect wallet", onPress: openConnect, testID: "bj-connect" }}
+            title="Sign in to start playing"
+            body="Your coins and every hand you play are tied to your demo wallet."
+            cta={{ label: "Demo wallet", onPress: openConnect, testID: "bj-connect" }}
             testID="bj-not-connected"
           />
         </View>
@@ -126,7 +127,7 @@ function BlackjackTable() {
   const [printH, setPrintH] = useState<number | null>(null);
   const bigCard = blackjackCardWidth(tableH, compact);
   const reduceMotion = useSettingsStore((s) => s.reduceMotion);
-  const openIAP = useUiStore((s) => s.openIAP);
+  const openBuy = useUiStore((s) => s.openBuy);
   const { data: balanceData } = useQuery({ queryKey: ["balance"], queryFn: balanceApi.get });
   const balance = balanceData ?? 0;
 
@@ -134,7 +135,7 @@ function BlackjackTable() {
   const [needSession, setNeedSession] = useState(true);
   const [rules, setRules] = useState({ numDecks: 6, dealerHitsSoft17: true });
   const [round, setRound] = useState<BlackjackRound | null>(null);
-  const [verification, setVerification] = useState<BlackjackVerificationResult | null>(null);
+  const [verification, setVerification] = useState<CheckStatus | null>(null);
   const [bet, setBet] = useState(0);
   const [lastBet, setLastBet] = useState(0);
   const [toast, setToast] = useState<ToastState>(null);
@@ -142,7 +143,15 @@ function BlackjackTable() {
   const [fairOpen, setFairOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
 
-  const openingRef = useRef<number[] | null>(null);
+  // What this device asked for, so the whole round can be replayed from the seed.
+
+  const actionsRef = useRef<ReplayAction[]>([]);
+
+  const baseBetRef = useRef(0);
+
+  const rulesRef = useRef(true);
+
+  rulesRef.current = rules.dealerHitsSoft17;
   const roundBetRef = useRef(0);
   const pendingBalanceRef = useRef<number | null>(null);
   const tailTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -237,16 +246,17 @@ function BlackjackTable() {
         pendingBalanceRef.current = r.newBalance;
         setSession(null);
         if (r.serverSeed && r.numDecks) {
-          setVerification(
-            verifyBlackjackDeal(
-              r.serverSeed,
-              r.serverSeedHash,
-              r.clientSeed,
-              r.numDecks,
-              openingRef.current ?? r.hands[0]?.cards ?? [],
-              r.dealer,
-            ),
-          );
+          const v = verifyBlackjackRound({
+            serverSeed: r.serverSeed,
+            serverSeedHash: r.serverSeedHash,
+            clientSeed: r.clientSeed,
+            numDecks: r.numDecks,
+            dealerHitsSoft17: rulesRef.current,
+            baseBet: baseBetRef.current,
+            actions: actionsRef.current,
+            claim: r,
+          });
+          setVerification(fairStatus(v.seedHashMatches && v.cardsMatch && v.payoutMatches, commitmentFor(r.serverSeedHash)));
         }
       } else {
         qc.setQueryData(["balance"], r.newBalance);
@@ -259,7 +269,8 @@ function BlackjackTable() {
   const dealMutation = useMutation({
     mutationFn: (v: { sessionId: string; bet: number }) => blackjackApi.deal(v.sessionId, v.bet),
     onSuccess: (r) => {
-      openingRef.current = r.hands[0]?.cards.slice(0, 2) ?? null;
+      actionsRef.current = [];
+      baseBetRef.current = r.totalWagered;
       onRound(r, 0);
     },
     onError: (e) => {
@@ -269,7 +280,10 @@ function BlackjackTable() {
   const actionMutation = useMutation({
     mutationFn: (v: { sessionId: string; action: BlackjackActionName; prevWagered: number }) =>
       blackjackApi.action(v.sessionId, v.action),
-    onSuccess: (r, v) => onRound(r, v.prevWagered),
+    onSuccess: (r, v) => {
+      actionsRef.current.push(v.action);
+      onRound(r, v.prevWagered);
+    },
     onError: (e) => {
       if (!rg.intercept(e)) showToast(humanError(e));
     },
@@ -277,7 +291,10 @@ function BlackjackTable() {
   const insuranceMutation = useMutation({
     mutationFn: (v: { sessionId: string; take: boolean; prevWagered: number }) =>
       blackjackApi.insurance(v.sessionId, v.take),
-    onSuccess: (r, v) => onRound(r, v.prevWagered),
+    onSuccess: (r, v) => {
+      actionsRef.current.push(v.take ? "insure" : "decline");
+      onRound(r, v.prevWagered);
+    },
     onError: (e) => {
       if (!rg.intercept(e)) showToast(humanError(e));
     },
@@ -300,7 +317,6 @@ function BlackjackTable() {
     if (round && settledShown) {
       setRound(null);
       setVerification(null);
-      openingRef.current = null;
     }
   }, [round, settledShown]);
 
@@ -340,7 +356,6 @@ function BlackjackTable() {
     if (round) {
       setRound(null);
       setVerification(null);
-      openingRef.current = null;
     }
     roundBetRef.current = bet;
     setLastBet(bet);
@@ -358,7 +373,7 @@ function BlackjackTable() {
   };
 
   // ---- Derived view
-  const contentW = screenW - spacing.md * 2;
+  const contentW = Math.min(screenW, TABLE_MAX_W) - spacing.md * 2;
   const dealerCards: FanCard[] = useMemo(() => {
     if (!round) return [];
     return Array.from({ length: shown.dealer }, (_, j) =>
@@ -383,12 +398,7 @@ function BlackjackTable() {
   const extraCost = activeHand?.bet ?? 0;
   const inPlay = round ? round.totalWagered : 0;
 
-  const fairStatus: FairStatus =
-    round?.phase === "settled" && shown.settled
-      ? verification && verification.seedHashMatches && verification.cardsMatch
-        ? "verified"
-        : "failed"
-      : "sealed";
+  const sheetStatus: FairStatus = round?.phase === "settled" && shown.settled ? (verification ?? "failed") : "sealed";
   const fairDetails = round
     ? {
         serverSeedHash: round.serverSeedHash,
@@ -415,7 +425,7 @@ function BlackjackTable() {
   const dealerNatural = !!round && shown.hole && isNatural(round.dealer.slice(0, 2)) && shown.dealer === 2;
 
   return (
-    <Screen
+    <Screen maxWidth={TABLE_MAX_W}
       variant="felt"
       edges={["top", "bottom"]}
       contentStyle={styles.content}
@@ -424,7 +434,7 @@ function BlackjackTable() {
           title="Blackjack"
           subtitle={`${rules.numDecks} decks · ${rules.dealerHitsSoft17 ? "Dealer hits soft 17" : "Dealer stands on 17"}`}
           balance={balance}
-          onAddCoins={openIAP}
+          onAddCoins={openBuy}
           onInfo={() => setRulesOpen(true)}
         />
       }
@@ -468,8 +478,7 @@ function BlackjackTable() {
                 </View>
                 <View style={styles.flex}>
                   <Button
-                    label="Rebet"
-                    sublabel={lastBet > 0 ? formatCoins(lastBet) : undefined}
+                    label={lastBet > 0 ? `Rebet ${formatCoins(lastBet)}` : "Rebet"}
                     variant="secondary"
                     size="sm"
                     fullWidth
@@ -547,7 +556,7 @@ function BlackjackTable() {
             Dealer
           </AppText>
           {fairDetails ? (
-            <FairnessBadge state={fairStatus} onPress={() => setFairOpen(true)} testID="bj-fair" />
+            <FairnessBadge state={sheetStatus} onPress={() => setFairOpen(true)} testID="bj-fair" />
           ) : (
             <FairnessBadge state="pending" />
           )}
@@ -649,7 +658,7 @@ function BlackjackTable() {
 
       </View>
 
-      <FairnessSheet visible={fairOpen} onClose={() => setFairOpen(false)} status={fairStatus} details={fairDetails} />
+      <FairnessSheet visible={fairOpen} onClose={() => setFairOpen(false)} status={sheetStatus} details={fairDetails} />
       <RulesSheet
         visible={rulesOpen}
         onClose={() => setRulesOpen(false)}
@@ -662,6 +671,8 @@ function BlackjackTable() {
     </Screen>
   );
 }
+
+const TABLE_MAX_W = 960;
 
 const styles = StyleSheet.create({
   content: { paddingBottom: 0 },

@@ -5,6 +5,8 @@ import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, palette } from "@/theme";
 import { haptic } from "@/components/ui";
+import { Sidebar } from "@/components/layout/Sidebar";
+import { useLayout } from "@/components/layout/useLayout";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -18,11 +20,15 @@ function TabIcon({ focused, name, color }: { focused: boolean; name: IconName; c
 }
 
 export default function TabsLayout() {
+  const { isDesktop } = useLayout();
   return (
     <Tabs
+      tabBar={isDesktop ? (props) => <Sidebar {...props} /> : undefined}
       screenListeners={{ tabPress: () => haptic("select") }}
       screenOptions={{
         headerShown: false,
+        tabBarPosition: isDesktop ? "left" : "bottom",
+        sceneStyle: { backgroundColor: palette.bg },
         tabBarActiveTintColor: palette.gold,
         tabBarInactiveTintColor: palette.textFaint,
         tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11, marginTop: 2 },
@@ -39,6 +45,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: "Lobby",
+          tabBarButtonTestID: "tab-lobby",
           tabBarIcon: ({ focused, color }) => <TabIcon focused={focused} name="diamond" color={color} />,
         }}
       />
@@ -46,6 +53,7 @@ export default function TabsLayout() {
         name="wallet"
         options={{
           title: "Wallet",
+          tabBarButtonTestID: "tab-wallet",
           tabBarIcon: ({ focused, color }) => <TabIcon focused={focused} name="wallet" color={color} />,
         }}
       />
@@ -53,6 +61,7 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: "Profile",
+          tabBarButtonTestID: "tab-profile",
           tabBarIcon: ({ focused, color }) => <TabIcon focused={focused} name="person-circle" color={color} />,
         }}
       />
@@ -67,6 +76,8 @@ const styles = StyleSheet.create({
     borderTopColor: "rgba(233,196,106,0.25)",
     backgroundColor: "transparent",
     elevation: 0,
+    // The web default (49) cuts the labels off under the icon and dot.
+    ...(Platform.OS === "web" ? { minHeight: 62 } : null),
   },
   // Android BlurView does not blur by default, so the bar is solid there.
   barTint: { backgroundColor: Platform.OS === "ios" ? "rgba(7,9,15,0.78)" : "#07090F" },

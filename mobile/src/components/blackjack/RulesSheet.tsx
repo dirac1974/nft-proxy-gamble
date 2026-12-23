@@ -38,7 +38,8 @@ export function RulesSheet({ visible, onClose, numDecks, dealerHitsSoft17 }: Rul
         ))}
       </View>
       <AppText variant="caption">
-        Odd bets round blackjack winnings down to the nearest coin. A 21 after a split is not a blackjack.
+        Return to player is 99.38% with basic strategy on even bets. Blackjack pays 3 to 2 rounded down to a whole coin,
+        so odd bets return less (97.12% at 1 coin, 98.93% at 5, 99.29% at 25). A 21 after a split is not a blackjack.
       </AppText>
     </Sheet>
   );

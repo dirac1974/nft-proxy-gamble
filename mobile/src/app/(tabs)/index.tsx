@@ -1,24 +1,24 @@
 import React, { useCallback, useEffect } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, router } from "expo-router";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { AppText } from "@/components/ui";
 import { LobbyTopBar } from "@/components/lobby/LobbyTopBar";
 import { FeaturedGameBanner } from "@/components/lobby/FeaturedGameBanner";
 import { GameTile } from "@/components/lobby/GameTile";
 import { GAMES, type GameInfo } from "@/components/lobby/games";
+import { useCompliance } from "@/components/demo/ComplianceSheet";
+import { useLayout, useTabBarPad } from "@/components/layout/useLayout";
 import { useWalletStore } from "@/stores/walletStore";
 import { useGameStore } from "@/stores/gameStore";
 import { useUiStore } from "@/stores/uiStore";
 import { balanceApi } from "@/services/api";
-import { initIAP, teardownIAP } from "@/services/iapService";
-import { BRAND } from "@/config/brand";
-import { palette, spacing } from "@/theme";
+import { BRAND, DEMO_NOTICE } from "@/config/brand";
+import { palette, radius, spacing } from "@/theme";
 
-const FEATURED = GAMES.find((g) => g.id === "slot") ?? GAMES.find((g) => g.id === "blackjack")!;
-const TAB_BAR_BASE = 56;
+const FEATURED = GAMES.find((g) => g.id === "slot")!;
 const SECTIONS = [
   { id: "machines", title: "Machines" },
   { id: "tables", title: "Table games" },
@@ -28,12 +28,14 @@ export default function LobbyScreen() {
   const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
   const coinBalance = useGameStore((s) => s.coinBalance);
   const setBalance = useGameStore((s) => s.setBalance);
-  const openIAP = useUiStore((s) => s.openIAP);
+  const openBuy = useUiStore((s) => s.openBuy);
   const openConnect = useUiStore((s) => s.openConnect);
-  const tabBarHeight = useBottomTabBarHeight();
-  const insets = useSafeAreaInsets();
-  // The tab bar is absolutely positioned; reserve its full height (incl. gesture inset) so the last tile clears it.
-  const bottomPad = Math.max(tabBarHeight, TAB_BAR_BASE + insets.bottom) + spacing.lg;
+  const openCompliance = useUiStore((s) => s.openCompliance);
+  const tabPad = useTabBarPad();
+  const { isDesktop, contentWidth } = useLayout();
+  const columns = contentWidth >= 1040 ? 3 : contentWidth >= 640 ? 2 : 1;
+  const compliance = useCompliance().data;
+  const blocked = isAuthenticated && !!compliance && !(compliance.age && compliance.regionLicensed);
 
   const { data: balanceData, refetch: refetchBalance } = useQuery({
     queryKey: ["balance"],
@@ -53,62 +55,71 @@ export default function LobbyScreen() {
     }, [isAuthenticated, refetchBalance]),
   );
 
-  // Init IAP when user is authenticated; tear down on unmount
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    void initIAP();
-    return () => {
-      teardownIAP();
-    };
-  }, [isAuthenticated]);
-
   const openGame = useCallback(
     (game: GameInfo) => {
-      if (!isAuthenticated) {
-        openConnect();
-        return;
-      }
+      if (!isAuthenticated) return openConnect();
+      if (blocked) return openCompliance();
       router.push(game.route);
     },
-    [isAuthenticated, openConnect],
+    [isAuthenticated, blocked, openConnect, openCompliance],
   );
 
   return (
     <View style={styles.root}>
-      <SafeAreaView edges={["top"]} style={styles.top}>
-        <LobbyTopBar
-          isAuthenticated={isAuthenticated}
-          balance={coinBalance}
-          onAddCoins={openIAP}
-          onConnect={openConnect}
-        />
-      </SafeAreaView>
+      {!isDesktop && (
+        <SafeAreaView edges={["top"]} style={styles.top}>
+          <LobbyTopBar isAuthenticated={isAuthenticated} balance={coinBalance} onAddCoins={openBuy} onConnect={openConnect} />
+        </SafeAreaView>
+      )}
       <ScrollView
         style={styles.flex}
-        contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}
+        contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop, { paddingBottom: tabPad + spacing.lg }]}
         showsVerticalScrollIndicator={false}
         testID="lobby-scroll"
       >
-        <AppText variant="bodySmall" style={styles.tagline}>
-          {BRAND.tagline}
-        </AppText>
+        <View style={styles.headline}>
+          {isDesktop && (
+            <AppText variant="title" accessibilityRole="header">
+              Lobby
+            </AppText>
+          )}
+          <AppText variant="bodySmall">{BRAND.tagline}</AppText>
+          <AppText variant="caption" testID="lobby-notice">
+            {DEMO_NOTICE}
+          </AppText>
+        </View>
+
+        {blocked && (
+          <Pressable onPress={openCompliance} style={styles.gate} accessibilityRole="button" testID="lobby-compliance">
+            <Ionicons name="shield-outline" size={22} color={palette.gold} />
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong">Complete the simulated licence checks</AppText>
+              <AppText variant="bodySmall">Age and a licensed region are needed before you can buy or play.</AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={palette.gold} />
+          </Pressable>
+        )}
 
         <FeaturedGameBanner game={FEATURED} onPress={() => openGame(FEATURED)} />
 
         {SECTIONS.map(({ id, title }) => (
           <View key={id} style={styles.section}>
-            <AppText variant="overline" style={styles.sectionTitle}>
+            <AppText variant="overline" style={styles.sectionTitle} accessibilityRole="header">
               {title}
             </AppText>
-            {GAMES.filter((g) => g.section === id && g.id !== FEATURED.id).map((game) => (
-              <GameTile key={game.id} game={game} onPress={() => openGame(game)} />
-            ))}
+            <View style={styles.grid}>
+              {GAMES.filter((g) => g.section === id && g.id !== FEATURED.id).map((game) => (
+                <View key={game.id} style={columns === 1 ? styles.cellFull : { width: columns === 2 ? "49.3%" : "32.4%" }}>
+                  <GameTile game={game} onPress={() => openGame(game)} />
+                </View>
+              ))}
+            </View>
           </View>
         ))}
 
         {!isAuthenticated && (
-          <AppText variant="caption" align="center" style={styles.hint}>
-            Browse freely. Connect a wallet when you're ready to play.
+          <AppText variant="caption" align="center">
+            Browse freely. Create a demo wallet when you're ready to play.
           </AppText>
         )}
       </ScrollView>
@@ -120,9 +131,21 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.bg },
   top: { backgroundColor: palette.bg, zIndex: 2 },
   flex: { flex: 1 },
-  content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.lg },
-  tagline: { marginBottom: -spacing.sm },
+  content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.lg, width: "100%", maxWidth: 1240, alignSelf: "center" },
+  contentDesktop: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg },
+  headline: { gap: spacing.xs },
+  gate: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.s12,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: "rgba(233,196,106,0.5)",
+    backgroundColor: "rgba(233,196,106,0.08)",
+  },
   section: { gap: spacing.s12 },
   sectionTitle: { marginLeft: spacing.xs },
-  hint: { marginTop: -spacing.sm },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: "1.4%", rowGap: spacing.s12 },
+  cellFull: { width: "100%" },
 });

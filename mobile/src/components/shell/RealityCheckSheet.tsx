@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AppText, Button, Sheet } from "@/components/ui";
-import { coinsToUsd, formatCoins } from "@/config/brand";
+import { formatCredits, formatCoins } from "@/config/brand";
 import { palette, radius, spacing } from "@/theme";
 import { formatDuration } from "./sessionStore";
 
@@ -18,7 +18,7 @@ interface RealityCheckSheetProps {
 export function formatNet(net: number): string {
   if (net === 0) return "Even";
   const sign = net > 0 ? "+" : "−";
-  return `${sign}${formatCoins(Math.abs(net))} coins (${sign}${coinsToUsd(Math.abs(net))})`;
+  return `${sign}${formatCoins(Math.abs(net))} coins (${sign}${formatCredits(Math.abs(net))})`;
 }
 
 export function RealityCheckSheet({ visible, sessionMs, net, onKeepPlaying, onTakeBreak }: RealityCheckSheetProps) {

@@ -1,11 +1,11 @@
 import React, { useState } from "react";
+import { COMMITMENT_COPY } from "@/services/commitment";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { palette, radius, spacing, typography } from "@/theme";
 import { AppText, Sheet } from "@/components/ui";
-import { BRAND } from "@/config/brand";
 
-export type FairStatus = "sealed" | "verified" | "failed";
+export type FairStatus = "sealed" | "verified" | "unchecked" | "failed";
 
 export interface FairDetails {
   serverSeedHash: string;
@@ -37,17 +37,21 @@ export function FairnessSheet({ visible, onClose, status, details }: FairnessShe
   const headline =
     status === "verified"
       ? "This hand was dealt fairly."
-      : status === "failed"
-        ? "We couldn't confirm this hand was fair. Please contact support."
+      : status === "unchecked"
+        ? "Commitment not checked."
+        : status === "failed"
+        ? "This hand failed the fairness check."
         : "This hand's shuffle is sealed.";
   const body =
     status === "verified"
-      ? "Before you bet, the shoe's shuffle was locked with a digital fingerprint. When the hand ended we revealed the key, your phone re-shuffled the shoe itself, and every opening card matched."
-      : status === "failed"
-        ? `Your phone re-shuffled the shoe from the revealed key and the result did not match. Contact ${BRAND.supportEmail} and include the details below.`
-        : "The shuffle was locked with a digital fingerprint before you bet. The key is revealed when the hand ends so your phone can check every opening card.";
-  const icon = status === "verified" ? "shield-checkmark" : status === "failed" ? "alert-circle" : "lock-closed";
-  const color = status === "verified" ? palette.emerald : status === "failed" ? palette.warn : palette.gold;
+      ? "Before you bet, the shoe's shuffle was locked with a digital fingerprint. When the hand ended we revealed the key, your device re-shuffled the shoe, replayed every card including hits, splits and dealer draws, and the payout matched."
+      : status === "unchecked"
+        ? COMMITMENT_COPY.unchecked
+        : status === "failed"
+        ? "Your device replayed the round from the revealed key and something did not match: the cards, the payout, or the fingerprint published beforehand. Keep the details below."
+        : "The shuffle was locked with a digital fingerprint before you bet. The key is revealed when the hand ends so your device can check every card and the payout.";
+  const icon = status === "verified" ? "shield-checkmark" : status === "failed" ? "alert-circle" : status === "unchecked" ? "help-circle" : "lock-closed";
+  const color = status === "verified" ? palette.emerald : status === "failed" || status === "unchecked" ? palette.warn : palette.gold;
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Fair play" testID="bj-fair-sheet">

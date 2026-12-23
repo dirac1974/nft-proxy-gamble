@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { AppText, Button, CoinIcon, useRollingNumber } from "@/components/ui";
-import { coinsToUsd, formatCoins } from "@/config/brand";
+import { formatCredits, formatCoins } from "@/config/brand";
 import { fonts, gradients, palette, radius, shadows, spacing } from "@/theme";
 
 // Mirrors CashOutSheet MIN_CASHOUT (backend /wallet/cashout minimum).
@@ -36,7 +36,7 @@ export function BalanceHero({ balance, onCashOut, onBuy }: BalanceHeroProps) {
           coins
         </AppText>
       </View>
-      <AppText variant="bodySmall">Worth {coinsToUsd(balance)}</AppText>
+      <AppText variant="bodySmall">Cashes out to {formatCredits(balance)} (no monetary value)</AppText>
       {canCashOut ? (
         <View style={styles.actions}>
           <Button label="Cash out" icon="arrow-up-circle" onPress={onCashOut} style={styles.flex} testID="cashout-button" />
@@ -58,7 +58,7 @@ export function BalanceHero({ balance, onCashOut, onBuy }: BalanceHeroProps) {
             />
           </View>
           <AppText variant="caption" align="center" testID="cashout-min-helper">
-            Cash out from {formatCoins(MIN_CASHOUT_COINS)} coins ({coinsToUsd(MIN_CASHOUT_COINS)})
+            Cash out from {formatCoins(MIN_CASHOUT_COINS)} coins ({formatCredits(MIN_CASHOUT_COINS)})
           </AppText>
         </>
       )}

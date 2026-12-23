@@ -2,7 +2,19 @@ import { hmac } from "@noble/hashes/hmac";
 import { sha256 } from "@noble/hashes/sha256";
 import { utf8ToBytes } from "@noble/hashes/utils";
 import { hashServerSeed } from "./provablyFair";
-import { REELS, STRIPS, gridFromStops, type Grid, type SlotSymbolId } from "@/components/slot/slotMath";
+import {
+  MAX_FREE_SPINS,
+  MAX_RETRIGGERS,
+  MAX_WIN,
+  PAYS,
+  REELS,
+  SCATTER_PAYS,
+  STRIPS,
+  gridFromStops,
+  totalBet,
+  type Grid,
+  type SlotSymbolId,
+} from "@/components/slot/slotMath";
 
 // Lion Lantern Night provably-fair re-derivation (client side).
 // SYNC: mirrors backend/src/services/slots.ts sampler:
@@ -67,6 +79,14 @@ export function deriveMultiplier(
 export interface MultiplierSet {
   multipliers: readonly number[];
   weights?: readonly number[];
+  /** Free spins the option starts with; checks the feature ran to its full length. */
+  spins?: number;
+}
+
+/** What the server says the round was worth. */
+export interface SlotClaim {
+  betLevel: number;
+  totalReturn: number;
 }
 
 export interface FairSpinInput {
@@ -81,10 +101,34 @@ export interface SlotVerification {
   stopsMatch: boolean;
   gridMatch: boolean;
   multipliersMatch: boolean;
+  lengthMatches: boolean;
+  payoutMatches: boolean;
   checkedSpins: number;
   mismatchNonces: number[];
   expected: { nonce: number; stops: number[]; multiplier: number | null }[];
 }
+
+/** Coins one grid pays: 243 ways (multiplier on ways that use a wild) plus scatters. */
+export function spinPay(grid: Grid, betLevel: number, multiplier = 1): number {
+  let pay = 0;
+  for (const [symbol, table] of Object.entries(PAYS) as [SlotSymbolId, readonly [number, number, number]][]) {
+    let all = 1;
+    let pure = 1;
+    let count = 0;
+    for (let r = 0; r < REELS; r++) {
+      const own = grid.filter((row) => row[r] === symbol).length;
+      const wild = grid.filter((row) => row[r] === "WILD").length;
+      if (own + wild === 0) break;
+      all *= own + wild;
+      pure *= own;
+      count++;
+    }
+    if (count >= 3) pay += table[count - 3]! * betLevel * (pure + (all - pure) * multiplier);
+  }
+  return pay + (SCATTER_PAYS[scatters(grid)] ?? 0) * totalBet(betLevel);
+}
+
+const scatters = (grid: Grid): number => grid.flat().filter((s) => s === "SCAT").length;
 
 export function verifySlotRound(
   serverSeed: string,
@@ -92,6 +136,7 @@ export function verifySlotRound(
   clientSeed: string,
   spins: readonly FairSpinInput[],
   feature: MultiplierSet | null = null,
+  claim: SlotClaim | null = null,
 ): SlotVerification {
   const seedHashMatches = hashServerSeed(serverSeed) === serverSeedHash;
   let stopsMatch = true;
@@ -107,7 +152,7 @@ export function verifySlotRound(
     let mOk = true;
     if (s.nonce > 0 && feature && feature.multipliers.length > 0) {
       mult = deriveMultiplier(serverSeed, clientSeed, s.nonce, feature.multipliers, feature.weights);
-      mOk = s.multiplier == null || s.multiplier === mult;
+      mOk = s.multiplier === mult;
     }
     if (!sOk) stopsMatch = false;
     if (!gOk) gridMatch = false;
@@ -115,9 +160,35 @@ export function verifySlotRound(
     if (!sOk || !gOk || !mOk) mismatchNonces.push(s.nonce);
     return { nonce: s.nonce, stops, multiplier: mult };
   });
-  return { seedHashMatches, stopsMatch, gridMatch, multipliersMatch, checkedSpins: spins.length, mismatchNonces, expected };
+  // Spins must be the base spin then free spins 1..N, with none missing.
+  let lengthMatches = spins.every((s, i) => s.nonce === i) || !claim;
+  let payoutMatches = true;
+  if (claim) {
+    const derived = expected.map((e) => ({ grid: gridFromStops(e.stops), multiplier: e.multiplier ?? 1 }));
+    const [base, ...free] = derived;
+    const triggered = !!base && scatters(base.grid) >= 3;
+    if (!base || triggered !== !!feature || (!feature && free.length > 0)) lengthMatches = false;
+    if (feature?.spins) {
+      let awarded = feature.spins;
+      let retriggers = 0;
+      for (const s of free) {
+        if (scatters(s.grid) >= 3 && retriggers < MAX_RETRIGGERS && awarded + feature.spins <= MAX_FREE_SPINS) {
+          retriggers++;
+          awarded += feature.spins;
+        }
+      }
+      if (free.length !== awarded) lengthMatches = false;
+    }
+    if (base) {
+      const cap = Math.min(1000 * totalBet(claim.betLevel), MAX_WIN);
+      const baseWin = Math.min(spinPay(base.grid, claim.betLevel), cap);
+      const raw = free.reduce((a, s) => a + spinPay(s.grid, claim.betLevel, s.multiplier), 0);
+      payoutMatches = baseWin + Math.min(raw, cap - baseWin) === claim.totalReturn;
+    } else payoutMatches = false;
+  }
+  return { seedHashMatches, stopsMatch, gridMatch, multipliersMatch, lengthMatches, payoutMatches, checkedSpins: spins.length, mismatchNonces, expected };
 }
 
 export function isSlotVerified(v: SlotVerification | null | undefined): boolean {
-  return !!v && v.seedHashMatches && v.stopsMatch && v.gridMatch && v.multipliersMatch;
+  return !!v && v.seedHashMatches && v.stopsMatch && v.gridMatch && v.multipliersMatch && v.lengthMatches && v.payoutMatches;
 }

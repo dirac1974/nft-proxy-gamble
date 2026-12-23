@@ -1,4 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { commitmentFor, fairStatus } from "@/services/commitment";
+import { roulettePaysMatch } from "@/services/payouts";
+import { useLayout } from "@/components/layout/useLayout";
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -100,7 +103,7 @@ export default function RouletteScreen() {
   }, []);
   const qc = useQueryClient();
   const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
-  const openIAP = useUiStore((s) => s.openIAP);
+  const openBuy = useUiStore((s) => s.openBuy);
   const openConnect = useUiStore((s) => s.openConnect);
   const reduceMotion = useSettingsStore((s) => s.reduceMotion);
 
@@ -213,7 +216,10 @@ export default function RouletteScreen() {
 
   // --- wheel expand / collapse ---------------------------------------------
   const expand = useSharedValue(0);
-  const wheelSize = Math.min(layout.w - spacing.md * 2, 300);
+  // Desktop: the wheel stays large in its own column beside the table.
+  const { isDesktop } = useLayout();
+  const wheelSize = Math.min(isDesktop ? SIDE_W - spacing.lg * 2 : layout.w - spacing.md * 2, isDesktop ? 340 : 300);
+  const boardW = isDesktop ? layout.w - SIDE_W - spacing.lg : layout.w;
   const setExpanded = useCallback(
     (on: boolean) => {
       expand.value = withTiming(on ? 1 : 0, {
@@ -224,13 +230,14 @@ export default function RouletteScreen() {
     [expand, reduceMotion],
   );
 
-  const compactCx = COMPACT / 2;
-  const compactCy = layout.bandY + COMPACT / 2;
-  const expandedCx = layout.w / 2;
+  const expandedCx = isDesktop ? SIDE_W / 2 : layout.w / 2;
   const expandedCy = layout.bandY + wheelSize / 2 + spacing.lg;
+  const compactCx = isDesktop ? expandedCx : COMPACT / 2;
+  const compactCy = isDesktop ? expandedCy : layout.bandY + COMPACT / 2;
+  const compactSize = isDesktop ? wheelSize : COMPACT;
   const hostStyle = useAnimatedStyle(() => {
     const p = expand.value;
-    const s = wheelSize > 0 ? COMPACT / wheelSize : 1;
+    const s = wheelSize > 0 ? compactSize / wheelSize : 1;
     return {
       transform: [
         { translateX: interpolate(p, [0, 1], [compactCx, expandedCx]) - wheelSize / 2 },
@@ -239,7 +246,7 @@ export default function RouletteScreen() {
       ],
     };
   });
-  const scrimStyle = useAnimatedStyle(() => ({ opacity: expand.value * SCRIM_OPACITY }));
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: isDesktop ? 0 : expand.value * SCRIM_OPACITY }));
 
   // --- betting ---------------------------------------------------------------
   const canBet = phase === "betting" && isAuthenticated;
@@ -386,7 +393,11 @@ export default function RouletteScreen() {
       const r = await rouletteApi.spin(sid, spun.map(toApiBet));
       if (!mounted.current) return;
       void preloadRouletteNumber(r.winningNumber); // ready before the ~3.5 s reveal
-      const verification = verifyRouletteSpin(r.serverSeed, r.serverSeedHash, r.clientSeed, r.nonce, r.winningNumber);
+      const verification = {
+        ...verifyRouletteSpin(r.serverSeed, r.serverSeedHash, r.clientSeed, r.nonce, r.winningNumber),
+        payoutMatches: roulettePaysMatch(r.winningNumber, spun, r),
+        commitment: commitmentFor(r.serverSeedHash),
+      };
       const minPre = reduceMotion ? BANNER_MS : BANNER_MS + 600;
       later(Math.max(0, startedAt + minPre - Date.now()), () => {
         setPhase("spinning");
@@ -467,16 +478,19 @@ export default function RouletteScreen() {
     if (!layout.boardH) return 30;
     // board height = chrome(rowH) + 12·rowH, chrome ≈ 12 + 2.1·rowH
     const perRow = 12 + (boardChromeHeight(100) - boardChromeHeight(0)) / 100;
-    return Math.max(26, Math.min(40, (layout.boardH - boardChromeHeight(0)) / perRow));
-  }, [layout.boardH]);
+    return Math.max(26, Math.min(isDesktop ? 52 : 40, (layout.boardH - boardChromeHeight(0)) / perRow));
+  }, [layout.boardH, isDesktop]);
 
   // --- derived display -----------------------------------------------------------
   const displayBalance = pendingDebit ? pendingDebit.before - pendingDebit.wager : balance;
   const boardBets = settled && bets.length === 0 ? settled.bets : bets;
   const lastNumber = history[0] ?? null;
   const spinning = phase !== "betting";
-  const verified = isVerified(lastFair?.verification);
-  const fairState: FairnessState = lastFair ? (verified ? "verified" : "failed") : session ? "sealed" : "pending";
+  const fairState: FairnessState = lastFair
+    ? fairStatus(isVerified(lastFair.verification), lastFair.verification.commitment ?? "unchecked")
+    : session
+      ? "sealed"
+      : "pending";
 
   if (!isAuthenticated) {
     return (
@@ -484,9 +498,9 @@ export default function RouletteScreen() {
         <View style={styles.centerFill}>
           <EmptyState
             icon="wallet-outline"
-            title="Connect to play"
-            body="Connect your wallet to take a seat at the roulette table."
-            cta={{ label: "Connect", onPress: openConnect, testID: "roulette-connect" }}
+            title="Sign in to play"
+            body="Use your demo wallet to take a seat at the roulette table."
+            cta={{ label: "Demo wallet", onPress: openConnect, testID: "roulette-connect" }}
           />
         </View>
       </Screen>
@@ -496,6 +510,7 @@ export default function RouletteScreen() {
   return (
     <Screen
       variant="felt"
+      maxWidth={1240}
       edges={["top", "bottom"]}
       contentStyle={styles.content}
       header={
@@ -503,16 +518,16 @@ export default function RouletteScreen() {
           title="European Roulette"
           subtitle="Single zero · RTP 97.3%"
           balance={displayBalance}
-          onAddCoins={openIAP}
+          onAddCoins={openBuy}
           onInfo={() => setSheet("rules")}
         />
       }
     >
-      <View style={styles.root} onLayout={onRootLayout} testID="roulette-root">
+      <View style={[styles.root, isDesktop && styles.rootWide]} onLayout={onRootLayout} testID="roulette-root">
         {/* ── top band: wheel slot · last result · history · fairness ── */}
-        <View style={styles.band} onLayout={onBandLayout}>
-          <View style={styles.wheelSlot} />
-          <View style={styles.bandRight}>
+        <View style={[styles.band, isDesktop && styles.bandWide]} onLayout={onBandLayout}>
+          <View style={isDesktop ? { height: wheelSize + spacing.lg * 2 } : styles.wheelSlot} />
+          <View style={isDesktop ? styles.bandBelow : styles.bandRight}>
             <View style={styles.resultRow}>
               <View
                 style={[
@@ -532,12 +547,13 @@ export default function RouletteScreen() {
           </View>
         </View>
 
+        <View style={styles.flex}>
         {/* ── betting layout ── */}
         <View style={styles.boardArea} onLayout={onBoardLayout}>
           <ScrollView showsVerticalScrollIndicator={false} bounces={false} scrollEnabled={!spinning}>
             {layout.w > 0 ? (
               <BettingLayout
-                width={layout.w}
+                width={boardW}
                 rowHeight={rowH}
                 bets={boardBets}
                 outcomes={settled && bets.length === 0 ? settled.outcomes : null}
@@ -622,6 +638,8 @@ export default function RouletteScreen() {
             style={styles.spin}
             accessibilityLabel={bets.length ? `Spin, total wager ${total} coins` : "Spin, place a bet first"}
           />
+        </View>
+
         </View>
 
         {/* ── spin stage (scrim + travelling wheel + banner + medallion) ── */}
@@ -761,9 +779,14 @@ function IconAction({
   );
 }
 
+const SIDE_W = 400;
+
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.s12, paddingBottom: spacing.sm },
   root: { flex: 1 },
+  rootWide: { flexDirection: "row", gap: spacing.lg },
+  bandWide: { flexDirection: "column", width: SIDE_W, height: "auto", alignSelf: "flex-start" },
+  bandBelow: { gap: spacing.s12, paddingHorizontal: spacing.md, paddingTop: spacing.xl + spacing.md },
   flex: { flex: 1 },
   centerFill: { flex: 1, justifyContent: "center" },
   band: { flexDirection: "row", gap: spacing.s12, height: COMPACT, marginBottom: spacing.sm },

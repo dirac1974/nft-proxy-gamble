@@ -12,33 +12,19 @@ jest.mock("@/services/soundService", () => ({ playSound: jest.fn(() => Promise.r
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
-const mockSwitchNetwork = jest.fn(() => Promise.resolve());
-jest.mock("@/hooks/useWalletConnect", () => ({
-  useWalletConnect: () => ({
-    openModal: jest.fn(),
-    disconnect: jest.fn(),
-    retryAuth: jest.fn(),
-    switchNetwork: mockSwitchNetwork,
-    shortAddress: null,
-    isBusy: false,
-  }),
-}));
-jest.mock("@/services/walletService", () => ({
-  CHAIN: { id: 80002, name: "Polygon Amoy" },
-  E2E_WALLET_ENABLED: false,
-  connectE2EWallet: jest.fn(),
-  setWalletClient: jest.fn(),
-  clearWalletClient: jest.fn(),
-  signAndAuthenticate: jest.fn(),
-  switchToRequiredNetwork: jest.fn(),
-  isOnRequiredNetwork: jest.fn(),
+jest.mock("@/services/demoWallet", () => ({
+  DEMO_WALLET_WARNING: "Demo wallet. Never send real assets to this address.",
+  hasDemoWallet: jest.fn(() => Promise.resolve(false)),
+  signIn: jest.fn(() => Promise.resolve("0xabc")),
 }));
 
 import { Button } from "@/components/ui/Button";
 import { BalancePill } from "@/components/ui/BalancePill";
 import { GameHeader } from "@/components/ui/GameHeader";
 import { BalanceHero } from "@/components/wallet/BalanceHero";
-import { ConnectWalletSheet, isWrongNetwork } from "@/components/ConnectWalletSheet";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { DemoWalletSheet } from "@/components/demo/DemoWalletSheet";
+import { signIn } from "@/services/demoWallet";
 import { RealityCheckSheet, formatNet } from "@/components/shell/RealityCheckSheet";
 import { formatDuration, sessionNet, useSessionStore } from "@/components/shell/sessionStore";
 import { migrateSettings } from "@/stores/settingsStore";
@@ -86,7 +72,7 @@ describe("BalanceHero low balance", () => {
     const onCashOut = jest.fn();
     wrap(<BalanceHero balance={40} onCashOut={onCashOut} onBuy={jest.fn()} />);
     expect(screen.getByTestId("cashout-button").props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.getByText(/Cash out from 100 coins \(\$1/)).toBeTruthy();
+    expect(screen.getByText(/Cash out from 100 coins \(1\.00 DEMO\)/)).toBeTruthy();
     fireEvent.press(screen.getByTestId("cashout-button"));
     expect(onCashOut).not.toHaveBeenCalled();
   });
@@ -98,27 +84,20 @@ describe("BalanceHero low balance", () => {
   });
 });
 
-describe("ConnectWalletSheet wrong network", () => {
-  beforeEach(() => {
-    mockSwitchNetwork.mockClear();
-    useWalletStore.setState({ connectionStatus: "connected", connectionError: null, networkMismatch: true, isAuthenticated: false });
-  });
-
-  it("detects wrong network from flag or error", () => {
-    expect(isWrongNetwork(true, null)).toBe(true);
-    expect(isWrongNetwork(false, "Wrong network")).toBe(true);
-    expect(isWrongNetwork(false, "User rejected")).toBe(false);
-  });
-
-  it("offers an in-sheet switch button that calls switchNetwork", async () => {
-    wrap(<ConnectWalletSheet visible onClose={jest.fn()} />);
-    expect(screen.queryByText(/banner/i)).toBeNull();
-    const btn = screen.getByTestId("connect-switch-network");
-    expect(screen.getByText("Switch to Polygon Amoy")).toBeTruthy();
+describe("DemoWalletSheet", () => {
+  it("states the warning and creates the wallet through the demo sign-in", async () => {
+    const onClose = jest.fn();
+    wrap(
+      <QueryClientProvider client={new QueryClient()}>
+        <DemoWalletSheet visible onClose={onClose} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByTestId("wallet-warning").props.children).toBe("Demo wallet. Never send real assets to this address.");
     await act(async () => {
-      fireEvent.press(btn);
+      fireEvent.press(screen.getByTestId("create-demo-wallet"));
     });
-    expect(mockSwitchNetwork).toHaveBeenCalledTimes(1);
+    expect(signIn).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalled();
   });
 });
 

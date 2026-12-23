@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { spacing } from "@/theme";
 import { AppText } from "@/components/ui";
 import type { PokerVariant } from "@/services/api";
@@ -34,6 +34,7 @@ export function PaytableGrid({
   const rowH = Math.max(PAYTABLE_MIN_ROW, Math.min(PAYTABLE_MAX_ROW, Math.round(rowHeight)));
   const fontSize = Math.min(14, Math.max(10.5, rowH * 0.6));
   const sized = { fontSize, lineHeight: rowH };
+  const narrow = useWindowDimensions().width < 500;
   const rows = PAYTABLES[variant];
   const win = winningRank ? normalizeRank(winningRank) : null;
   const [lit, setLit] = useState(true);
@@ -73,7 +74,7 @@ export function PaytableGrid({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.75}
-              style={[styles.hand, sized, isWin && styles.inkText]}
+              style={[styles.hand, narrow && styles.handNarrow, sized, isWin && styles.inkText]}
             >
               {row.label.toUpperCase()}
             </AppText>
@@ -113,6 +114,7 @@ const styles = StyleSheet.create({
     paddingLeft: spacing.sm,
     paddingRight: spacing.xs,
   },
+  handNarrow: { flex: 3.8, letterSpacing: 0, paddingLeft: spacing.xs, paddingRight: 0 },
   cell: {
     flex: 1,
     justifyContent: "center",

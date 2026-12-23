@@ -50,7 +50,7 @@ export function PaytableModal({ visible, betAmount, onClose, variant = "jacks-or
       visible={visible}
       onClose={onClose}
       title={`${info.name} paytable`}
-      subtitle={`${info.spec} · Bet ${betAmount} · ${info.rtp} return with optimal play at max bet`}
+      subtitle={`${info.spec} · Bet ${betAmount} · ${betAmount >= MAX_BET ? info.rtp : info.rtpLowBet} return with optimal play`}
       testID="paytable-sheet"
     >
       <View style={styles.table}>

@@ -57,12 +57,12 @@ describe("BlackjackScreen", () => {
     jest.clearAllMocks();
   });
 
-  it("asks a signed-out player to connect a wallet", () => {
+  it("asks a signed-out player to sign in", () => {
     useWalletStore.setState({ isAuthenticated: false });
     const openConnect = jest.fn();
     useUiStore.setState({ openConnect });
     const { getByText, getByTestId } = renderScreen();
-    expect(getByText("Connect your wallet to start playing")).toBeTruthy();
+    expect(getByText("Sign in to start playing")).toBeTruthy();
     fireEvent.press(getByTestId("bj-connect"));
     expect(openConnect).toHaveBeenCalled();
   });

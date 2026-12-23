@@ -1,3 +1,4 @@
+import { AccessibilityInfo } from "react-native";
 import { create } from "zustand";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -58,7 +59,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     try {
       const raw = await AsyncStorage.getItem(KEY);
       const saved = raw ? (JSON.parse(raw) as Partial<Persisted>) : {};
-      set({ ...migrateSettings(saved), hydrated: true });
+      const merged = migrateSettings(saved);
+      // The system "reduce motion" preference always applies.
+      const system = await AccessibilityInfo.isReduceMotionEnabled?.().catch(() => false);
+      set({ ...merged, reduceMotion: merged.reduceMotion || system === true, hydrated: true });
     } catch {
       set({ hydrated: true });
     }

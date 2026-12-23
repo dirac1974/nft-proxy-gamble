@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { commitmentFor, fairStatus } from "@/services/commitment";
+import { kenoPaysMatch } from "@/services/payouts";
 import { AccessibilityInfo, AppState, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fonts, palette, radius, spacing } from "@/theme";
+import { useLayout } from "@/components/layout/useLayout";
 import { AppText, Button, EmptyState, FairnessBadge, GameHeader, Screen, Toast, haptic, type FairnessState, type ToastTone } from "@/components/ui";
 import { RESTRICTED_PLAY } from "@/config/compliance";
 import { WinOverlay, classifyWin, type WinTier } from "@/components/WinOverlay";
@@ -75,8 +78,9 @@ export default function KenoScreen() {
   const quad = mode === "quad";
 
   const qc = useQueryClient();
+  const { isDesktop } = useLayout();
   const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
-  const openIAP = useUiStore((s) => s.openIAP);
+  const openBuy = useUiStore((s) => s.openBuy);
   const openConnect = useUiStore((s) => s.openConnect);
   const reduceMotion = useSettingsStore((s) => s.reduceMotion);
 
@@ -377,7 +381,11 @@ export default function KenoScreen() {
       setPendingDebit({ before: balance, wager });
       const r = await kenoApi.play(s.sessionId, apiCards(cards, bet));
       if (!mounted.current) return;
-      const verification = verifyKenoDraw(r.serverSeed, r.serverSeedHash, r.clientSeed, r.nonce, r.drawn);
+      const verification = {
+        ...verifyKenoDraw(r.serverSeed, r.serverSeedHash, r.clientSeed, r.nonce, r.drawn),
+        payoutMatches: kenoPaysMatch(r.drawn, apiCards(cards, bet), r),
+        commitment: commitmentFor(r.serverSeedHash),
+      };
       // results[].cardIndex indexes the submitted (played-only) cards → map back to the A–D slot.
       const rdCards = r.results.map((res, k) => {
         const slot = playedIdx[res.cardIndex] ?? playedIdx[k] ?? k;
@@ -450,8 +458,11 @@ export default function KenoScreen() {
 
   const displayBalance = pendingDebit ? pendingDebit.before - pendingDebit.wager : balance;
   const lastRound = history[0] ?? null;
-  const verified = isKenoVerified(lastRound?.verification);
-  const fairState: FairnessState = lastRound ? (verified ? "verified" : "failed") : session ? "sealed" : "pending";
+  const fairState: FairnessState = lastRound
+    ? fairStatus(isKenoVerified(lastRound.verification), lastRound.verification.commitment ?? "unchecked")
+    : session
+      ? "sealed"
+      : "pending";
   const identical = findIdentical(cards);
 
   const hideOverlay = useCallback(() => setOverlay(null), []);
@@ -478,9 +489,9 @@ export default function KenoScreen() {
         <View style={styles.centerFill}>
           <EmptyState
             icon="wallet-outline"
-            title="Connect to play"
-            body="Connect your wallet to play Midnight Keno. You can look at the pays first."
-            cta={{ label: "Connect wallet", onPress: openConnect, testID: "keno-connect" }}
+            title="Sign in to play"
+            body="Use your demo wallet to play Midnight Keno. You can look at the pays first."
+            cta={{ label: "Demo wallet", onPress: openConnect, testID: "keno-connect" }}
             testID="keno-locked"
           />
           <Button label="See pays" variant="ghost" icon="grid-outline" onPress={() => setSheet("rules")} testID="keno-see-pays" />
@@ -496,6 +507,7 @@ export default function KenoScreen() {
   return (
     <Screen
       edges={["top", "bottom"]}
+      maxWidth={1240}
       contentStyle={styles.content}
       testID="keno-screen"
       header={
@@ -503,7 +515,7 @@ export default function KenoScreen() {
           title={TITLES[mode]}
           subtitle={quad ? "4 cards · one draw · 20 of 80" : "20 of 80 drawn"}
           balance={displayBalance}
-          onAddCoins={openIAP}
+          onAddCoins={openBuy}
           onInfo={() => setSheet("rules")}
         />
       }
@@ -511,122 +523,251 @@ export default function KenoScreen() {
       <Toast message={toast?.message ?? null} tone={toast?.tone ?? "warn"} onHide={hideToast} />
       {rgNotice}
 
-      {settled ? (
-        <ResultBanner
-          key={round!.id}
-          totalReturn={round!.totalReturn}
-          wagered={round!.totalWagered}
-          detail={bannerDetail}
-          capped={round!.capped}
-          reduceMotion={reduceMotion}
-          onPress={() => setSheet("history")}
-        />
+      {isDesktop ? (
+        <View style={styles.wide}>
+          <View style={styles.wideBoard}>
+            <View style={styles.boardArea} onLayout={onArea}>
+              <KenoBoard
+                mode={mode}
+                cards={cards}
+                activeCard={active}
+                drawn={drawnShown}
+                cellW={cellW}
+                cellH={cellH}
+                disabled={locked}
+                drawing={phase === "drawing" && canSkip}
+                reduceMotion={reduceMotion}
+                onToggle={onToggle}
+                onSkip={onSkip}
+              />
+            </View>
+
+          </View>
+          <View style={styles.side}>
+            {settled ? (
+              <ResultBanner
+                key={round!.id}
+                totalReturn={round!.totalReturn}
+                wagered={round!.totalWagered}
+                detail={bannerDetail}
+                capped={round!.capped}
+                reduceMotion={reduceMotion}
+                onPress={() => setSheet("history")}
+              />
+            ) : (
+              <PaytableStrip
+                mode={mode}
+                activeCard={active}
+                spots={cards[active]!.length}
+                bet={bet}
+                liveCatches={liveCatches}
+                onPress={() => setSheet("rules")}
+              />
+            )}
+
+            {quad ? (
+              <CardTabs
+                tabs={tabs}
+                active={active}
+                disabled={locked}
+                onSelect={setActive}
+                onLongPress={(i) => {
+                  setActive(i);
+                  setSheet("menu");
+                }}
+              />
+            ) : null}
+
+            <View style={styles.controls}>
+              <Pressable
+                onPress={cycleQp}
+                disabled={locked}
+                style={[styles.qpCount, locked && styles.dim]}
+                accessibilityRole="button"
+                accessibilityLabel={`Quick pick spots ${qpCount}. Tap to change`}
+                testID="keno-qp-count"
+              >
+                <AppText style={styles.qpCountLabel}>SPOTS</AppText>
+                <AppText style={styles.qpCountText}>{qpCount}</AppText>
+              </Pressable>
+              <Ctl icon="shuffle" label="Quick Pick" onPress={onQuickPick} disabled={locked} testID="keno-qp" flex />
+              <Ctl
+                icon="backspace-outline"
+                label="Clear"
+                onPress={onClear}
+                onLongPress={quad ? onClearAll : undefined}
+                disabled={locked || cards[active]!.length === 0}
+                testID="keno-clear"
+              />
+              {quad ? (
+                <Ctl icon="ellipsis-horizontal" label="" a11y="Card options" onPress={() => setSheet("menu")} disabled={locked} testID="keno-menu" />
+              ) : null}
+              <Pressable
+                onPress={() => setSheet("bet")}
+                disabled={locked}
+                style={[styles.betPill, locked && styles.dim]}
+                accessibilityRole="button"
+                accessibilityLabel={`Bet ${bet} coins per card. Change bet`}
+                testID="keno-bet"
+              >
+                <AppText style={styles.betText}>Bet {bet}</AppText>
+                <Ionicons name="chevron-down" size={14} color={palette.goldInk} />
+              </Pressable>
+            </View>
+
+            <Button
+              label={playText}
+              onPress={phase === "drawing" ? onSkip : () => void onPlay()}
+              disabled={phase === "drawing" ? !canSkip : locked || block !== null}
+              loading={phase === "requesting"}
+              variant={phase === "drawing" ? "secondary" : "primary"}
+              haptic={false}
+              sound={false}
+              fullWidth
+              testID="keno-play"
+              accessibilityLabel={
+                phase === "drawing"
+                  ? canSkip
+                    ? "Skip to result"
+                    : "Drawing"
+                  : block === "empty"
+                    ? "Pick numbers to play"
+                    : identical
+                      ? LIMIT_COPY.identical
+                      : `Play, total ${wager} coins`
+              }
+            />
+
+            <View style={styles.footer}>
+              <FairnessBadge state={fairState} onPress={() => setSheet("fair")} testID="keno-fairness" />
+              <Pressable onPress={() => setSheet("history")} hitSlop={8} accessibilityRole="button" testID="keno-history">
+                <AppText style={styles.link}>History ›</AppText>
+              </Pressable>
+            </View>
+
+          </View>
+        </View>
       ) : (
-        <PaytableStrip
-          mode={mode}
-          activeCard={active}
-          spots={cards[active]!.length}
-          bet={bet}
-          liveCatches={liveCatches}
-          onPress={() => setSheet("rules")}
-        />
+        <>
+          {settled ? (
+            <ResultBanner
+              key={round!.id}
+              totalReturn={round!.totalReturn}
+              wagered={round!.totalWagered}
+              detail={bannerDetail}
+              capped={round!.capped}
+              reduceMotion={reduceMotion}
+              onPress={() => setSheet("history")}
+            />
+          ) : (
+            <PaytableStrip
+              mode={mode}
+              activeCard={active}
+              spots={cards[active]!.length}
+              bet={bet}
+              liveCatches={liveCatches}
+              onPress={() => setSheet("rules")}
+            />
+          )}
+
+          <View style={styles.boardArea} onLayout={onArea}>
+            <KenoBoard
+              mode={mode}
+              cards={cards}
+              activeCard={active}
+              drawn={drawnShown}
+              cellW={cellW}
+              cellH={cellH}
+              disabled={locked}
+              drawing={phase === "drawing" && canSkip}
+              reduceMotion={reduceMotion}
+              onToggle={onToggle}
+              onSkip={onSkip}
+            />
+          </View>
+
+          {quad ? (
+            <CardTabs
+              tabs={tabs}
+              active={active}
+              disabled={locked}
+              onSelect={setActive}
+              onLongPress={(i) => {
+                setActive(i);
+                setSheet("menu");
+              }}
+            />
+          ) : null}
+
+          <View style={styles.controls}>
+            <Pressable
+              onPress={cycleQp}
+              disabled={locked}
+              style={[styles.qpCount, locked && styles.dim]}
+              accessibilityRole="button"
+              accessibilityLabel={`Quick pick spots ${qpCount}. Tap to change`}
+              testID="keno-qp-count"
+            >
+              <AppText style={styles.qpCountLabel}>SPOTS</AppText>
+              <AppText style={styles.qpCountText}>{qpCount}</AppText>
+            </Pressable>
+            <Ctl icon="shuffle" label="Quick Pick" onPress={onQuickPick} disabled={locked} testID="keno-qp" flex />
+            <Ctl
+              icon="backspace-outline"
+              label="Clear"
+              onPress={onClear}
+              onLongPress={quad ? onClearAll : undefined}
+              disabled={locked || cards[active]!.length === 0}
+              testID="keno-clear"
+            />
+            {quad ? (
+              <Ctl icon="ellipsis-horizontal" label="" a11y="Card options" onPress={() => setSheet("menu")} disabled={locked} testID="keno-menu" />
+            ) : null}
+            <Pressable
+              onPress={() => setSheet("bet")}
+              disabled={locked}
+              style={[styles.betPill, locked && styles.dim]}
+              accessibilityRole="button"
+              accessibilityLabel={`Bet ${bet} coins per card. Change bet`}
+              testID="keno-bet"
+            >
+              <AppText style={styles.betText}>Bet {bet}</AppText>
+              <Ionicons name="chevron-down" size={14} color={palette.goldInk} />
+            </Pressable>
+          </View>
+
+          <Button
+            label={playText}
+            onPress={phase === "drawing" ? onSkip : () => void onPlay()}
+            disabled={phase === "drawing" ? !canSkip : locked || block !== null}
+            loading={phase === "requesting"}
+            variant={phase === "drawing" ? "secondary" : "primary"}
+            haptic={false}
+            sound={false}
+            fullWidth
+            testID="keno-play"
+            accessibilityLabel={
+              phase === "drawing"
+                ? canSkip
+                  ? "Skip to result"
+                  : "Drawing"
+                : block === "empty"
+                  ? "Pick numbers to play"
+                  : identical
+                    ? LIMIT_COPY.identical
+                    : `Play, total ${wager} coins`
+            }
+          />
+
+          <View style={styles.footer}>
+            <FairnessBadge state={fairState} onPress={() => setSheet("fair")} testID="keno-fairness" />
+            <Pressable onPress={() => setSheet("history")} hitSlop={8} accessibilityRole="button" testID="keno-history">
+              <AppText style={styles.link}>History ›</AppText>
+            </Pressable>
+          </View>
+
+        </>
       )}
-
-      <View style={styles.boardArea} onLayout={onArea}>
-        <KenoBoard
-          mode={mode}
-          cards={cards}
-          activeCard={active}
-          drawn={drawnShown}
-          cellW={cellW}
-          cellH={cellH}
-          disabled={locked}
-          drawing={phase === "drawing" && canSkip}
-          reduceMotion={reduceMotion}
-          onToggle={onToggle}
-          onSkip={onSkip}
-        />
-      </View>
-
-      {quad ? (
-        <CardTabs
-          tabs={tabs}
-          active={active}
-          disabled={locked}
-          onSelect={setActive}
-          onLongPress={(i) => {
-            setActive(i);
-            setSheet("menu");
-          }}
-        />
-      ) : null}
-
-      <View style={styles.controls}>
-        <Pressable
-          onPress={cycleQp}
-          disabled={locked}
-          style={[styles.qpCount, locked && styles.dim]}
-          accessibilityRole="button"
-          accessibilityLabel={`Quick pick spots ${qpCount}. Tap to change`}
-          testID="keno-qp-count"
-        >
-          <AppText style={styles.qpCountLabel}>SPOTS</AppText>
-          <AppText style={styles.qpCountText}>{qpCount}</AppText>
-        </Pressable>
-        <Ctl icon="shuffle" label="Quick Pick" onPress={onQuickPick} disabled={locked} testID="keno-qp" flex />
-        <Ctl
-          icon="backspace-outline"
-          label="Clear"
-          onPress={onClear}
-          onLongPress={quad ? onClearAll : undefined}
-          disabled={locked || cards[active]!.length === 0}
-          testID="keno-clear"
-        />
-        {quad ? (
-          <Ctl icon="ellipsis-horizontal" label="" a11y="Card options" onPress={() => setSheet("menu")} disabled={locked} testID="keno-menu" />
-        ) : null}
-        <Pressable
-          onPress={() => setSheet("bet")}
-          disabled={locked}
-          style={[styles.betPill, locked && styles.dim]}
-          accessibilityRole="button"
-          accessibilityLabel={`Bet ${bet} coins per card. Change bet`}
-          testID="keno-bet"
-        >
-          <AppText style={styles.betText}>Bet {bet}</AppText>
-          <Ionicons name="chevron-down" size={14} color={palette.goldInk} />
-        </Pressable>
-      </View>
-
-      <Button
-        label={playText}
-        onPress={phase === "drawing" ? onSkip : () => void onPlay()}
-        disabled={phase === "drawing" ? !canSkip : locked || block !== null}
-        loading={phase === "requesting"}
-        variant={phase === "drawing" ? "secondary" : "primary"}
-        haptic={false}
-        sound={false}
-        fullWidth
-        testID="keno-play"
-        accessibilityLabel={
-          phase === "drawing"
-            ? canSkip
-              ? "Skip to result"
-              : "Drawing"
-            : block === "empty"
-              ? "Pick numbers to play"
-              : identical
-                ? LIMIT_COPY.identical
-                : `Play, total ${wager} coins`
-        }
-      />
-
-      <View style={styles.footer}>
-        <FairnessBadge state={fairState} onPress={() => setSheet("fair")} testID="keno-fairness" />
-        <Pressable onPress={() => setSheet("history")} hitSlop={8} accessibilityRole="button" testID="keno-history">
-          <AppText style={styles.link}>History ›</AppText>
-        </Pressable>
-      </View>
 
       {coach.step !== null ? <CoachMark mode={mode} step={coach.step} onNext={coach.next} onSkip={coach.finish} /> : null}
 
@@ -715,6 +856,9 @@ function Ctl({ icon, label, a11y, onPress, onLongPress, disabled, flex, testID }
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: SIDE, paddingBottom: spacing.xs, gap: GAP },
+  wide: { flex: 1, flexDirection: "row", gap: spacing.lg, minHeight: 0 },
+  wideBoard: { flex: 1, minWidth: 0 },
+  side: { width: 420, gap: spacing.s12, justifyContent: "center" },
   centerFill: { flex: 1, justifyContent: "center", gap: spacing.sm },
   boardArea: { flex: 1, minHeight: 0, justifyContent: "center" },
   controls: { flexDirection: "row", alignItems: "center", gap: GAP, height: 44 },

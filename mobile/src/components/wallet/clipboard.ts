@@ -1,38 +1,14 @@
-// No clipboard package is installed, so use RN core's (deprecated but still shipped)
-// Clipboard module lazily and fail soft if it's ever removed.
-interface ClipboardLike {
-  getString: () => Promise<string>;
-  setString: (s: string) => void;
-}
-
-function getClipboard(): ClipboardLike | null {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const rn = require("react-native") as { Clipboard?: ClipboardLike };
-    return rn.Clipboard ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export const clipboardAvailable = (): boolean => getClipboard() !== null;
+import * as Clipboard from "expo-clipboard";
 
 export function copyText(text: string): boolean {
-  const cb = getClipboard();
-  if (!cb) return false;
-  try {
-    cb.setString(text);
-    return true;
-  } catch {
-    return false;
-  }
+  void Clipboard.setStringAsync(text).catch(() => null);
+  return true;
 }
 
+/** Null when the platform refuses (e.g. clipboard permission denied in a browser). */
 export async function pasteText(): Promise<string | null> {
-  const cb = getClipboard();
-  if (!cb) return null;
   try {
-    return await cb.getString();
+    return await Clipboard.getStringAsync();
   } catch {
     return null;
   }

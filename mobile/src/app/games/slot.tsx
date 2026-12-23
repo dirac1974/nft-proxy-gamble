@@ -1,4 +1,6 @@
+import { FEATURE_OPTIONS } from "@/components/slot/slotMath";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { commitmentFor, fairStatus } from "@/services/commitment";
 import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,7 +22,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useRgBlock } from "@/components/shell/RgBlockNotice";
 import { balanceApi } from "@/services/api";
 import { FALLBACK_PAYTABLE, slotApi, type SlotSession, type SlotSpin, type SlotSpinResult } from "@/services/slotApi";
-import { isSlotVerified, verifySlotRound, type MultiplierSet } from "@/services/slotFair";
+import { isSlotVerified, verifySlotRound, type MultiplierSet, type SlotClaim } from "@/services/slotFair";
 import { preloadGroup, duckLoops, playLoop, playSound, playVoice, stopLoop, stopSound, type SfxKey } from "@/services/soundService";
 import { MIN_CYCLE_MS, RESTRICTED_PLAY } from "@/config/compliance";
 import { formatCoins } from "@/config/brand";
@@ -155,7 +157,7 @@ export default function SlotScreen() {
   const insetTop = rawInsets.top || initialWindowMetrics?.insets.top || 0;
   const insetBottom = rawInsets.bottom || initialWindowMetrics?.insets.bottom || 0;
   const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
-  const openIAP = useUiStore((s) => s.openIAP);
+  const openBuy = useUiStore((s) => s.openBuy);
   const openConnect = useUiStore((s) => s.openConnect);
   const reduceMotion = useSettingsStore((s) => s.reduceMotion);
 
@@ -429,10 +431,13 @@ export default function SlotScreen() {
     [count, later, reduceMotion],
   );
 
-  const recordFair = useCallback((serverSeed: string, serverSeedHash: string, clientSeed: string, spins: SlotSpin[], mults: MultiplierSet | null) => {
-    const verification = verifySlotRound(serverSeed, serverSeedHash, clientSeed, spins, mults);
+  const recordFair = useCallback((serverSeed: string, serverSeedHash: string, clientSeed: string, spins: SlotSpin[], mults: MultiplierSet | null, claim: SlotClaim) => {
+    const verification = {
+      ...verifySlotRound(serverSeed, serverSeedHash, clientSeed, spins, mults, claim),
+      commitment: commitmentFor(serverSeedHash),
+    };
     setLastFair({ serverSeed, serverSeedHash, clientSeed, spins: spins.length, verification });
-    if (!isSlotVerified(verification)) showToast("Fairness check failed for this round — see details.", "danger");
+    if (fairStatus(isSlotVerified(verification), verification.commitment) === "failed") showToast("Fairness check failed for this round — see details.", "danger");
   }, [showToast]);
 
   // ── base spin ────────────────────────────────────────────────────────────
@@ -447,7 +452,7 @@ export default function SlotScreen() {
     if (balance < wager) {
       haptic("warning");
       showToast("Not enough coins for this bet.");
-      openIAP();
+      openBuy();
       return;
     }
     if (RESTRICTED_PLAY && Date.now() - lastSpinAt.current < MIN_CYCLE_MS) return;
@@ -527,7 +532,7 @@ export default function SlotScreen() {
         } else toIntro();
         return;
       }
-      if (r.serverSeed) recordFair(r.serverSeed, r.serverSeedHash, r.clientSeed, [r.spin], null);
+      if (r.serverSeed) recordFair(r.serverSeed, r.serverSeedHash, r.clientSeed, [r.spin], null, { betLevel: level, totalReturn: r.totalReturn });
       sessionLoading.current = false;
       void ensureSession();
       setPhase("presenting");
@@ -542,7 +547,7 @@ export default function SlotScreen() {
     ensureSession,
     showToast,
     rgIntercept,
-    openIAP,
+    openBuy,
     resetPresentation,
     count,
     startReels,
@@ -630,7 +635,12 @@ export default function SlotScreen() {
         if (!mounted.current) return;
         const option = offer.options.find((o) => o.id === id) ?? paytable.options.find((o) => o.id === id)!;
         const free = r.spins.filter((s) => s.nonce > 0);
-        recordFair(r.serverSeed, r.serverSeedHash, r.clientSeed, [offer.base.spin, ...free], option);
+        // Judged against the built-in multipliers and length, not the ones offered.
+        const published = FEATURE_OPTIONS.find((o) => o.id === id)!;
+        recordFair(r.serverSeed, r.serverSeedHash, r.clientSeed, [offer.base.spin, ...free], published, {
+          betLevel: offer.base.betLevel,
+          totalReturn: r.totalReturn,
+        });
         const w = offer.base.totalWagered || wager;
         const baseWin = offer.base.totalReturn;
         setBusyOption(null);
@@ -739,9 +749,9 @@ export default function SlotScreen() {
         <View style={styles.centerFill}>
           <EmptyState
             icon="wallet-outline"
-            title="Connect to play"
-            body="Connect your wallet to light the lanterns."
-            cta={{ label: "Connect", onPress: openConnect, testID: "slot-connect" }}
+            title="Sign in to play"
+            body="Use your demo wallet to light the lanterns."
+            cta={{ label: "Demo wallet", onPress: openConnect, testID: "slot-connect" }}
           />
         </View>
       </Screen>
@@ -762,7 +772,7 @@ export default function SlotScreen() {
             title="Lion Lantern Night"
             subtitle={`243 ways · RTP ${rtpRange(paytable)}`}
             balance={displayBalance}
-            onAddCoins={openIAP}
+            onAddCoins={openBuy}
             onInfo={() => setSheet("rules")}
           />
         </View>
@@ -934,7 +944,7 @@ export default function SlotScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: palette.bg },
   fill: { flex: 1 },
-  content: { flex: 1, paddingHorizontal: spacing.sm, paddingBottom: spacing.xs },
+  content: { flex: 1, width: "100%", maxWidth: 960, alignSelf: "center", paddingHorizontal: spacing.sm, paddingBottom: spacing.xs },
   root: { flex: 1 },
   stage: { flex: 1, justifyContent: "space-evenly" },
   centerFill: { flex: 1, justifyContent: "center" },

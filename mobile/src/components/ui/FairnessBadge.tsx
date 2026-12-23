@@ -4,12 +4,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { fonts, palette } from "@/theme";
 import { AppText } from "./AppText";
 
-export type FairnessState = "pending" | "sealed" | "verified" | "failed";
+export type FairnessState = "pending" | "sealed" | "verified" | "unchecked" | "failed";
 
 const COPY: Record<FairnessState, { label: string; icon: keyof typeof Ionicons.glyphMap; color: string }> = {
   pending: { label: "Preparing fair round…", icon: "time-outline", color: palette.textFaint },
   sealed: { label: "Round sealed", icon: "lock-closed", color: palette.emerald },
   verified: { label: "Fairness verified", icon: "shield-checkmark", color: palette.emerald },
+  unchecked: { label: "Commitment not checked", icon: "help-circle", color: palette.warn },
   failed: { label: "Couldn't verify", icon: "alert-circle", color: palette.danger },
 };
 

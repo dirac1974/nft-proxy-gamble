@@ -12,13 +12,16 @@ export interface VariantInfo {
   name: string;
   short: string;
   spec: string;
+  /** Optimal-play return at the maximum bet (the only bet with the 800x royal). */
   rtp: string;
+  /** The same at bets 1 to 4. */
+  rtpLowBet: string;
 }
 
 export const VARIANTS: VariantInfo[] = [
-  { id: "jacks-or-better", name: "Jacks or Better", short: "Jacks or Better", spec: "9/6", rtp: "99.54%" },
-  { id: "bonus-poker", name: "Bonus Poker", short: "Bonus Poker", spec: "8/5", rtp: "99.17%" },
-  { id: "deuces-wild", name: "Deuces Wild", short: "Deuces Wild", spec: "Not So Ugly", rtp: "99.73%" },
+  { id: "jacks-or-better", name: "Jacks or Better", short: "Jacks or Better", spec: "9/6", rtp: "99.54%", rtpLowBet: "98.37%" },
+  { id: "bonus-poker", name: "Bonus Poker", short: "Bonus Poker", spec: "8/5", rtp: "99.17%", rtpLowBet: "97.93%" },
+  { id: "deuces-wild", name: "Deuces Wild", short: "Deuces Wild", spec: "Not So Ugly", rtp: "99.73%", rtpLowBet: "98.50%" },
 ];
 
 export function variantInfo(v: PokerVariant): VariantInfo {
@@ -199,7 +202,7 @@ export function spokenCard(card: number): string {
 export function friendlyError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err ?? "");
   if (/insufficient/i.test(msg)) return "Not enough coins for this bet. Tap + to add coins.";
-  if (/session expired|reconnect/i.test(msg)) return "Your session expired. Please reconnect your wallet.";
+  if (/session expired|reconnect/i.test(msg)) return "Your session expired. Please sign in again.";
   if (/signature/i.test(msg)) return "We couldn't verify your balance. Please reconnect.";
   if (/network|fetch|timeout/i.test(msg)) return "Can't reach the table. Check your connection and try again.";
   return "Something went wrong. Your coins are safe — please try again.";

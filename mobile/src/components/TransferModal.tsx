@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AppText, Button, Sheet } from "@/components/ui";
 import { pasteText } from "@/components/wallet/clipboard";
-import { coinsToUsd, formatCoins } from "@/config/brand";
+import { formatCredits, formatCoins } from "@/config/brand";
 import { fonts, palette, radius, spacing } from "@/theme";
 
 interface TransferModalProps {
@@ -16,7 +16,7 @@ interface TransferModalProps {
 function friendlyTransferError(raw: string): string {
   const msg = raw.toLowerCase();
   if (msg.includes("reject") || msg.includes("denied") || msg.includes("cancel")) {
-    return "You cancelled the send in your wallet app. Nothing was sent.";
+    return "You cancelled the send. Nothing was sent.";
   }
   return "Send didn't go through. Your voucher is still yours. Try again.";
 }
@@ -62,12 +62,12 @@ export function TransferModal({ visible, coinAmount, onClose, onConfirm }: Trans
       visible={visible}
       onClose={handleClose}
       dismissable={!isPending}
-      title="Send voucher to someone"
-      subtitle={`${coinsToUsd(coinAmount)} voucher · ${formatCoins(coinAmount)} coins`}
+      title="Send voucher to another demo wallet"
+      subtitle={`${formatCredits(coinAmount)} voucher · ${formatCoins(coinAmount)} coins`}
       testID="transfer-sheet"
     >
       <View style={styles.field}>
-        <AppText variant="overline">Their wallet address</AppText>
+        <AppText variant="overline">Their demo wallet address</AppText>
         <View style={[styles.inputRow, showHint && styles.inputRowError]}>
           <TextInput
             style={styles.input}
@@ -119,7 +119,7 @@ export function TransferModal({ visible, coinAmount, onClose, onConfirm }: Trans
       <View style={styles.buttons}>
         <Button label="Cancel" variant="secondary" onPress={handleClose} disabled={isPending} style={styles.flex} />
         <Button
-          label={`Send ${coinsToUsd(coinAmount)}`}
+          label="Send voucher"
           variant="danger"
           onPress={() => void handleConfirm()}
           disabled={!isValidAddress}

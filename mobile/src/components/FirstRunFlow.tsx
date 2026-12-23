@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { useSvgId } from "@/components/ui/svgId";
 import {
   Linking,
   Modal,
@@ -17,25 +18,26 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { playVoice } from "@/services/soundService";
 import { AppText, Button, ChipGraphic, CoinIcon, PlayingCard } from "@/components/ui";
-import { BRAND } from "@/config/brand";
+import { BRAND, DEMO_NOTICE } from "@/config/brand";
+import { ModalRibbon } from "@/components/demo/DemoRibbon";
 import { fonts, gradients, palette, radius, spacing } from "@/theme";
 
-// Kept verbatim from the original age gate declaration.
 export const JURISDICTION_DECLARATION =
-  "By tapping Yes, you declare that you are 18 or older and that online gambling is legal in your jurisdiction.";
+  "By tapping Yes, you declare that you are 18 or older. This is a demonstration with simulated value only.";
 export const GAMBLE_AWARE_URL = "https://www.begambleaware.org";
 
 export function ShieldEmblem({ size = 96 }: { size?: number }) {
+  const uid = useSvgId();
   return (
     <Svg width={size} height={size} viewBox="0 0 96 96" accessibilityElementsHidden importantForAccessibility="no">
       <Defs>
-        <SvgGradient id="shieldGold" x1="0" y1="0" x2="1" y2="1">
+        <SvgGradient id={`${uid}shieldGold`} x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor={palette.goldLight} />
           <Stop offset="0.55" stopColor={palette.gold} />
           <Stop offset="1" stopColor={palette.goldDeep} />
         </SvgGradient>
       </Defs>
-      <Path d="M48 6 L84 18 V46 C84 68 68 84 48 90 C28 84 12 68 12 46 V18 Z" fill="url(#shieldGold)" />
+      <Path d="M48 6 L84 18 V46 C84 68 68 84 48 90 C28 84 12 68 12 46 V18 Z" fill={`url(#${uid}shieldGold)`} />
       <Path
         d="M48 14 L77 23.5 V46 C77 63.5 64.5 76.5 48 82 C31.5 76.5 19 63.5 19 46 V23.5 Z"
         fill={palette.bgRaised}
@@ -52,8 +54,8 @@ type Step = "age" | "blocked" | "onboarding";
 const SLIDES: { key: string; title: string; body: string; art: React.ReactNode }[] = [
   {
     key: "play",
-    title: "Buy coins, play games.",
-    body: "Slots, keno, video poker, blackjack and roulette. Every bet is in coins.",
+    title: "Play with simulated coins.",
+    body: "Slots, keno, video poker, blackjack and roulette. Staking coins on chance is gambling, shown here with no real value.",
     art: (
       <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
         <View style={{ transform: [{ rotate: "-8deg" }], marginRight: -18 }}>
@@ -70,19 +72,19 @@ const SLIDES: { key: string; title: string; body: string; art: React.ReactNode }
   },
   {
     key: "cashout",
-    title: "Cash out your winnings.",
-    body: `Turn coins into a voucher anytime. ${BRAND.coinsPerUsd} coins = $1 USDC.`,
+    title: "Cash out to a voucher.",
+    body: `The casino mints a voucher with a record of your play, and redeems it for DEMO credits of no value. ${BRAND.coinsPerCredit} coins = 1.00 DEMO.`,
     art: (
       <View style={{ alignItems: "center" }}>
         <LinearGradient colors={gradients.gold} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: radius.lg, padding: 1.5 }}>
           <View style={{ backgroundColor: palette.surface, borderRadius: radius.lg - 1, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, alignItems: "center", gap: 2 }}>
             <AppText variant="overline" tone="gold">
-              USDC voucher
+              Demo voucher
             </AppText>
-            <AppText style={{ fontFamily: fonts.displayBlack, fontSize: 40, lineHeight: 48, color: palette.gold }}>$5.00</AppText>
+            <AppText style={{ fontFamily: fonts.displayBlack, fontSize: 40, lineHeight: 48, color: palette.gold }}>5.00</AppText>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
               <CoinIcon size={14} />
-              <AppText variant="caption">500 coins</AppText>
+              <AppText variant="caption">500 coins · DEMO credits</AppText>
             </View>
           </View>
         </LinearGradient>
@@ -98,7 +100,9 @@ const SLIDES: { key: string; title: string; body: string; art: React.ReactNode }
 ];
 
 function Onboarding({ onDone }: { onDone: () => void }) {
-  const { width } = useWindowDimensions();
+  const window = useWindowDimensions();
+  // A fixed-width panel on wide screens so slides stay centred.
+  const width = Math.min(window.width, 480);
   const [page, setPage] = useState(0);
   const scroller = useRef<ScrollView>(null);
   const last = page === SLIDES.length - 1;
@@ -118,7 +122,7 @@ function Onboarding({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <View style={styles.flex}>
+    <View style={[styles.flex, { width, alignSelf: "center" }]}>
       <View style={styles.skipRow}>
         {!last && (
           <Pressable onPress={onDone} hitSlop={12} accessibilityRole="button" testID="onboarding-skip">
@@ -185,6 +189,7 @@ export function FirstRunFlow() {
       <View style={styles.root}>
         <LinearGradient colors={gradients.screen} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={styles.flex} edges={["top", "bottom"]}>
+          <View style={styles.ribbonGap} />
           {step === "age" && (
             <View style={styles.center} testID="first-run-age">
               <ShieldEmblem />
@@ -194,6 +199,9 @@ export function FirstRunFlow() {
               </AppText>
               <AppText variant="body" tone="dim" align="center" style={styles.decl}>
                 {JURISDICTION_DECLARATION}
+              </AppText>
+              <AppText variant="bodySmall" tone="gold" align="center" style={styles.decl} testID="demo-notice">
+                {DEMO_NOTICE}
               </AppText>
               <View style={styles.actions}>
                 <Button
@@ -237,6 +245,7 @@ export function FirstRunFlow() {
 
           {step === "onboarding" && <Onboarding onDone={finish} />}
         </SafeAreaView>
+        <ModalRibbon />
       </View>
     </Modal>
   );
@@ -248,7 +257,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.lg, gap: spacing.md },
   wordmark: { fontFamily: fonts.displayBlack, fontSize: 16, letterSpacing: 6, color: palette.gold, marginTop: -spacing.xs },
   decl: { maxWidth: 340 },
-  actions: { alignSelf: "stretch", gap: spacing.sm, marginTop: spacing.lg },
+  ribbonGap: { height: 22 },
+  actions: { alignSelf: "center", width: "100%", maxWidth: 400, gap: spacing.sm, marginTop: spacing.lg },
   blockedIcon: {
     width: 80,
     height: 80,

@@ -1,5 +1,6 @@
-import { extractVerifiedBalance, request } from "./api";
+import { committed, extractVerifiedBalance, request } from "./api";
 import type { SignedBalanceResponse } from "./balanceVerification";
+import { expecting } from "./commitment";
 import { withClientSeed } from "./clientSeed";
 
 export type KenoApiMode = "single" | "quad";
@@ -44,7 +45,8 @@ export interface KenoPlayResult {
 export interface KenoPaytableResponse {
   paytable: Record<string, Record<string, number>>;
   betLevels: number[];
-  maxWin: number;
+  maxWinPerCard: number;
+  maxWinPerGame: { single: number; quad: number };
   rtpBySpots: Record<string, number>;
 }
 
@@ -52,12 +54,12 @@ type RawPlay = SignedBalanceResponse & Omit<KenoPlayResult, "newBalance">;
 
 export const kenoApi = {
   startSession: (mode: KenoApiMode, clientSeed?: string) =>
-    withClientSeed("Keno", clientSeed, (seed) =>
+    committed((expected) => withClientSeed("Keno", clientSeed, (seed) =>
       request<KenoSession>("/keno/start-session", {
         method: "POST",
-        body: JSON.stringify({ mode, clientSeed: seed }),
+        body: JSON.stringify({ mode, clientSeed: seed, ...expecting(expected) }),
       }),
-    ),
+    )),
 
   play: async (sessionId: string, cards: KenoCardBet[]): Promise<KenoPlayResult> => {
     const resp = await request<RawPlay>("/keno/play", {

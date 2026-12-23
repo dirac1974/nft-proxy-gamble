@@ -7,9 +7,6 @@ jest.mock("react-native-reanimated", () => require("react-native-reanimated/mock
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }));
 jest.mock("expo-blur", () => ({ BlurView: () => null }));
 jest.mock("@/services/soundService", () => ({ playSound: jest.fn(() => Promise.resolve()) }));
-jest.mock("@/services/deviceAttestationService", () => ({
-  getAttestationHeaders: jest.fn(() => Promise.resolve({ "x-attestation-platform": "ios" })),
-}));
 const mockWalletState = { isAuthenticated: true, jwtToken: "jwt", userId: "u1", disconnect: jest.fn() };
 jest.mock("@/stores/walletStore", () => {
   const hook = (sel?: (s: unknown) => unknown) => (sel ? sel(mockWalletState) : mockWalletState);
@@ -34,20 +31,18 @@ beforeEach(() => {
 });
 
 describe("walletApi.cashout", () => {
-  it("POSTs /wallet/cashout with attestation headers and verifies the signed balance", async () => {
+  it("POSTs /wallet/cashout with the session token and verifies the signed balance", async () => {
     fetchMock.mockReturnValueOnce(
       okJson({ voucherId: "v1", mintStatus: "PENDING", coinBalance: 700, balanceSig: "sig", sigTimestamp: 1 }),
     );
-    const verify = jest.spyOn(api, "extractVerifiedBalance");
+    jest.spyOn(require("@/services/balanceVerification"), "verifyAndExtractBalance").mockReturnValueOnce(700);
     const r = await api.walletApi.cashout(300, "key-12345678");
     expect(r).toEqual({ voucherId: "v1", mintStatus: "PENDING", newBalance: 700 });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toMatch(/\/wallet\/cashout$/);
     expect(init.method).toBe("POST");
     expect(JSON.parse(init.body)).toEqual({ coinsToCashout: 300, idempotencyKey: "key-12345678" });
-    expect(init.headers["x-attestation-platform"]).toBe("ios");
     expect(init.headers.Authorization).toBe("Bearer jwt");
-    expect(verify).toBeDefined();
   });
 
   it("throws when the balance signature fails verification", async () => {

@@ -21,6 +21,7 @@ export const MIN_SPOTS = 1;
 export const BET_LEVELS = [10, 20, 50] as const;
 export const DEFAULT_BET = 20;
 export const DEFAULT_QP_COUNT = 5;
+/** Largest single card payout; each card is capped on its own. */
 export const MAX_WIN = 500_000;
 export const QUAD_CARDS = 4;
 export const QUAD_MAX_TOTAL = 200;
@@ -177,7 +178,8 @@ export function apiCards(cards: readonly (readonly number[])[], bet: number): { 
 // ---------------------------------------------------------------------------
 
 export const multX10 = (spots: number, catches: number): number => PAYTABLE_X10[spots]?.[catches] ?? 0;
-export const payFor = (spots: number, catches: number, bet: number): number => (bet * multX10(spots, catches)) / 10;
+export const payFor = (spots: number, catches: number, bet: number): number =>
+  Math.min((bet * multX10(spots, catches)) / 10, 10_000 * bet, MAX_WIN);
 export const isPayingCatch = (spots: number, catches: number): boolean => multX10(spots, catches) > 0;
 
 /** Paytable rows for a spot count, highest catch first. */

@@ -39,7 +39,7 @@ export const GAMES: GameInfo[] = [
     description: "Hold the best cards, draw the rest.",
     route: "/games/video-poker",
     section: "machines",
-    rtp: "Pays back up to 99.5%",
+    rtp: "Pays back up to 99.7%",
     betRange: "Bet 1–5 coins",
   },
   {
@@ -48,7 +48,7 @@ export const GAMES: GameInfo[] = [
     description: "Beat the dealer to 21. Blackjack pays 3 to 2.",
     route: "/games/blackjack",
     section: "tables",
-    rtp: "Pays back about 99.5%",
+    rtp: "Pays back up to 99.38%",
     betRange: "Bet 1–500 coins",
   },
   {

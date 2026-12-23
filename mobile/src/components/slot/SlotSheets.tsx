@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { COMMITMENT_COPY, fairStatus, type Commitment } from "@/services/commitment";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { fonts, palette, spacing } from "@/theme";
@@ -137,12 +138,14 @@ export interface SlotFairRound {
   serverSeedHash: string;
   clientSeed: string;
   spins: number;
-  verification: SlotVerification;
+  verification: SlotVerification & { commitment?: Commitment };
 }
 
 export function SlotFairSheet({ visible, onClose, last, nextCommitHash, pending }: { visible: boolean; onClose: () => void; last: SlotFairRound | null; nextCommitHash: string | null; pending: boolean }) {
   const [open, setOpen] = useState(false);
-  const ok = isSlotVerified(last?.verification);
+  const status = last ? fairStatus(isSlotVerified(last.verification), last.verification.commitment ?? "unchecked") : null;
+  const ok = status === "verified";
+  const unchecked = status === "unchecked";
   return (
     <Sheet visible={visible} onClose={onClose} title="Fair spin check" subtitle="Every reel stop is re-checked on your device" testID="slot-fair-sheet">
       {pending ? (
@@ -155,13 +158,15 @@ export function SlotFairSheet({ visible, onClose, last, nextCommitHash, pending 
         </Surface>
       ) : last ? (
         <Surface border={ok ? "gold" : "hairline"} style={styles.verdict}>
-          <Ionicons name={ok ? "shield-checkmark" : "warning"} size={28} color={ok ? palette.emerald : palette.danger} />
+          <Ionicons name={ok ? "shield-checkmark" : unchecked ? "help-circle" : "warning"} size={28} color={ok ? palette.emerald : unchecked ? palette.warn : palette.danger} />
           <View style={styles.flex}>
-            <AppText variant="heading3">{ok ? "This round was fair" : "Verification failed"}</AppText>
+            <AppText variant="heading3">{ok ? "This round was fair" : unchecked ? "Commitment not checked" : "Verification failed"}</AppText>
             <AppText variant="bodySmall">
               {ok
-                ? `The revealed seed matches the fingerprint shown before you spun, and your phone reproduced all ${last.spins} reel result${last.spins === 1 ? "" : "s"}.`
-                : "Your phone could not reproduce this round from the revealed seed. Please don't trust it and contact support."}
+                ? `The revealed seed matches the fingerprint published before you spun, and your device reproduced all ${last.spins} reel result${last.spins === 1 ? "" : "s"}, the multipliers and the payout.`
+                : unchecked
+                  ? COMMITMENT_COPY.unchecked
+                  : "The reels, multipliers, feature length, payout or seed fingerprint did not match. Do not trust this round."}
             </AppText>
           </View>
         </Surface>
@@ -182,7 +187,10 @@ export function SlotFairSheet({ visible, onClose, last, nextCommitHash, pending 
         <View style={styles.details}>
           {last ? (
             <>
-              <Row k="Seed matches commitment" v={last.verification.seedHashMatches ? "Yes" : "No"} />
+              <Row k="Seed matches its fingerprint" v={last.verification.seedHashMatches ? "Yes" : "No"} />
+              <Row k="Fingerprint published before the spin" v={last.verification.commitment === "checked" ? "Yes" : last.verification.commitment === "mismatch" ? "No, it differed" : "Not checked"} />
+              <Row k="Multipliers and feature length" v={last.verification.multipliersMatch && last.verification.lengthMatches ? "Match" : "Do not match"} />
+              <Row k="Payout recomputed" v={last.verification.payoutMatches ? "Matches" : "Does not match"} />
               <Row k="Reel stops reproduced" v={last.verification.stopsMatch && last.verification.gridMatch ? "Yes" : `No (spins ${last.verification.mismatchNonces.join(", ")})`} />
               <Row k="Server seed (revealed)" v={last.serverSeed} mono />
               <Row k="Server seed hash (committed)" v={last.serverSeedHash} mono />

@@ -1,4 +1,5 @@
 import React, { forwardRef, memo, useEffect, useImperativeHandle, useMemo } from "react";
+import { useSvgId } from "@/components/ui/svgId";
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, G, Path, RadialGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
 import Animated, {
@@ -56,21 +57,22 @@ function wedge(rOut: number, rIn: number, a0: number, a1: number): string {
 }
 
 const StaticBowl = memo(function StaticBowl({ size }: { size: number }) {
+  const uid = useSvgId();
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${BASE} ${BASE}`} style={StyleSheet.absoluteFill}>
       <Defs>
-        <RadialGradient id="wood" cx="50%" cy="45%" r="55%">
+        <RadialGradient id={`${uid}wood`} cx="50%" cy="45%" r="55%">
           <Stop offset="0.82" stopColor={WOOD_LIGHT} />
           <Stop offset="1" stopColor={WOOD_DARK} />
         </RadialGradient>
-        <RadialGradient id="track" cx="50%" cy="50%" r="50%">
+        <RadialGradient id={`${uid}track`} cx="50%" cy="50%" r="50%">
           <Stop offset="0.7" stopColor="#1B2130" />
           <Stop offset="0.9" stopColor={TRACK} />
         </RadialGradient>
       </Defs>
-      <Circle cx={C} cy={C} r={R_RIM_OUT} fill="url(#wood)" />
+      <Circle cx={C} cy={C} r={R_RIM_OUT} fill={`url(#${uid}wood)`} />
       <Circle cx={C} cy={C} r={R_RIM_OUT - 1} fill="none" stroke={palette.gold} strokeWidth={2} />
-      <Circle cx={C} cy={C} r={R_RIM_IN} fill="url(#track)" stroke={palette.goldDeep} strokeWidth={1.5} />
+      <Circle cx={C} cy={C} r={R_RIM_IN} fill={`url(#${uid}track)`} stroke={palette.goldDeep} strokeWidth={1.5} />
       <Circle cx={C} cy={C} r={R_RIM_IN - 3} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1} />
       {Array.from({ length: 8 }, (_, i) => {
         const a = i * 45 + 22.5;
@@ -95,6 +97,7 @@ const StaticBowl = memo(function StaticBowl({ size }: { size: number }) {
 });
 
 const RotorArt = memo(function RotorArt({ size }: { size: number }) {
+  const uid = useSvgId();
   const pockets = useMemo(
     () =>
       WHEEL_ORDER.map((n, k) => {
@@ -107,12 +110,12 @@ const RotorArt = memo(function RotorArt({ size }: { size: number }) {
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${BASE} ${BASE}`}>
       <Defs>
-        <RadialGradient id="cone" cx="50%" cy="42%" r="55%">
+        <RadialGradient id={`${uid}cone`} cx="50%" cy="42%" r="55%">
           <Stop offset="0" stopColor="#7A4A22" />
           <Stop offset="0.7" stopColor={WOOD_LIGHT} />
           <Stop offset="1" stopColor={WOOD_DARK} />
         </RadialGradient>
-        <RadialGradient id="knob" cx="40%" cy="35%" r="65%">
+        <RadialGradient id={`${uid}knob`} cx="40%" cy="35%" r="65%">
           <Stop offset="0" stopColor={palette.goldLight} />
           <Stop offset="0.6" stopColor={palette.gold} />
           <Stop offset="1" stopColor={palette.goldDeep} />
@@ -147,15 +150,15 @@ const RotorArt = memo(function RotorArt({ size }: { size: number }) {
           </SvgText>
         </G>
       ))}
-      <Circle cx={C} cy={C} r={R_CONE} fill="url(#cone)" stroke={palette.gold} strokeWidth={1.6} />
+      <Circle cx={C} cy={C} r={R_CONE} fill={`url(#${uid}cone)`} stroke={palette.gold} strokeWidth={1.6} />
       <Circle cx={C} cy={C} r={44} fill="none" stroke="rgba(233,196,106,0.45)" strokeWidth={1} />
       {[0, 90, 180, 270].map((a) => (
         <G key={`arm${a}`} rotation={a} origin={`${C},${C}`}>
-          <Rect x={C - 2.6} y={C - 40} width={5.2} height={40} rx={2.6} fill="url(#knob)" />
-          <Circle cx={C} cy={C - 42} r={5.6} fill="url(#knob)" stroke={palette.goldDeep} strokeWidth={0.8} />
+          <Rect x={C - 2.6} y={C - 40} width={5.2} height={40} rx={2.6} fill={`url(#${uid}knob)`} />
+          <Circle cx={C} cy={C - 42} r={5.6} fill={`url(#${uid}knob)`} stroke={palette.goldDeep} strokeWidth={0.8} />
         </G>
       ))}
-      <Circle cx={C} cy={C} r={13} fill="url(#knob)" stroke={palette.goldDeep} strokeWidth={1} />
+      <Circle cx={C} cy={C} r={13} fill={`url(#${uid}knob)`} stroke={palette.goldDeep} strokeWidth={1} />
       <Circle cx={C - 3} cy={C - 4} r={3.5} fill="rgba(255,255,255,0.55)" />
     </Svg>
   );

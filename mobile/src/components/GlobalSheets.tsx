@@ -3,9 +3,11 @@ import { AppState, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { IAPSheet } from "@/components/IAPSheet";
+import { PurchaseSheet } from "@/components/demo/PurchaseSheet";
+import { ComplianceSheet } from "@/components/demo/ComplianceSheet";
+import { ConfirmSheet } from "@/components/demo/ConfirmSheet";
 import { CashOutSheet } from "@/components/CashOutSheet";
-import { ConnectWalletSheet } from "@/components/ConnectWalletSheet";
+import { DemoWalletSheet } from "@/components/demo/DemoWalletSheet";
 import { Toast } from "@/components/ui";
 import { useUiStore } from "@/stores/uiStore";
 import { useWalletStore } from "@/stores/walletStore";
@@ -85,35 +87,21 @@ function useSessionBaseline(isAuthenticated: boolean, onSignOut: () => void) {
 
 // Mounts app-wide sheets driven by uiStore.
 export function GlobalSheets() {
-  const iapOpen = useUiStore((s) => s.iapOpen);
+  const buyOpen = useUiStore((s) => s.buyOpen);
   const cashOutOpen = useUiStore((s) => s.cashOutOpen);
   const connectOpen = useUiStore((s) => s.connectOpen);
-  const connectPending = useUiStore((s) => s.connectPending);
-  const setConnectPending = useUiStore((s) => s.setConnectPending);
+  const complianceOpen = useUiStore((s) => s.complianceOpen);
+  const confirmOpen = useUiStore((s) => !!s.confirm);
   const closeAll = useUiStore((s) => s.closeAll);
   const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
-  const connectionStatus = useWalletStore((s) => s.connectionStatus);
-  const connectionError = useWalletStore((s) => s.connectionError);
-  const networkMismatch = useWalletStore((s) => s.networkMismatch);
   const reminderMin = useSettingsStore((s) => s.sessionReminderMin);
   const coinBalance = useGameStore((s) => s.coinBalance);
   const session = useSessionStore();
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isAuthenticated && connectPending) setConnectPending(false);
-    if (isAuthenticated && connectOpen) closeAll();
-  }, [isAuthenticated, connectPending, connectOpen, setConnectPending, closeAll]);
-
-  // Re-surface the connect sheet with progress or errors after the WalletConnect
-  // modal hands back, if the user started connecting from it.
-  const connectBusy = connectionStatus === "connecting" || connectionStatus === "authenticating";
-  const connectVisible =
-    !isAuthenticated && (connectOpen || (connectPending && (connectBusy || !!connectionError || networkMismatch)));
-
   // Never stack the reality check on top of another sheet; it waits until they close.
-  const clock = useSessionClock(reminderMin, iapOpen || cashOutOpen || connectVisible);
+  const clock = useSessionClock(reminderMin, buyOpen || cashOutOpen || connectOpen || complianceOpen || confirmOpen);
   useSessionBaseline(isAuthenticated, clock.restart);
 
   const keepPlaying = clock.acknowledge;
@@ -124,11 +112,6 @@ export function GlobalSheets() {
     router.navigate("/");
   }, [clock, closeAll]);
 
-  const closeConnect = useCallback(() => {
-    setConnectPending(false);
-    closeAll();
-  }, [setConnectPending, closeAll]);
-
   const onPurchased = useCallback((coins: number) => {
     useSessionStore.getState().recordPurchase(coins);
     setToast(coins > 0 ? `${formatCoins(coins)} coins added` : "Coins added");
@@ -137,9 +120,11 @@ export function GlobalSheets() {
 
   return (
     <>
-      <IAPSheet visible={iapOpen} onClose={closeAll} onPurchased={onPurchased} />
+      <PurchaseSheet visible={buyOpen} onClose={closeAll} onPurchased={onPurchased} />
       <CashOutSheet visible={cashOutOpen} onClose={closeAll} />
-      <ConnectWalletSheet visible={connectVisible} onClose={closeConnect} />
+      <DemoWalletSheet visible={connectOpen && !isAuthenticated} onClose={closeAll} />
+      <ComplianceSheet visible={complianceOpen && isAuthenticated} onClose={closeAll} />
+      <ConfirmSheet />
       <RealityCheckSheet
         visible={clock.due}
         sessionMs={clock.due ? clock.totalActive() : 0}

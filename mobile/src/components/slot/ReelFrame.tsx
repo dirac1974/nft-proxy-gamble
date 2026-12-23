@@ -1,4 +1,5 @@
 import React, { memo } from "react";
+import { useSvgId } from "@/components/ui/svgId";
 import { StyleSheet, View } from "react-native";
 import { LinearGradient as LG } from "expo-linear-gradient";
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
@@ -42,6 +43,7 @@ export function frameGeometry(width: number, maxHeight?: number): FrameGeometry 
 type Mode = "base" | "free";
 
 export const FrameArt = memo(function FrameArt({ g, mode }: { g: FrameGeometry; mode: Mode }) {
+  const uid = useSvgId();
   const { W, H, B, D, cell, innerW, innerH } = g;
   const lac = mode === "free" ? ["#4FC79B", C.jade, C.jadeD] : [C.rubyL, C.ruby, C.lacquer];
   const glass = mode === "free" ? ["#123D35", "#0A2620", "#06140F"] : ["#1E2366", "#12153D", "#080A1E"];
@@ -54,20 +56,20 @@ export const FrameArt = memo(function FrameArt({ g, mode }: { g: FrameGeometry; 
   return (
     <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
-        <LinearGradient id="rf-g" x1="0" y1="0" x2="0" y2="1">
+        <LinearGradient id={`${uid}rf-g`} x1="0" y1="0" x2="0" y2="1">
           {goldStops()}
         </LinearGradient>
-        <LinearGradient id={`rf-l-${mode}`} x1="0" y1="0" x2="0" y2="1">
+        <LinearGradient id={`${uid}rf-l-${mode}`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={lac[0]} />
           <Stop offset="0.4" stopColor={lac[1]} />
           <Stop offset="1" stopColor={lac[2]} />
         </LinearGradient>
-        <LinearGradient id={`rf-w-${mode}`} x1="0" y1="0" x2="0" y2="1">
+        <LinearGradient id={`${uid}rf-w-${mode}`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={glass[2]} />
           <Stop offset="0.5" stopColor={glass[0]} />
           <Stop offset="1" stopColor={glass[2]} />
         </LinearGradient>
-        <LinearGradient id="rf-d" x1="0" y1="0" x2="1" y2="0">
+        <LinearGradient id={`${uid}rf-d`} x1="0" y1="0" x2="1" y2="0">
           <Stop offset="0" stopColor={C.goldD} />
           <Stop offset="0.5" stopColor={C.goldL} />
           <Stop offset="1" stopColor={C.goldD} />
@@ -75,33 +77,33 @@ export const FrameArt = memo(function FrameArt({ g, mode }: { g: FrameGeometry; 
       </Defs>
       {/* outer gold bevel */}
       <Rect x={0} y={0} width={W} height={H} rx={14} fill={C.ink} />
-      <Rect x={1.5} y={1.5} width={W - 3} height={H - 3} rx={12.5} fill="url(#rf-g)" />
+      <Rect x={1.5} y={1.5} width={W - 3} height={H - 3} rx={12.5} fill={`url(#${uid}rf-g)`} />
       <Rect x={1.5} y={1.5} width={W - 3} height={H - 3} rx={12.5} fill="none" stroke={C.goldL} strokeWidth={0.75} />
       {/* ruby (jade in free games) lacquer band */}
       <Rect x={4.5} y={4.5} width={W - 9} height={H - 9} rx={10} fill={C.ink} />
-      <Rect x={5.5} y={5.5} width={W - 11} height={H - 11} rx={9} fill={`url(#rf-l-${mode})`} />
+      <Rect x={5.5} y={5.5} width={W - 11} height={H - 11} rx={9} fill={`url(#${uid}rf-l-${mode})`} />
       <Path d={`M${18} 6.6 L${W - 18} 6.6`} stroke="#fff" strokeOpacity={0.35} strokeWidth={1} strokeLinecap="round" />
       {/* inner gold bevel around the glass: ink 3 → goldDeep 2 → goldLight 0.75 */}
       <Rect x={B - 2} y={B - 2} width={innerW + 4} height={innerH + 4} rx={4} fill="none" stroke={C.ink} strokeWidth={3} />
       <Rect x={B - 2} y={B - 2} width={innerW + 4} height={innerH + 4} rx={4} fill="none" stroke={C.goldD} strokeWidth={2} />
       <Rect x={B - 2} y={B - 2} width={innerW + 4} height={innerH + 4} rx={4} fill="none" stroke={C.goldL} strokeWidth={0.75} />
-      <Rect x={B} y={B} width={innerW} height={innerH} fill={`url(#rf-w-${mode})`} />
+      <Rect x={B} y={B} width={innerW} height={innerH} fill={`url(#${uid}rf-w-${mode})`} />
       {/* dividers */}
       {Array.from({ length: REELS - 1 }, (_, i) => {
         const x = B + (i + 1) * cell + i * D;
-        return <Rect key={i} x={x} y={B} width={D} height={innerH} fill="url(#rf-d)" />;
+        return <Rect key={i} x={x} y={B} width={D} height={innerH} fill={`url(#${uid}rf-d)`} />;
       })}
       {/* corner knots + top crest */}
       {corners.map(([x, y], i) => (
         <React.Fragment key={i}>
           <Circle cx={x} cy={y} r={B * 0.42} fill={C.ink} />
-          <Circle cx={x} cy={y} r={B * 0.36} fill="url(#rf-g)" />
+          <Circle cx={x} cy={y} r={B * 0.36} fill={`url(#${uid}rf-g)`} />
           <Circle cx={x} cy={y} r={B * 0.16} fill={lac[1]} stroke={C.ink} strokeWidth={0.6} />
         </React.Fragment>
       ))}
       <Path
         d={`M${W / 2 - 16} ${B / 2} L${W / 2} ${B / 2 - 6} L${W / 2 + 16} ${B / 2} L${W / 2} ${B / 2 + 6} Z`}
-        fill="url(#rf-g)"
+        fill={`url(#${uid}rf-g)`}
         stroke={C.ink}
         strokeWidth={1}
       />

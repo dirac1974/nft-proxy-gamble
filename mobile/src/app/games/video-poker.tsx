@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { fairStatus } from "@/services/commitment";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -55,13 +56,13 @@ const SLACK_H = 24;
 
 // Cards are capped by width (5 across); leftover height grows the paytable glass
 // instead of leaving empty bands around the banner.
-export function cabinetLayout(screenW: number, bodyH: number | null, rows: number): { cardWidth: number; rowHeight: number } {
+export function cabinetLayout(screenW: number, bodyH: number | null, rows: number, maxCard = 96): { cardWidth: number; rowHeight: number } {
   const byWidth = Math.floor((screenW - SIDE * 2 - CARD_GAP * (HAND_SIZE - 1)) / HAND_SIZE);
   if (!bodyH) return { cardWidth: Math.min(80, byWidth), rowHeight: PAYTABLE_MIN_ROW };
   const fixed = TABS_H + METER_H + DECK_H + BODY_GAPS + BANNER_H + HELD_H + HOLD_H + FAIR_H + TABLE_GAPS + SLACK_H;
   const minPaytable = rows * PAYTABLE_MIN_ROW;
   const byHeight = Math.floor((bodyH - fixed - minPaytable) / CARD_RATIO);
-  const cardWidth = Math.max(48, Math.min(96, byWidth, byHeight));
+  const cardWidth = Math.max(48, Math.min(maxCard, byWidth, byHeight));
   const rowHeight = (bodyH - fixed - cardWidth * CARD_RATIO) / rows;
   return { cardWidth, rowHeight };
 }
@@ -73,7 +74,7 @@ export default function VideoPokerScreen() {
   }, []);
   const qc = useQueryClient();
   const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
-  const openIAP = useUiStore((s) => s.openIAP);
+  const openBuy = useUiStore((s) => s.openBuy);
   const openConnect = useUiStore((s) => s.openConnect);
   const reduceMotion = useSettingsStore((s) => s.reduceMotion);
   const {
@@ -133,7 +134,7 @@ export default function VideoPokerScreen() {
 
   const { width: screenW } = useWindowDimensions();
   const [bodyH, setBodyH] = useState<number | null>(null);
-  const { cardWidth, rowHeight } = cabinetLayout(screenW, bodyH, PAYTABLES[variant].length);
+  const { cardWidth, rowHeight } = cabinetLayout(Math.min(screenW, CABINET_MAX_W), bodyH, PAYTABLES[variant].length, screenW >= 1024 ? 150 : 96);
 
   // ---- DEAL chains start-session → deal: a fresh seed commitment for every hand ----
   const dealMutation = useMutation({
@@ -304,12 +305,16 @@ export default function VideoPokerScreen() {
   const madeHand = useMemo(() => (inHand && dealt ? evaluateHand(dealt.dealtCards, variant) : "LOSE"), [inHand, dealt, variant]);
 
   const verification = useMemo(
-    () => (session && dealt && result ? verifyVideoPokerHand(session, dealt, result) : null),
-    [session, dealt, result],
+    () => (session && dealt && result ? verifyVideoPokerHand(session, dealt, result, variant) : null),
+    [session, dealt, result, variant],
   );
-  const fairOk = verification ? isVerified(verification) : null;
-  const fairState: FairnessState | null =
-    fairOk === true ? "verified" : fairOk === false ? "failed" : session ? "sealed" : busy ? "pending" : null;
+  const fairState: FairnessState | null = verification
+    ? fairStatus(isVerified(verification), verification.commitment)
+    : session
+      ? "sealed"
+      : busy
+        ? "pending"
+        : null;
 
   const creditShown = creditOverride ?? (showFinal && !revealed ? coinBalance - payout : coinBalance);
   const hideToast = useCallback(() => setToast(null), []);
@@ -377,7 +382,7 @@ export default function VideoPokerScreen() {
         <Pressable
           onPress={() => {
             haptic("light");
-            openIAP();
+            openBuy();
           }}
           style={styles.iconBtn}
           accessibilityRole="button"
@@ -414,9 +419,9 @@ export default function VideoPokerScreen() {
           <View style={styles.locked}>
             <EmptyState
               icon="wallet-outline"
-              title="Connect your wallet to start playing"
-              body="Your credits and every hand are tied to your wallet. You can look at the pays first."
-              cta={{ label: "Connect wallet", onPress: openConnect, testID: "connect-wallet" }}
+              title="Sign in to start playing"
+              body="Your credits and every hand are tied to your demo wallet. You can look at the pays first."
+              cta={{ label: "Demo wallet", onPress: openConnect, testID: "connect-wallet" }}
               testID="video-poker-locked"
             />
             <Button label="See pays" variant="ghost" icon="grid-outline" onPress={() => setPaytableOpen(true)} testID="paytable-button" />
@@ -552,7 +557,7 @@ export default function VideoPokerScreen() {
       {paytableSheet}
 
       {session && dealt && result && (
-        <ProvablyFairModal visible={fairOpen} onClose={() => setFairOpen(false)} session={session} dealt={dealt} result={result} />
+        <ProvablyFairModal visible={fairOpen} onClose={() => setFairOpen(false)} session={session} dealt={dealt} result={result} variant={variant} />
       )}
 
       <WinOverlay
@@ -566,6 +571,8 @@ export default function VideoPokerScreen() {
     </View>
   );
 }
+
+const CABINET_MAX_W = 1100;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: cab.screenBottom },

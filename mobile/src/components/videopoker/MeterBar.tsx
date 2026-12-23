@@ -2,7 +2,7 @@ import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { fonts, spacing } from "@/theme";
 import { AppText, CoinIcon } from "@/components/ui";
-import { coinsToUsd, formatCoins } from "@/config/brand";
+import { formatCredits, formatCoins } from "@/config/brand";
 import { cab, cabText } from "./cabinet";
 
 interface MeterBarProps {
@@ -15,7 +15,7 @@ interface MeterBarProps {
 
 // Classic LED meter row: WIN · BET · CREDIT. Presentational; rack-up lives in the screen.
 export function MeterBar({ win, bet, credit, showUsd, onToggleUnits }: MeterBarProps) {
-  const fmt = (n: number) => (showUsd ? coinsToUsd(n) : formatCoins(n));
+  const fmt = (n: number) => (showUsd ? formatCredits(n) : formatCoins(n));
   return (
     <View style={styles.bar}>
       <Meter label="Win" value={fmt(Math.max(0, win))} align="left" testID="meter-win" />
@@ -24,7 +24,7 @@ export function MeterBar({ win, bet, credit, showUsd, onToggleUnits }: MeterBarP
         onPress={onToggleUnits}
         style={styles.meterRight}
         accessibilityRole="button"
-        accessibilityLabel={`Credit ${fmt(credit)}. Tap to show ${showUsd ? "credits" : "dollars"}`}
+        accessibilityLabel={`Credit ${fmt(credit)}. Tap to show ${showUsd ? "coins" : "DEMO credits"}`}
         testID="meter-credit-toggle"
         hitSlop={6}
       >

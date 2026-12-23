@@ -1,3 +1,4 @@
+import { COMMITMENT_COPY, fairStatus, type Commitment } from "@/services/commitment";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -17,7 +18,7 @@ export interface FairSpin {
   serverSeedHash: string;
   clientSeed: string;
   nonce: number;
-  verification: RouletteVerificationResult;
+  verification: RouletteVerificationResult & { payoutMatches?: boolean; commitment?: Commitment };
 }
 
 interface FairnessSheetProps {
@@ -28,27 +29,31 @@ interface FairnessSheetProps {
 }
 
 export function isVerified(v: RouletteVerificationResult | null | undefined): boolean {
-  return !!v && v.seedHashMatches && v.numberMatches;
+  return !!v && v.seedHashMatches && v.numberMatches && (v as { payoutMatches?: boolean }).payoutMatches !== false;
 }
 
 export function FairnessSheet({ visible, onClose, lastSpin, nextCommitHash }: FairnessSheetProps) {
   const [open, setOpen] = useState(false);
-  const ok = isVerified(lastSpin?.verification);
+  const status = lastSpin ? fairStatus(isVerified(lastSpin.verification), lastSpin.verification.commitment ?? "unchecked") : null;
+  const ok = status === "verified";
+  const unchecked = status === "unchecked";
   return (
     <Sheet visible={visible} onClose={onClose} title="Fair spin check" subtitle="Every result is checked on your device" testID="roulette-fair-sheet">
       {lastSpin ? (
         <Surface border={ok ? "gold" : "hairline"} style={styles.verdict}>
           <Ionicons
-            name={ok ? "shield-checkmark" : "warning"}
+            name={ok ? "shield-checkmark" : unchecked ? "help-circle" : "warning"}
             size={28}
-            color={ok ? palette.emerald : palette.danger}
+            color={ok ? palette.emerald : unchecked ? palette.warn : palette.danger}
           />
           <View style={styles.flex}>
-            <AppText variant="heading3">{ok ? "This spin was fair" : "Verification failed"}</AppText>
+            <AppText variant="heading3">{ok ? "This spin was fair" : unchecked ? "Commitment not checked" : "Verification failed"}</AppText>
             <AppText variant="bodySmall">
               {ok
-                ? `Before you bet, the table locked in a secret seed and showed you its fingerprint. After the spin it revealed the seed, and your phone re-calculated the result itself: ${lastSpin.winningNumber} ${pocketColor(lastSpin.winningNumber)}. It matches.`
-                : "Your phone could not reproduce this result from the revealed seed. Please don't trust this spin and contact support."}
+                ? `Before you bet, the table locked in a secret seed and showed you its fingerprint. After the spin it revealed the seed, and your phone re-calculated the result itself: ${lastSpin.winningNumber} ${pocketColor(lastSpin.winningNumber)}. It matches, and so does the payout.`
+                : unchecked
+                  ? COMMITMENT_COPY.unchecked
+                  : "The number, the payout or the seed fingerprint did not match. Do not trust this spin."}
             </AppText>
           </View>
         </Surface>
@@ -82,7 +87,9 @@ export function FairnessSheet({ visible, onClose, lastSpin, nextCommitHash }: Fa
             <>
               <Row k="Winning number" v={String(lastSpin.winningNumber)} />
               <Row k="Recomputed number" v={String(lastSpin.verification.expectedNumber)} />
-              <Row k="Seed matches commitment" v={lastSpin.verification.seedHashMatches ? "Yes" : "No"} />
+              <Row k="Seed matches its fingerprint" v={lastSpin.verification.seedHashMatches ? "Yes" : "No"} />
+              <Row k="Fingerprint published before the spin" v={lastSpin.verification.commitment === "checked" ? "Yes" : lastSpin.verification.commitment === "mismatch" ? "No, it differed" : "Not checked"} />
+              <Row k="Payout recomputed" v={lastSpin.verification.payoutMatches === false ? "Does not match" : "Matches"} />
               <Row k="Server seed (revealed)" v={lastSpin.serverSeed} mono />
               <Row k="Server seed hash (committed)" v={lastSpin.serverSeedHash} mono />
               <Row k="Client seed" v={lastSpin.clientSeed} mono />

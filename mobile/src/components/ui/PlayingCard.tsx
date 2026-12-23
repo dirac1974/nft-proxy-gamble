@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useSvgId } from "@/components/ui/svgId";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   interpolate,
@@ -11,7 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Defs, G, Line, Path, Pattern, Rect } from "react-native-svg";
 import { fonts, motion, palette, shadows } from "@/theme";
-import { decodeCard } from "@/services/walletService";
+import { decodeCard } from "@/services/cards";
 import { AppText } from "./AppText";
 
 type SuitName = "clubs" | "diamonds" | "hearts" | "spades";
@@ -135,19 +136,20 @@ function CardFront({ cardIndex, width }: { cardIndex: number; width: number }) {
 }
 
 function CardBack({ width }: { width: number }) {
+  const uid = useSvgId();
   const height = width * CARD_RATIO;
   return (
     <View style={[StyleSheet.absoluteFill, { padding: width * 0.06, backgroundColor: palette.ivory }]}>
       <View style={[styles.backInner, { borderRadius: width * 0.06 }]}>
         <Svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
           <Defs>
-            <Pattern id="lattice" width={8} height={8} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <Pattern id={`${uid}lattice`} width={8} height={8} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <Line x1={0} y1={0} x2={0} y2={8} stroke={palette.goldDeep} strokeWidth={0.8} opacity={0.6} />
               <Line x1={0} y1={0} x2={8} y2={0} stroke={palette.goldDeep} strokeWidth={0.8} opacity={0.6} />
             </Pattern>
           </Defs>
           <Rect x={0} y={0} width={width} height={height} fill={palette.cardBack} />
-          <Rect x={0} y={0} width={width} height={height} fill="url(#lattice)" />
+          <Rect x={0} y={0} width={width} height={height} fill={`url(#${uid}lattice)`} />
           <Rect
             x={width * 0.08}
             y={width * 0.08}

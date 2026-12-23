@@ -1,9 +1,9 @@
 import React, { useState } from "react";
-import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
-import Constants from "expo-constants";
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { router } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import { AppText, Badge, Button, ListRow, ListSection, haptic } from "@/components/ui";
 import { copyText } from "@/components/wallet/clipboard";
@@ -11,8 +11,11 @@ import { ResponsibleGamingSection } from "@/components/shell/ResponsibleGamingSe
 import { useWalletStore } from "@/stores/walletStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
-import { CHAIN } from "@/services/walletService";
-import { BRAND } from "@/config/brand";
+import { useCompliance } from "@/components/demo/ComplianceSheet";
+import { useTabBarPad } from "@/components/layout/useLayout";
+import { DEMO_WALLET_WARNING, signOut } from "@/services/demoWallet";
+import { useDemoStore } from "@/stores/demoStore";
+import { DEMO_NOTICE } from "@/config/brand";
 import { fonts, palette, spacing } from "@/theme";
 
 const APP_VERSION = "0.3.0";
@@ -42,25 +45,32 @@ function GoldSwitch({ value, onChange, label }: { value: boolean; onChange: (v: 
 }
 
 export default function ProfileScreen() {
-  const { address, isAuthenticated, disconnect } = useWalletStore();
+  const { address, isAuthenticated } = useWalletStore();
   const settings = useSettingsStore();
   const openConnect = useUiStore((s) => s.openConnect);
-  const tabBarHeight = useBottomTabBarHeight();
+  const tabPad = useTabBarPad();
+  const askConfirm = useUiStore((s) => s.askConfirm);
+  const openCompliance = useUiStore((s) => s.openCompliance);
+  const apiBase = useDemoStore((s) => s.apiBase);
+  const contract = useDemoStore((s) => s.config?.voucherAddress) ?? "";
+  const compliance = useCompliance().data;
+  const qc = useQueryClient();
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const contractAddress = (Constants.expoConfig?.extra?.contractAddress as string | undefined) ?? "Not configured";
 
   const connected = isAuthenticated && !!address;
   const shortAddress = address ? `${address.slice(0, 6)}…${address.slice(-4)}` : null;
   const initials = address ? address.slice(2, 4).toUpperCase() : "";
   const [c1, c2] = avatarColors(address ?? "0x00");
 
-  const handleDisconnect = () => {
-    Alert.alert("Disconnect wallet?", "You'll need to reconnect your wallet to play again.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Disconnect", style: "destructive", onPress: () => void disconnect() },
-    ]);
-  };
+  const handleDisconnect = () =>
+    askConfirm({
+      title: "Sign out?",
+      body: "Your demo key stays on this device, so signing in again brings back the same wallet and vouchers.",
+      confirmLabel: "Sign out",
+      danger: true,
+      onConfirm: () => void signOut().then(() => qc.clear()),
+    });
 
   const handleCopy = () => {
     if (!address) return;
@@ -69,30 +79,6 @@ export default function ProfileScreen() {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     }
-  };
-
-  const handleReportBug = async () => {
-    const osLine = `${Platform.OS} ${Platform.Version}`;
-    const subject = encodeURIComponent(`${BRAND.name} — Bug report`);
-    const body = encodeURIComponent(
-      [
-        "What happened?",
-        "",
-        "",
-        "---",
-        `App: ${APP_VERSION} (${Constants.expoConfig?.version ?? "unknown"})`,
-        `Platform: ${osLine}`,
-        `Wallet: ${address ?? "(not connected)"}`,
-        `Network: ${CHAIN.name}`,
-      ].join("\n"),
-    );
-    const mailto = `mailto:${BRAND.supportEmail}?subject=${subject}&body=${body}`;
-    const supported = await Linking.canOpenURL(mailto).catch(() => false);
-    if (!supported) {
-      Alert.alert("No mail app available", `Please email ${BRAND.supportEmail} with the details.`);
-      return;
-    }
-    void Linking.openURL(mailto);
   };
 
   const toggle = (key: ToggleKey) => (v: boolean) => settings.set(key, v);
@@ -105,7 +91,7 @@ export default function ProfileScreen() {
       </SafeAreaView>
       <ScrollView
         style={styles.flex}
-        contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight + spacing.lg }]}
+        contentContainerStyle={[styles.content, { paddingBottom: tabPad + spacing.lg }]}
         showsVerticalScrollIndicator={false}
       >
         {connected ? (
@@ -126,7 +112,7 @@ export default function ProfileScreen() {
                   <Ionicons name={copied ? "checkmark" : "copy-outline"} size={16} color={palette.gold} />
                 </Pressable>
               </View>
-              <Badge label="Connected" tone="success" icon="ellipse" />
+              <Badge label="Signed in" tone="success" icon="ellipse" />
             </View>
           </View>
         ) : (
@@ -135,11 +121,31 @@ export default function ProfileScreen() {
               <Ionicons name="person" size={26} color={palette.textFaint} />
             </View>
             <View style={styles.flex}>
-              <AppText variant="heading3">Not connected</AppText>
-              <AppText variant="bodySmall">Connect a wallet to play and cash out.</AppText>
+              <AppText variant="heading3">Not signed in</AppText>
+              <AppText variant="bodySmall">A demo wallet signs you in to play and cash out.</AppText>
             </View>
-            <Button label="Connect" size="sm" onPress={openConnect} testID="profile-connect" />
+            <Button label="Demo wallet" size="sm" onPress={openConnect} testID="profile-connect" />
           </View>
+        )}
+
+        {connected && (
+          <ListSection title="Demo wallet">
+            <View style={styles.wallet}>
+              <AppText style={styles.address} selectable testID="demo-address">
+                {address}
+              </AppText>
+              <AppText variant="bodySmall" tone="gold">
+                {DEMO_WALLET_WARNING}
+              </AppText>
+            </View>
+            <ListRow
+              icon="shield-checkmark"
+              label="Licence checks (simulated)"
+              value={compliance ? (compliance.identity && compliance.age && compliance.regionLicensed ? "Passed" : "Incomplete") : ""}
+              onPress={openCompliance}
+              testID="profile-compliance"
+            />
+          </ListSection>
         )}
 
         <ListSection title="Play">
@@ -165,13 +171,15 @@ export default function ProfileScreen() {
 
         {connected && (
           <ListSection title="Account">
-            <ListRow icon="log-out-outline" label="Disconnect wallet" tone="danger" onPress={handleDisconnect} testID="disconnect" />
+            <ListRow icon="log-out-outline" label="Sign out" tone="danger" onPress={handleDisconnect} testID="disconnect" />
           </ListSection>
         )}
 
         <ListSection title="About">
           <ListRow icon="information-circle" label="Version" value={APP_VERSION} />
-          <ListRow icon="bug" label="Report a bug" onPress={() => void handleReportBug()} />
+          {Platform.OS !== "web" && (
+            <ListRow icon="server" label="Demo server" value={apiBase} onPress={() => router.push("/server" as never)} testID="profile-server" />
+          )}
           <ListRow
             icon="construct"
             label="Advanced"
@@ -179,24 +187,22 @@ export default function ProfileScreen() {
             right={<Ionicons name={advancedOpen ? "chevron-up" : "chevron-down"} size={16} color={palette.textFaint} />}
             chevron={false}
           />
-          {advancedOpen && <ListRow label="Network" value={CHAIN.name} />}
+          {advancedOpen && <ListRow label="Network" value="Demo chain (local, 31337)" />}
           {advancedOpen && (
             <ListRow
               label="Voucher contract"
-              value={contractAddress.length > 20 ? `${contractAddress.slice(0, 8)}…${contractAddress.slice(-6)}` : contractAddress}
+              value={contract.length > 20 ? `${contract.slice(0, 8)}…${contract.slice(-6)}` : contract}
             />
           )}
           {advancedOpen && <ListRow label="Fairness method" detail="keccak256 commit-reveal, per-user server-seed chain" />}
         </ListSection>
 
-        {/* TODO(legal): "Entertainment only — not real money gambling" contradicts USDC cash-out. Needs legal review. */}
-        <View style={styles.legal}>
-          <AppText variant="caption" align="center">
-            Entertainment only — not real money gambling
+        <View style={styles.legal} testID="profile-notice">
+          <AppText variant="bodyStrong" align="center">
+            {DEMO_NOTICE}
           </AppText>
           <AppText variant="caption" align="center">
-            This app is for entertainment purposes only. NFT vouchers represent in-app collectibles, not financial
-            instruments. Must be 18+ to use. Not available in jurisdictions where restricted by law.
+            Staking coins on chance and cashing out is gambling, shown here with simulated value only. 18+.
           </AppText>
         </View>
       </ScrollView>
@@ -207,8 +213,10 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.bg },
   flex: { flex: 1 },
-  headerBar: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.s12 },
-  content: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, gap: spacing.lg },
+  headerBar: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.s12, width: "100%", maxWidth: 720, alignSelf: "center" },
+  wallet: { padding: spacing.md, gap: spacing.xs },
+  address: { fontFamily: "monospace", fontSize: 12, color: palette.text },
+  content: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, gap: spacing.lg, width: "100%", maxWidth: 720, alignSelf: "center" },
   identity: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   avatar: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center" },
   avatarEmpty: { backgroundColor: palette.surfaceHi, borderWidth: 1, borderColor: palette.hairlineStrong },
