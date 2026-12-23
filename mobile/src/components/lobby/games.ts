@@ -1,6 +1,6 @@
 import type { Href } from "expo-router";
 
-export type GameId = "video-poker" | "blackjack" | "roulette" | "keno" | "keno-quad" | "slot";
+export type GameId = "video-poker" | "blackjack" | "roulette" | "keno" | "keno-quad" | "slot" | "baccarat" | "derby";
 export type GameSection = "machines" | "tables";
 
 export interface GameInfo {
@@ -59,6 +59,28 @@ export const GAMES: GameInfo[] = [
     section: "tables",
     rtp: "Pays back 97.3%",
     betRange: "Bet 1–1,000 coins",
+  },
+  // Baccarat: backend/src/services/baccarat.ts. Exact returns in demo/math/RESULTS.md.
+  {
+    id: "baccarat",
+    title: "Baccarat",
+    description: "Player or banker, closest to nine. No commission.",
+    route: "/games/baccarat",
+    section: "tables",
+    rtp: "Pays back up to 98.98%",
+    betRange: "Bet 1–1,000 coins",
+    isNew: true,
+  },
+  // Horse racing: backend/src/services/derby.ts. 96% on every win bet, 94–96% on pairs.
+  {
+    id: "derby",
+    title: "Golden Mile Derby",
+    description: "Six mechanical horses, two laps, new odds every race.",
+    route: "/games/derby",
+    section: "machines",
+    rtp: "Pays back up to 96%",
+    betRange: "Bet 10–1,000 coins",
+    isNew: true,
   },
   // Keno: backend/src/services/keno.ts — RTP 92.5–94.4% by spot count, bets 10/20/50 per card.
   {

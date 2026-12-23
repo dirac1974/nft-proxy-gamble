@@ -2,6 +2,8 @@ import { useDemoStore } from "@/stores/demoStore";
 import { useUiStore } from "@/stores/uiStore";
 import { useWalletStore } from "@/stores/walletStore";
 import { verifyAndExtractBalance, type SignedBalanceResponse } from "./balanceVerification";
+import type { BaccaratBet, BaccaratHand } from "./baccaratFair";
+import type { DerbyBet } from "./derbyFair";
 import { withClientSeed } from "./clientSeed";
 import { expecting, withCommitment } from "./commitment";
 
@@ -231,6 +233,44 @@ export const rouletteApi = {
     };
   },
 };
+
+// One-shot table games (backend/src/routes/oneShotGame.ts): place bets, get the settled round back.
+export interface OneShotSession {
+  sessionId: string;
+  gameType: string;
+  serverSeedHash: string;
+  clientSeed: string;
+  nextServerSeedHash?: string;
+  nonce: number;
+}
+export interface OneShotResult {
+  totalWagered: number;
+  totalReturn: number;
+  netProfit: number;
+  serverSeed: string;
+  serverSeedHash: string;
+  clientSeed: string;
+  nonce: number;
+  results: { payout: number }[];
+  newBalance: number;
+}
+
+const oneShotApi = <Bet, Outcome>(name: string, path: string) => ({
+  startSession: (clientSeed?: string) =>
+    committed((expected) => withClientSeed(name, clientSeed, (seed) =>
+      request<OneShotSession>(`${path}/start-session`, { method: "POST", body: JSON.stringify({ clientSeed: seed, ...expecting(expected) }) }),
+    )),
+  play: async (sessionId: string, bets: Bet[]): Promise<OneShotResult & Outcome> => {
+    const resp = await request<SignedBalanceResponse & Omit<OneShotResult, "newBalance"> & Outcome>(`${path}/play`, {
+      method: "POST",
+      body: JSON.stringify({ sessionId, bets }),
+    });
+    return { ...resp, newBalance: extractVerifiedBalance(resp) };
+  },
+});
+
+export const baccaratApi = oneShotApi<BaccaratBet, BaccaratHand>("Baccarat", "/baccarat");
+export const derbyApi = oneShotApi<DerbyBet, { weights: number[]; finish: number[] }>("Horse racing", "/derby");
 
 // Blackjack
 export type BlackjackActionName = "hit" | "stand" | "double" | "split";

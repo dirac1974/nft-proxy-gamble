@@ -216,3 +216,44 @@ Game type id: `blackjack-6deck-h17-1-0`. Engine: `backend/src/services/blackjack
 
 One round per session: the revealed seed can never be re-dealt (outcome-prediction
 defense — the same C-1 class rule as video poker and roulette).
+
+---
+
+# Game Rules: Baccarat
+
+Punto banco, eight decks, a fresh shoe every hand, no commission. One request settles a hand. There are no choices after betting.
+
+- Points: ace 1, 2 to 9 face value, tens and pictures 0. Only the last digit of a total counts.
+- Two cards each. If either hand totals 8 or 9, both stand.
+- The player draws on 0 to 5 and stands on 6 or 7. If the player stands, the banker draws on 0 to 5.
+- If the player drew, the banker follows the standard table: always draws on 0 to 2; on 3 unless the player's third card counts 8;
+  on 4 if it counts 2 to 7; on 5 if 4 to 7; on 6 if 6 or 7; stands on 7.
+
+| Bet | Pays | Returns (exact) |
+|---|---|---|
+| Banker | 1:1; a three-card winning 7 returns the stake; a tie returns the stake | 98.982% |
+| Player | 1:1; a tie returns the stake | 98.765% |
+| Tie | 8:1 | 85.640% |
+| Player pair, banker pair | 11:1, first two cards of equal rank | 89.639% |
+
+Limits: each bet once per hand, whole coins, 1,000 coins in total.
+
+---
+
+# Game Rules: Golden Mile Derby (horse racing)
+
+A six-horse race in the style of a mechanical derby table. One request settles a race. The result is drawn when bets close; the
+animation shows it.
+
+- Every race has one of five fields, shuffled into lanes. A field gives each horse a weight, and the weights total 125.
+- Finishing order is drawn in proportion to weight, without replacement.
+- The odds are posted before betting and give the total return per coin, stake included.
+
+| Bet | Wins when | Returns (exact) |
+|---|---|---|
+| Win | the horse is first | 96% for every horse in every race |
+| Quinella | the two horses are first and second, either order | 94.16% to 95.98%, average 95.63% |
+| Exacta | the two horses are first and second in order | 95.49% to 96%, average 95.91% |
+
+Quinella and exacta odds are the fair odds times 96%, rounded down to a tenth. Bets are multiples of 10 coins, so every payout is
+a whole number. Limits: 20 bets and 1,000 coins a race.

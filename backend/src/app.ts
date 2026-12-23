@@ -9,6 +9,8 @@ import demoRoutes from "./routes/demo.js";
 import fairnessRoutes from "./routes/fairness.js";
 import gameRoutes from "./routes/game.js";
 import rouletteRoutes from "./routes/roulette.js";
+import baccaratRoutes from "./routes/baccarat.js";
+import derbyRoutes from "./routes/derby.js";
 import kenoRoutes from "./routes/keno.js";
 import slotsRoutes from "./routes/slots.js";
 import attestationRoutes from "./routes/attestation.js";
@@ -97,6 +99,8 @@ export function createApp(): express.Application {
   app.use("/fairness", gameLimiter, fairnessRoutes);
   app.use("/game", gameLimiter, gameRoutes);
   app.use("/roulette", gameLimiter, rouletteRoutes);
+  app.use("/baccarat", gameLimiter, baccaratRoutes);
+  app.use("/derby", gameLimiter, derbyRoutes);
   app.use("/keno", gameLimiter, kenoRoutes);
   app.use("/slots", gameLimiter, slotsRoutes);
   app.use("/attestation", gameLimiter, attestationRoutes);

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { commitmentFor, fairStatus } from "@/services/commitment";
 import { roulettePaysMatch } from "@/services/payouts";
 import { useLayout } from "@/components/layout/useLayout";
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Animated, {
   Easing,
@@ -14,7 +14,6 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
 import { fonts, motion, palette, spacing } from "@/theme";
 import {
   AppText,
@@ -37,8 +36,10 @@ import { useUiStore } from "@/stores/uiStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { balanceApi, rouletteApi, type RouletteSpinResult } from "@/services/api";
 import { verifyRouletteSpin } from "@/services/provablyFair";
-import { preloadGroup, preloadRouletteNumber, playRouletteNumber, playSound, playVoice, winSoundFor, type SfxKey } from "@/services/soundService";
+import { preloadGroup, preloadRouletteNumber, playRouletteNumber, playSound, playVoice, winSoundFor } from "@/services/soundService";
 import { formatCoins } from "@/config/brand";
+import { IconAction } from "@/components/table/IconAction";
+import { feltCaption } from "@/components/table/TableParts";
 import { RouletteWheel, type RouletteWheelHandle } from "@/components/roulette/RouletteWheel";
 import { BettingLayout, boardChromeHeight, type BetOutcome } from "@/components/roulette/BettingLayout";
 import { POCKET_UI, ResultHistoryStrip } from "@/components/roulette/ResultHistoryStrip";
@@ -667,7 +668,7 @@ function ResultLine({ phase, settled }: { phase: Phase; settled: Settled | null 
     return (
       <>
         <AppText style={styles.resultTitle}>Place your bets</AppText>
-        <AppText variant="caption">Min 1 · Max 1,000 per spin</AppText>
+        <AppText variant="caption" style={feltCaption}>Min 1 · Max 1,000 per spin</AppText>
       </>
     );
   }
@@ -678,7 +679,7 @@ function ResultLine({ phase, settled }: { phase: Phase; settled: Settled | null 
         <AppText style={[styles.resultTitle, { color: palette.emerald }]} testID="roulette-net">
           +{formatCoins(net)} coins
         </AppText>
-        <AppText variant="caption">
+        <AppText variant="caption" style={feltCaption}>
           Returned {formatCoins(returned)} on {formatCoins(wagered)} bet
         </AppText>
       </>
@@ -689,57 +690,8 @@ function ResultLine({ phase, settled }: { phase: Phase; settled: Settled | null 
       <AppText style={styles.resultTitle} testID="roulette-net">
         {net === 0 ? "Stakes returned" : returned > 0 ? `Returned ${formatCoins(returned)} of ${formatCoins(wagered)}` : "No win this spin"}
       </AppText>
-      <AppText variant="caption">Net {net === 0 ? "0" : `−${formatCoins(-net)}`} coins</AppText>
+      <AppText variant="caption" style={feltCaption}>Net {net === 0 ? "0" : `−${formatCoins(-net)}`} coins</AppText>
     </>
-  );
-}
-
-function IconAction({
-  icon,
-  text,
-  label,
-  a11yLabel,
-  sound = "ui_tap",
-  onPress,
-  disabled,
-  active,
-  testID,
-}: {
-  icon?: keyof typeof Ionicons.glyphMap;
-  text?: string;
-  label: string;
-  a11yLabel?: string;
-  /** false when the action plays its own semantic sound (chip place / collect). */
-  sound?: SfxKey | false;
-  onPress: () => void;
-  disabled?: boolean;
-  active?: boolean;
-  testID?: string;
-}) {
-  return (
-    <Pressable
-      testID={testID}
-      onPress={() => {
-        haptic("light");
-        if (sound) void playSound(sound);
-        onPress();
-      }}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={a11yLabel ?? label}
-      accessibilityState={{ disabled: !!disabled, selected: !!active }}
-      style={({ pressed }) => [styles.iconAction, disabled && styles.disabled, pressed && styles.pressed]}
-      hitSlop={4}
-    >
-      <View style={[styles.iconCircle, active && styles.iconCircleActive]}>
-        {icon ? (
-          <Ionicons name={icon} size={18} color={active ? palette.goldInk : palette.goldLight} />
-        ) : (
-          <AppText style={styles.iconText}>{text}</AppText>
-        )}
-      </View>
-      <AppText style={styles.iconLabel}>{label}</AppText>
-    </Pressable>
   );
 }
 
@@ -776,22 +728,6 @@ const styles = StyleSheet.create({
   rack: { flex: 1, alignItems: "flex-start" },
   actionRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   spin: { flex: 1, marginLeft: 4 },
-  iconAction: { alignItems: "center", width: 44, gap: 2 },
-  iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.35)",
-    borderWidth: 1,
-    borderColor: "rgba(233,196,106,0.45)",
-  },
-  iconCircleActive: { backgroundColor: palette.gold, borderColor: palette.goldLight },
-  iconText: { fontFamily: fonts.heavy, fontSize: 15, color: palette.goldLight },
-  iconLabel: { fontFamily: fonts.semibold, fontSize: 9.5, color: palette.textDim, letterSpacing: 0.3 },
-  disabled: { opacity: 0.35 },
-  pressed: { transform: [{ scale: 0.94 }] },
   scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: SCRIM_COLOR },
   wheelHost: { position: "absolute", left: 0, top: 0 },
   banner: {

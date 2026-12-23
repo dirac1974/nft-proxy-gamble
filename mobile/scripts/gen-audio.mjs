@@ -401,6 +401,14 @@ const KENO_SLOT = {
   },
 };
 
+// ---------- derby set (always synthesised; original) ----------
+const hoof = (f, amp) => mix(0.12, [drum(f, 55, 0.1, { noise: 0.5, decay: 0.03, amp }), 0], [noiseBurst(0.04, 0.0005, 0.01, 500, 3500), 0, amp * 0.5]);
+const DERBY = {
+  derby_bell: () => mix(1.6, ...Array.from({ length: 9 }, (_, i) => [bell(1318.5, 0.7, 0.16, 0.6), i * 0.09]), [bell(1318.5, 0.9, 0.35, 0.6), 0.81]),
+  // Two and a half strides of a gallop: three quick beats, one late, then air. Played once a second.
+  derby_gallop: () => mix(1.05, ...[0, 0.4, 0.8].flatMap((at) => [[hoof(170, 0.7), at], [hoof(150, 0.8), at + 0.08], [hoof(160, 0.75), at + 0.15], [hoof(130, 1), at + 0.24]])),
+};
+
 async function main() {
   mkdirSync(OUT, { recursive: true });
   const failures = [];
@@ -434,7 +442,7 @@ async function main() {
     }
   }
 
-  for (const [key, synth] of Object.entries({ ...CABINET, ...KENO_SLOT })) {
+  for (const [key, synth] of Object.entries({ ...CABINET, ...KENO_SLOT, ...DERBY })) {
     const have = existing(key);
     if (have && (!FORCE || have.endsWith(".mp3"))) continue;
     writeFileSync(join(OUT, `${key}.wav`), render(key, synth));
@@ -470,7 +478,7 @@ async function main() {
 function writeManifest() {
   const files = new Set(readdirSync(OUT));
   const pick = (base) => (files.has(`${base}.mp3`) ? `${base}.mp3` : files.has(`${base}.wav`) ? `${base}.wav` : null);
-  const sfxLines = [...Object.keys(SFX), ...Object.keys(CABINET), ...Object.keys(KENO_SLOT)].map((k) => {
+  const sfxLines = [...Object.keys(SFX), ...Object.keys(CABINET), ...Object.keys(KENO_SLOT), ...Object.keys(DERBY)].map((k) => {
     const f = pick(k);
     return f ? `  ${k}: require("./${f}") as number,` : null;
   }).filter(Boolean);

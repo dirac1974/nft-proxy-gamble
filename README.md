@@ -28,8 +28,10 @@ clean slate. `npm start -- --lan` also lets a phone on your network connect.
 1. Create a demo wallet (a throwaway key made on your device).
 2. Pass three **simulated** licence checks: age, region, identity. Unlicensed regions are refused.
 3. Make a **simulated** purchase. 100 coins = 1.00 DEMO credit, always at par.
-4. Play video poker (three variants), blackjack, European roulette, keno, keno x4 or a 243-ways slot.
-5. Cash out. The operator mints a voucher holding your coins and your play-record hash.
+4. Play video poker (three variants), blackjack, baccarat, European roulette, keno, keno x4, a 243-ways slot or a
+   six-horse mechanical derby.
+5. Cash out. The operator mints an ERC-1155 voucher. Its on-chain metadata holds your coins, the games and rounds played,
+   coins staked and won, and the hash of your full play record.
 6. Verify the record, transfer the voucher, or redeem it for DEMO credits, which are worthless.
 
 ## Layout

@@ -10,7 +10,7 @@ export type VoiceKey = keyof typeof VOICE_ASSETS;
 /** @deprecated legacy keys kept for older call sites */
 export type LegacySoundKey = "deal" | "hold" | "win" | "bigWin" | "lose" | "coinDrop";
 export type SoundKey = SfxKey | LegacySoundKey;
-export type PreloadGroup = "videopoker" | "blackjack" | "roulette" | "keno" | "slot";
+export type PreloadGroup = "videopoker" | "blackjack" | "roulette" | "keno" | "slot" | "baccarat" | "derby";
 
 const LEGACY: Record<LegacySoundKey, SfxKey> = {
   deal: "card_deal",
@@ -71,6 +71,8 @@ const GROUPS: Record<PreloadGroup, SfxKey[]> = {
   roulette: byPrefix("chip_", "roulette_", "ball_"),
   keno: byPrefix("keno_", "chip_place"),
   slot: byPrefix("slot_"),
+  baccarat: byPrefix("card_", "chip_", "shuffle"),
+  derby: byPrefix("chip_", "derby_"),
 };
 const GROUP_LOOPS: Partial<Record<PreloadGroup, SfxKey[]>> = { slot: ["slot_spin_loop", "slot_fg_loop"] };
 

@@ -80,9 +80,13 @@ export function verifyHand(
 //   winningNumber = HMAC_SHA256(serverSeed, `${clientSeed}:${nonce}`) mod 37
 // ---------------------------------------------------------------------------
 
+/** HMAC-SHA256(key, message) as a whole number, modulo n. */
+export function hmacMod(key: string, message: string, n: number): number {
+  return Number(BigInt("0x" + bytesToHex(hmac(sha256, utf8ToBytes(key), utf8ToBytes(message)))) % BigInt(n));
+}
+
 export function rouletteSpinNumber(serverSeed: string, clientSeed: string, nonce: number): number {
-  const mac = hmac(sha256, utf8ToBytes(serverSeed), utf8ToBytes(`${clientSeed}:${nonce}`));
-  return Number(BigInt("0x" + bytesToHex(mac)) % 37n);
+  return hmacMod(serverSeed, `${clientSeed}:${nonce}`, 37);
 }
 
 export interface RouletteVerificationResult {

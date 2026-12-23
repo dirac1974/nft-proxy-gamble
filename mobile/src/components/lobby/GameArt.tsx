@@ -1,5 +1,6 @@
 import { KenoTileArt } from "@/components/keno";
 import { useSvgId } from "@/components/ui/svgId";
+import { Horse } from "@/components/derby/Horse";
 import { SlotTileArt } from "@/components/slot";
 import React from "react";
 import { StyleSheet, View } from "react-native";
@@ -120,12 +121,55 @@ function RouletteWheel({ size }: { size: number }) {
   );
 }
 
+const NINE_HEARTS = 33;
+const QUEEN_CLUBS = 10;
+const EIGHT_DIAMONDS = 19;
+
+function BaccaratHands({ size }: { size: number }) {
+  const cardW = size * 0.32;
+  const at = (left: number, top: number, turn: number, card: number) => (
+    <View key={card} style={[styles.abs, { left: size * left, top: size * top, transform: [{ rotate: `${turn}deg` }] }]}>
+      <PlayingCard cardIndex={card} width={cardW} showHeldTab={false} />
+    </View>
+  );
+  return (
+    <View style={[styles.box, { width: size, height: size }]} pointerEvents="none">
+      {at(0.08, 0.08, -8, QUEEN_CLUBS)}
+      {at(0.26, 0.1, 4, NINE_HEARTS)}
+      {at(0.58, 0.36, 6, EIGHT_DIAMONDS)}
+      <View style={[styles.abs, { left: size * 0.18, bottom: size * 0.06 }]}>
+        <ChipGraphic value={25} size={size * 0.26} />
+      </View>
+    </View>
+  );
+}
+
+function DerbyHorses({ size }: { size: number }) {
+  return (
+    <View style={[styles.box, { width: size, height: size }]} pointerEvents="none">
+      <Svg width={size * 0.96} height={size * 0.96} viewBox="0 0 100 100" style={styles.abs}>
+        <Path d="M0 82 Q50 66 100 82 L100 96 Q50 80 0 96 Z" fill="#A87746" />
+        <Path d="M0 81 Q50 65 100 81" stroke={palette.ivory} strokeWidth={1.6} fill="none" />
+        <Path d="M0 97 Q50 81 100 97" stroke={palette.ivory} strokeWidth={1.6} fill="none" />
+      </Svg>
+      <View style={[styles.abs, { left: 0, top: size * 0.12 }]}>
+        <Horse n={3} size={size * 0.62} />
+      </View>
+      <View style={[styles.abs, { left: size * 0.2, top: size * 0.32 }]}>
+        <Horse n={1} size={size * 0.78} />
+      </View>
+    </View>
+  );
+}
+
 export function GameArt({ game, size }: { game: GameId; size: number }) {
   if (game === "slot") return <SlotTileArt size={size} />;
   if (game === "keno") return <KenoTileArt size={size} variant="single" />;
   if (game === "keno-quad") return <KenoTileArt size={size} variant="quad" />;
   if (game === "video-poker") return <PokerFan size={size} />;
   if (game === "blackjack") return <BlackjackHand size={size} />;
+  if (game === "baccarat") return <BaccaratHands size={size} />;
+  if (game === "derby") return <DerbyHorses size={size} />;
   return <RouletteWheel size={size} />;
 }
 

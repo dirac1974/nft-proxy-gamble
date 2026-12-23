@@ -84,6 +84,28 @@ async function slots(p: TestPlayer, r: Rng): Promise<Played> {
   return { ...s, serverSeed: d.serverSeed, stake, payout: d.totalReturn };
 }
 
+async function baccarat(p: TestPlayer, r: Rng): Promise<Played> {
+  const bets = [
+    { type: pick(r, ["player", "banker"]), amount: 5 + Math.floor(r() * 20) },
+    { type: pick(r, ["tie", "playerPair", "bankerPair"]), amount: 1 + Math.floor(r() * 3) },
+  ];
+  const s = await ok(p.post("/baccarat/start-session"));
+  const d = await ok(p.post("/baccarat/play", { sessionId: s.sessionId, bets }));
+  return { ...s, serverSeed: d.serverSeed, stake: bets[0].amount + bets[1].amount, payout: d.totalReturn };
+}
+
+async function derby(p: TestPlayer, r: Rng): Promise<Played> {
+  const a = 1 + Math.floor(r() * 6);
+  const b = (a % 6) + 1;
+  const bets = [
+    { type: "win", horses: [a], amount: 10 },
+    { type: pick(r, ["quinella", "exacta"]), horses: [a, b], amount: 10 * (1 + Math.floor(r() * 2)) },
+  ];
+  const s = await ok(p.post("/derby/start-session"));
+  const d = await ok(p.post("/derby/play", { sessionId: s.sessionId, bets }));
+  return { ...s, serverSeed: d.serverSeed, stake: bets[0].amount + bets[1].amount, payout: d.totalReturn };
+}
+
 /** Every game the API offers, including the video poker variants and quad keno. */
 export const GAMES: Record<string, (p: TestPlayer, r: Rng) => Promise<Played>> = {
   "jacks-or-better": (p, r) => videoPoker(p, r, "jacks-or-better"),
@@ -94,4 +116,6 @@ export const GAMES: Record<string, (p: TestPlayer, r: Rng) => Promise<Played>> =
   keno: (p, r) => keno(p, r, "single"),
   "keno-quad": (p, r) => keno(p, r, "quad"),
   slots,
+  baccarat,
+  derby,
 };

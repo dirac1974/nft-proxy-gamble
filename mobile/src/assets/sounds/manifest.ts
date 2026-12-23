@@ -66,6 +66,8 @@ export const SFX_ASSETS = {
   slot_returned: require("./slot_returned.wav") as number,
   slot_spin_loop: require("./slot_spin_loop.wav") as number,
   slot_fg_loop: require("./slot_fg_loop.wav") as number,
+  derby_bell: require("./derby_bell.wav") as number,
+  derby_gallop: require("./derby_gallop.wav") as number,
 } as const;
 
 export const VOICE_ASSETS: Record<"vo_welcome" | "vo_good_luck" | "vo_place_bets" | "vo_no_more_bets" | "vo_blackjack" | "vo_dealer_bj" | "vo_insurance" | "vo_dealer_bust" | "vo_push" | "vo_royal" | "vo_straight_flush" | "vo_four_kind" | "vo_four_deuces" | "vo_free_games", number | undefined> = {

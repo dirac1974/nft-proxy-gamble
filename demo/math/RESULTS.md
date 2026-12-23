@@ -23,6 +23,13 @@ Rule used: |z| > 3 is a flag, > 4 a defect. One event passed 3 and was followed 
 | Keno, 1 to 10 spots | 92.500% to 94.352% | table below | | | 30M | 6.0% to 25.9% | 1.6 to 33.2 | 92.5 to 94.4% | Correct |
 | Keno x4, bets 10 | same as keno | same engine path | | | | | | 92.5 to 94.4% | Correct |
 | Keno x4, overlapping cards, bets 20 and 50 | same as keno | exact only | | | | | | 92.5 to 94.4% | Correct (was M2) |
+| Baccarat, banker | 98.9817% | 99.0011% | 0.0383% | 0.51 | 6M | 55.38% | 0.94 | up to 98.98% | Correct |
+| Baccarat, player | 98.7649% | 98.7408% | 0.0388% | -0.62 | 6M | 54.14% | 0.95 | 98.76% | Correct |
+| Baccarat, tie | 85.6404% | 85.5790% | 0.1078% | -0.57 | 6M | 9.52% | 2.64 | 85.64% | Correct |
+| Baccarat, either pair | 89.6386% | 89.56%, 89.75% | 0.1288% | -0.61, 0.88 | 6M | 7.47% | 3.15 | 89.64% | Correct |
+| Derby, win | 96.0000% | 95.9073% | 0.1113% | -0.83 | 6M | 16.67% | 2.73 | 96% | Correct |
+| Derby, quinella | 94.16% to 95.98%, mean 95.6269% | 95.7610% | 0.2218% | 0.60 | 6M | 6.67% | 5.43 | 94 to 96% | Correct |
+| Derby, exacta | 95.49% to 96.00%, mean 95.9139% | 95.6743% | 0.3174% | -0.75 | 6M | 3.33% | 7.77 | 94 to 96% | Correct |
 | Slot, base game | 74.2944% | 74.3914% | 0.0839% | 1.16 | 7.06M | 31.12% | 2.23 | 74.294% | Correct |
 | Slot, Jade | 95.4993% | 95.56% | 0.156% | 0.41 | 7.06M | 31.12% | 4.15 | 95.499% | Correct |
 | Slot, Ruby | 95.5075% | 95.56% | 0.162% | 0.33 | 7.06M | 31.12% | 4.31 | 95.508% | Correct |
@@ -124,6 +131,15 @@ Client coverage, pays and tap targets agree. Pocket chi-square z 0.70, serial 1.
 | Column | 97.368% | 0.031% | 2.25 | 32.43% | 1.40 |
 | Red | 97.325% | 0.022% | 1.23 | 48.65% | 1.00 |
 
+### Baccarat and derby
+Added 2026-12-23. Run entirely through the real seed path, 6M rounds of each game.
+- Baccarat: all 1,000,000 sequences of six point values, dealt without replacement, with own drawing rules. The server and client
+  engines agree on every one. All 2,704 opening pairs checked.
+- Derby: all 720 finishing orders of all five fields, for every horse and pair. Every payout is a whole number of coins. Lanes were not
+  enumerated: they only rename horses. The simulated figures rotate over every horse and pair.
+- Finishing orders in the one field with six different weights: 1.2M races over 720 orders, chi-square z 0.97. Choice of field: z -0.52.
+- The client reproduced 300,000 rounds with 0 mismatches.
+
 ### Keno
 Simulated with the engine's own sampler on an independent generator, 30M draws. Largest catch-count |z| 2.11.
 The seed path has 2.73M draws; its largest |z| is 2.24. Stated RTPs match to three decimals on server and client.
@@ -167,5 +183,5 @@ before cards are shown, and each session plays one round before its seed is reve
 
 ## Run
 From `demo/math`, one at a time (each uses up to 5 worker threads): `node poker.mjs` (2 min), `node blackjack.mjs` (1.5 min),
-`node slot.mjs` (1.2 min), `node keno.mjs` (40 s), `node roulette.mjs` (20 s), `node slot-paths.mjs`, `node rng.mjs`.
+`node slot.mjs` (1.2 min), `node keno.mjs` (40 s), `node roulette.mjs` (20 s), `node tables.mjs` (2 min), `node slot-paths.mjs`, `node rng.mjs`.
 Extra poker seed sample: `REAL_LABEL=B REAL_SECONDS=300 node poker.mjs` (5 min).

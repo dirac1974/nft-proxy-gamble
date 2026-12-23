@@ -25,7 +25,8 @@ export function CardFan({ cards, width, maxWidth, reduceMotion, dimmed = false, 
   const offset = n > 1 ? Math.max(width * 0.3, Math.min(ideal, (maxWidth - width) / (n - 1))) : 0;
   const total = n > 0 ? width + offset * (n - 1) : width;
   return (
-    <View style={{ width: total, height: width * CARD_RATIO }} testID={testID}>
+    // Dimmed as one group: fading card by card would let them show through each other.
+    <View style={[{ width: total, height: width * CARD_RATIO }, dimmed && styles.dimmed]} needsOffscreenAlphaCompositing={dimmed} testID={testID}>
       {cards.map((c, i) => (
         <View key={c.key} style={[styles.slot, { left: i * offset, zIndex: i }]}>
           <PlayingCard
@@ -33,7 +34,6 @@ export function CardFan({ cards, width, maxWidth, reduceMotion, dimmed = false, 
             faceDown={c.faceDown}
             width={width}
             dealIndex={reduceMotion ? undefined : 0}
-            dimmed={dimmed}
           />
         </View>
       ))}
@@ -42,5 +42,6 @@ export function CardFan({ cards, width, maxWidth, reduceMotion, dimmed = false, 
 }
 
 const styles = StyleSheet.create({
+  dimmed: { opacity: 0.5 },
   slot: { position: "absolute", top: 0 },
 });
