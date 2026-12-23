@@ -1,0 +1,13 @@
+{
+  "name": "@nft-proxy-gamble/demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One-command local stack for the simulated-value demo",
+  "scripts": {
+    "db": "node db.mjs"
+  },
+  "dependencies": {
+    "embedded-postgres": "16.16.0-beta.19"
+  }
+}
