@@ -5,7 +5,11 @@
   "type": "module",
   "description": "One-command local stack for the simulated-value demo",
   "scripts": {
-    "db": "node db.mjs"
+    "setup": "node setup.mjs",
+    "start": "node start.mjs",
+    "db": "node db.mjs",
+    "test:api": "node e2e/api-loop.mjs",
+    "test:browser": "node e2e/browser-loop.mjs"
   },
   "dependencies": {
     "embedded-postgres": "16.16.0-beta.19"

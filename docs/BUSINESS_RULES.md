@@ -1,37 +1,27 @@
-# Business & Economic Rules
+# Business rules (demo)
 
-## Coin Economy
-- **Base Unit**: 1 coin = $0.01 USD equivalent (100 coins = 1 USDC).
-- **Redemption Rate**: 1:1 (100 coins = 1 USDC sent on redeem). No slippage.
-- **IAP Packages** (example - adjust for App Store optimization):
-  - 500 coins - $4.99 (effective ~20% bonus vs direct)
-  - 1,200 coins - $9.99 (~20% bonus)
-  - 2,500 coins - $19.99
-  - 6,500 coins - $49.99 (best value)
-- **Platform Fee on IAP**: Apple/Google 15-30% cut absorbed in pricing. House profit from this spread + game RTP edge (~0.46%).
-- **Cashout Fee**: 0% initially (to attract users). Later 2-5% or flat 50 coins min.
-- **Min Cashout**: 100 coins (1 USDC) to avoid dust.
-- **Max Single Cashout**: 100,000 coins (~$1,000) without additional verification (KYC placeholder for >$500).
+**Legal position.** Players stake coins on games of chance and can cash out. That is gambling. A live version would operate
+only under a gambling licence, in the regions that licence covers. Nothing in the product may suggest otherwise: the voucher
+is a cash-out voucher issued and redeemed by the operator, not a collectible sold by someone else.
 
-## Game Economics
-- Video Poker RTP 99.54% -> Player expected loss 0.46% per hand (very player friendly).
-- Long-term house profit primarily from IAP margins and volume.
-- No "rake" on P2P NFT transfers.
+## Coins and credits
+- 100 coins = 1.00 DEMO credit. DEMO credits have no value and exist only on a local chain.
+- Simulated packs, all at par: 500, 1,000, 2,500 and 5,000 coins. No bonus coins: the earlier bonus packs could be
+  bought and cashed out at a profit without playing.
+- Cash-out: 100 to 100,000 coins per voucher. No fee. Per-user daily limits apply.
 
-## User Acquisition & Retention
-- First-time bonus: 200 free coins on wallet connect + email verify (or age gate).
-- Daily login bonus: 50 coins.
-- Referral: 10% of referred user's first IAP in coins.
+## Licence gates (simulated)
+- **Age** and **region** before buying or betting; **identity** as well before cashing out.
+- Region is an allowlist. Anything not explicitly licensed is refused.
+- A round already staked can always be finished, whatever happens to the player's status.
+- The three checks are stand-ins. A live product needs a real provider for each.
 
-## Compliance Positioning
-- **Not Gambling**: Marketed as "skill-based entertainment + digital collectible NFTs".
-- **Jurisdictions**: Target where skill games or collectibles are legal (e.g. many US states for skill, or international). Avoid advertising in strict gambling ban areas.
-- **Age Gate**: Strict 18+ with ID upload placeholder for high-value redemptions.
-- **Disclaimers**: Prominent in app and ToS: "For entertainment purposes only. NFT vouchers represent in-game progress. Redemption to USDC is a separate service."
+## Player protection (enforced on the server)
+- Daily deposit and loss limits. Decreases apply at once; increases wait 24 hours.
+- Cool-off and self-exclusion, which can be extended but never shortened.
+- Reality check showing the session result. Net losses are never presented as wins.
 
-## Operator Responsibilities (Banker Side)
-- Fund USDC liquidity pool in redemption contract regularly.
-- Monitor redemptions, investigate suspicious patterns (multi-accounting, bot play).
-- Maintain hot/cold wallet split for minter.
-
-Claude: Hardcode these constants in a `config/economy.ts` shared file. Make packages configurable via admin API later.
+## Operator controls
+- Rolling daily mint cap, and a voucher can only be minted if the float already covers it.
+- Administrator can never mint. Role grants and float withdrawals are timelocked.
+- Freeze, quarantine and void for incidents, all visible on-chain.
