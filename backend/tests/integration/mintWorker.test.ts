@@ -22,6 +22,7 @@ async function makeVoucher(coins: number, opts: { legacy?: boolean; status?: "PE
       coinBalance: coins,
       gameType: "wallet-cashout",
       mintStatus: opts.status ?? "PENDING",
+      nextAttemptAt: new Date(0), // as in makeReceipt
       onChainSessionId: opts.legacy ? null : sessionIdToBytes32(s.id),
     },
   });
@@ -357,6 +358,7 @@ describe("purchase commitments (M-4: durable queue, shared serialized sender)", 
         idempotencyKey: String(Math.random()),
         receiptHash: keccak256(toUtf8Bytes(String(Math.random()))),
         coinsGranted: 500,
+        commitNextAttemptAt: new Date(0), // Prisma's clock can run a few ms ahead of Node's: be due for certain
         ...extra,
       },
     });

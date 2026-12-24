@@ -22,7 +22,7 @@ npm start                                # games are read at start
 | `game_config.json` | The rules and all the numbers: reels, lines, pays, features, bets, maximum win |
 | `art_set.json` | The pictures by id, a colour palette, and optionally what each drawing shows (`extras.motif`), used as the symbol's name unless a painting (`external`) replaces the drawing |
 
-`games/tidepool_treasure/` is a complete example made for this repo. Try `npm run slots -- check ../games/tidepool_treasure`.
+`games/tidepool_treasure/` is a complete example made for this repo; its pictures were painted with Google's image generator. Try `npm run slots -- check ../games/tidepool_treasure`.
 
 Art ids the screen uses: `sym_<symbol id in lower case>`, `prize_token`, `jackpot_<name>`, `background_9x16`,
 `background_16x9`, and the same with `free_games_` or `hold_and_spin_` before the size. PNG, WebP and SVG work. A symbol

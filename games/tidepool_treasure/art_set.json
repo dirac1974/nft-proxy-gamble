@@ -16,87 +16,87 @@
     {
       "id": "sym_turtle",
       "kind": "symbol",
-      "file": "art/sym_turtle.svg"
+      "file": "art/sym_turtle.webp"
     },
     {
       "id": "sym_seahorse",
       "kind": "symbol",
-      "file": "art/sym_seahorse.svg"
+      "file": "art/sym_seahorse.webp"
     },
     {
       "id": "sym_starfish",
       "kind": "symbol",
-      "file": "art/sym_starfish.svg"
+      "file": "art/sym_starfish.webp"
     },
     {
       "id": "sym_shell",
       "kind": "symbol",
-      "file": "art/sym_shell.svg"
+      "file": "art/sym_shell.webp"
     },
     {
       "id": "sym_coral",
       "kind": "symbol",
-      "file": "art/sym_coral.svg"
+      "file": "art/sym_coral.webp"
     },
     {
       "id": "sym_a",
       "kind": "symbol",
-      "file": "art/sym_a.svg"
+      "file": "art/sym_a.webp"
     },
     {
       "id": "sym_k",
       "kind": "symbol",
-      "file": "art/sym_k.svg"
+      "file": "art/sym_k.webp"
     },
     {
       "id": "sym_q",
       "kind": "symbol",
-      "file": "art/sym_q.svg"
+      "file": "art/sym_q.webp"
     },
     {
       "id": "sym_j",
       "kind": "symbol",
-      "file": "art/sym_j.svg"
+      "file": "art/sym_j.webp"
     },
     {
       "id": "sym_wild",
       "kind": "symbol",
-      "file": "art/sym_wild.svg"
+      "file": "art/sym_wild.webp"
     },
     {
       "id": "sym_lighthouse",
       "kind": "symbol",
-      "file": "art/sym_lighthouse.svg"
+      "file": "art/sym_lighthouse.webp"
     },
     {
       "id": "sym_coin",
       "kind": "symbol",
-      "file": "art/sym_coin.svg"
+      "file": "art/sym_coin.webp"
     },
     {
       "id": "prize_token",
       "kind": "prize",
-      "file": "art/prize_token.svg"
+      "file": "art/prize_token.webp"
     },
     {
       "id": "background_9x16",
       "kind": "background",
-      "file": "art/background_9x16.svg"
+      "file": "art/background_9x16.webp"
     },
     {
       "id": "background_16x9",
       "kind": "background",
-      "file": "art/background_16x9.svg"
+      "file": "art/background_16x9.webp"
     },
     {
       "id": "background_free_games_9x16",
       "kind": "background",
-      "file": "art/background_free_games_9x16.svg"
+      "file": "art/background_free_games_9x16.webp"
     },
     {
       "id": "background_free_games_16x9",
       "kind": "background",
-      "file": "art/background_free_games_16x9.svg"
+      "file": "art/background_free_games_16x9.webp"
     }
   ]
 }

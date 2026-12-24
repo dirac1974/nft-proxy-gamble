@@ -112,7 +112,7 @@ it("lists the slot folders with their rules and pictures", async () => {
   const detail = (await request(app).get("/slot-games/tidepool_treasure")).body;
   expect(keccak256(toUtf8Bytes(detail.config))).toBe(detail.configHash);
   const art = await request(app).get("/slot-games/tidepool_treasure/art/sym_turtle");
-  expect(art.headers["content-type"]).toMatch("image/svg+xml");
+  expect(art.headers["content-type"]).toMatch("image/webp");
   expect(art.headers["content-security-policy"]).toMatch("sandbox");
   for (const bad of ["nothing", "..%2f..%2fgame.json", "%2e%2e%2fgame_config.json"]) expect((await request(app).get(`/slot-games/tidepool_treasure/art/${bad}`)).status).toBe(404);
   expect((await request(app).get("/slot-games/no_such_game")).status).toBe(404);
