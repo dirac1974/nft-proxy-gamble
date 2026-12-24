@@ -32,8 +32,9 @@ appId: com.example.aurumdemo
 - tapOn: { id: "coin-pack-5000" }
 - extendedWaitUntil: { visible: ".*5,000.*", timeout: 60000 }
 
-# Centred, because the tab bar covers the bottom of the lobby.
-- scrollUntilVisible: { element: { id: "tile-blackjack" }, centerElement: true }
+# Centred, because the tab bar covers the bottom of the lobby. The time is long because Maestro waits for the screen to come
+# to rest after each swipe, and the lobby pictures move.
+- scrollUntilVisible: { element: { id: "tile-blackjack" }, centerElement: true, timeout: 90000 }
 - tapOn: { id: "tile-blackjack" }
 - tapOn: { id: "chip-25" }
 - tapOn: { id: "bj-deal" }
@@ -47,7 +48,7 @@ appId: com.example.aurumdemo
 - launchApp
 - extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
 # The last tile cannot be centred: find it, then go to the end of the list so the tab bar does not cover it.
-- scrollUntilVisible: { element: { id: "tile-baccarat" } }
+- scrollUntilVisible: { element: { id: "tile-baccarat" }, timeout: 90000 }
 - scroll
 - tapOn: { id: "tile-baccarat" }
 - extendedWaitUntil: { visible: { id: "baccarat-bet-banker" }, timeout: 30000 }
@@ -58,7 +59,7 @@ appId: com.example.aurumdemo
 
 - launchApp
 - extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
-- scrollUntilVisible: { element: { id: "tile-derby" }, centerElement: true }
+- scrollUntilVisible: { element: { id: "tile-derby" }, centerElement: true, timeout: 90000 }
 - tapOn: { id: "tile-derby" }
 - extendedWaitUntil: { visible: { id: "derby-bet-win-2", enabled: true }, timeout: 30000 }
 - tapOn: { id: "derby-bet-win-2" }
@@ -81,7 +82,7 @@ appId: com.example.aurumdemo
 
 - launchApp
 - extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
-- scrollUntilVisible: { element: { id: "tile-studio-tidepool_treasure" }, centerElement: true }
+- scrollUntilVisible: { element: { id: "tile-studio-tidepool_treasure" }, centerElement: true, timeout: 90000 }
 - takeScreenshot: 05b-studio-lobby
 - tapOn: { id: "tile-studio-tidepool_treasure" }
 - extendedWaitUntil: { visible: { id: "slot-spin", enabled: true }, timeout: 30000 }

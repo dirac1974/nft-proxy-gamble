@@ -36,7 +36,10 @@ try {
   await page.waitForTimeout(100);
   await page.keyboard.press("Enter");
   await page.locator('[data-testid="compliance-step-region"]:visible', { hasText: "Passed" }).waitFor({ timeout: 8000 });
-  for (const id of ["compliance-identity", "compliance-done", "buy-coins-button"]) await go(id);
+  for (const id of ["compliance-identity", "compliance-done"]) await go(id);
+  // An open sheet keeps the focus, and on a slow machine it is still closing when the Tab presses run out.
+  await page.locator('[data-testid="compliance-done"]:visible').waitFor({ state: "hidden", timeout: 10_000 });
+  await go("buy-coins-button");
   await page.locator('[data-testid="coin-pack-5000"]:visible').waitFor();
   // The sheet takes keys once its opening animation has finished, which a slow machine stretches.
   for (let i = 0; ; i++) {

@@ -156,7 +156,7 @@ describe.each(BLOCKS)("mid-hand: %s", (_name, block, status, code) => {
   it("lets a triggered slot feature be played", async () => {
     const p = await signIn(app, { coinBalance: 1_000_000, ...LICENSED });
     for (let i = 0; ; i++) {
-      if (i === 600) throw new Error("no feature in 600 spins");
+      if (i === 2500) throw new Error("no feature in 2500 spins"); // about 1 spin in 139 has one
       const { sessionId } = (await p.post("/slots/start-session")).body;
       const spin = (await p.post("/slots/spin", { sessionId, betLevel: 1 })).body;
       if (!spin.feature.triggered) continue;
@@ -164,5 +164,5 @@ describe.each(BLOCKS)("mid-hand: %s", (_name, block, status, code) => {
       expect((await p.post("/slots/feature", { sessionId, option: "jade" })).status).toBe(200);
       return;
     }
-  }, 60_000);
+  }, 120_000);
 });

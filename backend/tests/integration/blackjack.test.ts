@@ -84,9 +84,11 @@ describe("POST /blackjack/deal", () => {
       expect(resp.dealerHoleHidden).toBe(true);
       expect(resp.dealer.length).toBe(1);
       expect(resp.serverSeed).toBeUndefined(); // never leaked mid-round
+      expect(resp.coinBalance).toBe(before - 25);
+    } else {
+      // A blackjack settles the hand at once: lost, returned, or paid 3 to 2.
+      expect([before - 25, before, before + 37]).toContain(resp.coinBalance);
     }
-    // Bet was debited (win/settle may re-credit, but balance moved off `before`).
-    expect(resp.coinBalance).toBeLessThanOrEqual(before);
   });
 
   it("rejects a second deal on the same session (one round per session)", async () => {
