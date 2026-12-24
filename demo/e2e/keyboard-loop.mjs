@@ -2,6 +2,7 @@
 // Tab, Shift+Tab, Enter, Space and Escape. Every control on the way must be reachable and show a visible focus ring.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+import { untilFreeGames } from "./free-games.mjs";
 const BASE = process.env.DEMO_URL ?? "http://localhost:3000";
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
@@ -47,7 +48,21 @@ try {
   await go("buy-coins-button"); await go("coin-pack-5000");
   await page.waitForFunction(() => /5,?000/.test([...document.querySelectorAll('[data-testid="balance-amount"]')].map((e) => e.textContent).join()));
   console.log("ok   sign up, checks, Escape closes a sheet, buy");
-  await go("featured-slot"); await enabled("slot-spin"); await go("slot-spin", "Space");
+  await go("featured-slot"); await enabled("slot-spin"); await untilFreeGames(page);
+  const spun = page.waitForResponse((r) => r.url().endsWith("/slots/spin") && r.request().method() === "POST", { timeout: process.env.FREE_GAMES === "1" ? 240_000 : 20_000 });
+  await go("slot-spin", "Space");
+  const { feature } = await (await spun).json();
+  if (feature?.triggered) {
+    // A big win on the spin itself comes before the choice of free games.
+    const shown = (id) => page.locator(`[data-testid="${id}"]:visible`).last().isVisible();
+    const pastBigWin = async (id) => {
+      for (const end = Date.now() + 150_000; Date.now() < end; await page.waitForTimeout(500)) { if (await shown("slot-bigwin")) await go("slot-bigwin"); else if (await shown(id)) return go(id); }
+      throw new Error(`${id} did not appear`);
+    };
+    await pastBigWin(`slot-option-${feature.defaultOption}`);
+    await pastBigWin("slot-fg-outro");
+    console.log("ok   free games");
+  }
   await page.getByText("Fairness verified").last().waitFor({ timeout: 30_000 });
   console.log("ok   slot");
   await page.goto(BASE); await go("tile-roulette"); await go("bet-number-17"); await go("roulette-spin");

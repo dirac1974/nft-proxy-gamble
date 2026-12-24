@@ -7,6 +7,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { untilFreeGames } from "./free-games.mjs";
 
 const BASE = process.env.DEMO_URL ?? "http://localhost:3000";
 const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), process.env.EDGE === "1" ? "shots-edge" : "shots");
@@ -104,8 +105,10 @@ class Person {
   async playCards() {
     await this.open_("featured-slot");
     await this.see("slot-spin");
+    await untilFreeGames(this.page);
     for (let i = 0; i < 2; i++) { await this.spinSlot(); }
     await this.shot("slot");
+    if (process.env.FREE_GAMES === "1") return; // the repeated spins use up this player's request limit
     await this.open_("tile-video-poker");
     await this.tap("deal-button");
     await this.see("draw-button");
@@ -174,13 +177,27 @@ class Person {
     await notice.click({ timeout: 2000 }).catch(() => {});
     await notice.waitFor({ state: "hidden" });
   }
+  // Big wins hold the screen until tapped: once to end the count-up, once more to carry on. Tap them away until `id` is usable.
+  async pastBigWin(id, ms = 30_000) {
+    const usable = this.page.locator(`[data-testid="${id}"]:not([aria-disabled="true"]):visible`).last();
+    for (const end = Date.now() + ms; Date.now() < end; await this.page.waitForTimeout(200)) {
+      if (await this.el("slot-bigwin").isVisible()) await this.tap("slot-bigwin", { timeout: 2000 }).catch(() => {}); // may be fading out
+      else if (await usable.isVisible()) return;
+    }
+    throw new Error(`${id} did not become usable within ${ms / 1000}s`);
+  }
   async spinSlot() {
-    const done = this.page.waitForResponse((r) => r.url().endsWith("/slots/spin") && r.request().method() === "POST");
+    const done = this.page.waitForResponse((r) => r.url().endsWith("/slots/spin") && r.request().method() === "POST", { timeout: process.env.FREE_GAMES === "1" ? 240_000 : 20_000 });
     await this.tap("slot-spin");
     const { feature } = await (await done).json();
-    if (feature?.triggered) { await this.tap(`slot-option-${feature.defaultOption}`); await this.see("slot-fg-outro", 60_000); await this.lobby(); await this.tap("featured-slot"); }
-    // A big win holds the reels until it is tapped away.
-    if ((await this.firstEnabled("slot-bigwin", "slot-spin")) === "slot-bigwin") { await this.tap("slot-bigwin"); await this.firstEnabled("slot-spin"); }
+    if (feature?.triggered) {
+      await this.pastBigWin(`slot-option-${feature.defaultOption}`);
+      await this.tap(`slot-option-${feature.defaultOption}`);
+      await this.pastBigWin("slot-fg-outro", 150_000); // retriggers can make the free games long
+      await this.shot("free-games");
+      await this.tap("slot-fg-outro");
+    }
+    await this.pastBigWin("slot-spin");
     await this.page.waitForTimeout(400);
   }
 

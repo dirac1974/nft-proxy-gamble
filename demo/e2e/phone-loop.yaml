@@ -66,12 +66,17 @@ appId: com.example.aurumdemo
 - extendedWaitUntil: { visible: { id: "derby-result" }, timeout: 60000 }
 - takeScreenshot: 04c-derby
 
-- launchApp # signed in and funded after a restart
-- extendedWaitUntil: { visible: { id: "featured-slot" }, timeout: 60000 }
-- tapOn: { id: "featured-slot" }
-- extendedWaitUntil: { visible: { id: "slot-spin" }, timeout: 30000 }
-- tapOn: { id: "slot-spin" }
-- extendedWaitUntil: { visible: ".*Fairness verified.*", timeout: 60000 }
+# About 1 spin in 139 wins free games, which wait for the player. The server settles them when the slot is opened again, so
+# spin once more in that case.
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp # signed in and funded after a restart
+      - extendedWaitUntil: { visible: { id: "featured-slot" }, timeout: 60000 }
+      - tapOn: { id: "featured-slot" }
+      - extendedWaitUntil: { visible: { id: "slot-spin" }, timeout: 30000 }
+      - tapOn: { id: "slot-spin" }
+      - extendedWaitUntil: { visible: ".*Fairness verified.*", timeout: 60000 }
 - takeScreenshot: 05-slot
 
 - launchApp
