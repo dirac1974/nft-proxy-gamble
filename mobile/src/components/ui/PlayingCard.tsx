@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useSvgId } from "@/components/ui/svgId";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   interpolate,
@@ -10,10 +9,19 @@ import Animated, {
   withTiming,
   Easing,
 } from "react-native-reanimated";
-import Svg, { Defs, G, Line, Path, Pattern, Rect } from "react-native-svg";
+import Svg, { G, Path } from "react-native-svg";
 import { fonts, motion, palette, shadows } from "@/theme";
 import { decodeCard } from "@/services/cards";
+import { Picture } from "@/components/art/Picture";
+import type { PictureId } from "@/components/art/pictures";
 import { AppText } from "./AppText";
+
+/** Every painted card, for `usePictures`. */
+export const CARD_PICTURES: readonly PictureId[] = [
+  "card_ace",
+  "card_back",
+  ...(["j", "q", "k"] as const).flatMap((r) => (["spades", "hearts", "diamonds", "clubs"] as const).map((s) => `court_${r}_${s}` as const)),
+];
 
 type SuitName = "clubs" | "diamonds" | "hearts" | "spades";
 
@@ -28,33 +36,22 @@ export const SUIT_PATHS: Record<SuitName, string> = {
     "M0,-13 C4,-13 7,-10 7,-6 C7,-4.5 6.4,-3.2 5.4,-2.2 C8,-3.6 11.5,-2.6 13,0.4 C14.5,3.4 13.2,7 10,8.4 C7.6,9.4 5,8.8 3.2,7 C3.4,11 4.4,14 6,16 L-6,16 C-4.4,14 -3.4,11 -3.2,7 C-5,8.8 -7.6,9.4 -10,8.4 C-13.2,7 -14.5,3.4 -13,0.4 C-11.5,-2.6 -8,-3.6 -5.4,-2.2 C-6.4,-3.2 -7,-4.5 -7,-6 C-7,-10 -4,-13 0,-13 Z",
 };
 
-type Pip = { x: number; y: number; flip?: boolean };
-const L = 30, C = 50, R = 70, T = 36, M = 75, B = 114, T2 = 50, B2 = 100;
+// How far each suit's middle sits below its (0,0), so that a turned pip lands in the same place.
+const SUIT_MIDDLE: Record<SuitName, number> = { hearts: 9, diamonds: 3, spades: 4, clubs: 1.5 };
 
-const PIPS: Record<number, Pip[]> = {
-  2: [{ x: C, y: T }, { x: C, y: B, flip: true }],
-  3: [{ x: C, y: T }, { x: C, y: M }, { x: C, y: B, flip: true }],
-  4: [{ x: L, y: T }, { x: R, y: T }, { x: L, y: B, flip: true }, { x: R, y: B, flip: true }],
-  5: [{ x: L, y: T }, { x: R, y: T }, { x: C, y: M }, { x: L, y: B, flip: true }, { x: R, y: B, flip: true }],
-  6: [{ x: L, y: T }, { x: R, y: T }, { x: L, y: M }, { x: R, y: M }, { x: L, y: B, flip: true }, { x: R, y: B, flip: true }],
-  7: [
-    { x: L, y: T }, { x: R, y: T }, { x: C, y: (T + M) / 2 },
-    { x: L, y: M }, { x: R, y: M }, { x: L, y: B, flip: true }, { x: R, y: B, flip: true },
-  ],
-  8: [
-    { x: L, y: T }, { x: R, y: T }, { x: C, y: (T + M) / 2 }, { x: L, y: M }, { x: R, y: M },
-    { x: C, y: (M + B) / 2, flip: true }, { x: L, y: B, flip: true }, { x: R, y: B, flip: true },
-  ],
-  9: [
-    { x: L, y: T2 - 8 }, { x: R, y: T2 - 8 }, { x: L, y: M - 12 }, { x: R, y: M - 12 }, { x: C, y: M },
-    { x: L, y: M + 12, flip: true }, { x: R, y: M + 12, flip: true },
-    { x: L, y: B2 + 8, flip: true }, { x: R, y: B2 + 8, flip: true },
-  ],
-  10: [
-    { x: L, y: T2 - 8 }, { x: R, y: T2 - 8 }, { x: C, y: T2 + 4 }, { x: L, y: M - 12 }, { x: R, y: M - 12 },
-    { x: L, y: M + 12, flip: true }, { x: R, y: M + 12, flip: true }, { x: C, y: B2 - 4, flip: true },
-    { x: L, y: B2 + 8, flip: true }, { x: R, y: B2 + 8, flip: true },
-  ],
+// Pip places on a 100×140 card: [x, y], those below the middle turned over.
+const L = 35, C = 50, R = 65;
+const rowsOf = (xs: readonly number[], ys: readonly number[]) => ys.flatMap((y) => xs.map((x) => [x, y] as const));
+const PIPS: Record<number, readonly (readonly [number, number])[]> = {
+  2: rowsOf([C], [30, 110]),
+  3: rowsOf([C], [30, 70, 110]),
+  4: rowsOf([L, R], [30, 110]),
+  5: [...rowsOf([L, R], [30, 110]), [C, 70]],
+  6: rowsOf([L, R], [30, 70, 110]),
+  7: [...rowsOf([L, R], [30, 70, 110]), [C, 50]],
+  8: [...rowsOf([L, R], [30, 70, 110]), [C, 50], [C, 90]],
+  9: [...rowsOf([L, R], [30, 56.7, 83.3, 110]), [C, 70]],
+  10: [...rowsOf([L, R], [30, 56.7, 83.3, 110]), [C, 43.4], [C, 96.6]],
 };
 
 export const CARD_RATIO = 1.4;
@@ -67,107 +64,73 @@ function SuitGlyph({ suit, size, color }: { suit: SuitName; size: number; color:
   );
 }
 
+function Corner({ rank, suit, ink, width, flip }: { rank: string; suit: SuitName; ink: string; width: number; flip?: boolean }) {
+  const size = width * 0.21;
+  const place = { top: width * 0.045, left: width * 0.03 };
+  return (
+    <View style={[styles.corner, { width: width * 0.23 }, flip ? [styles.cornerFlip, { bottom: place.top, right: place.left }] : place]}>
+      <AppText style={[styles.cornerRank, { color: ink, fontSize: size, lineHeight: size * 1.05 }, rank === "10" && { letterSpacing: -size * 0.09 }]}>{rank}</AppText>
+      <SuitGlyph suit={suit} size={width * 0.15} color={ink} />
+    </View>
+  );
+}
+
 function CardFront({ cardIndex, width }: { cardIndex: number; width: number }) {
   const card = decodeCard(cardIndex);
   const suit = card.suitName as SuitName;
   const ink = card.isRed ? palette.ruby : palette.ink;
   const height = width * CARD_RATIO;
-  const n = Number(card.rank);
-  const isNumber = n >= 2 && n <= 10;
-  const isFace = card.rank === "J" || card.rank === "Q" || card.rank === "K";
-  const rankLabel = card.rank === "T" ? "10" : card.rank;
-  const cornerRank = width * 0.24;
-  // Small cards (blackjack hands) get bigger indices and a single centre suit for legibility.
-  const compact = width < 52;
+  const n = card.rank === "T" ? 10 : Number(card.rank);
+  const rank = card.rank === "T" ? "10" : card.rank;
 
-  return (
-    <View style={StyleSheet.absoluteFill}>
-      <View style={[styles.corner, { top: width * 0.05, left: width * 0.06 }]}>
-        <AppText style={[styles.cornerRank, { color: ink, fontSize: compact ? width * 0.3 : cornerRank, lineHeight: (compact ? width * 0.3 : cornerRank) * 1.05 }]}>
-          {rankLabel}
-        </AppText>
-        <SuitGlyph suit={suit} size={width * (compact ? 0.22 : 0.16)} color={ink} />
-      </View>
-      {!compact && (
-        <View style={[styles.corner, styles.cornerFlip, { bottom: width * 0.05, right: width * 0.06 }]}>
-          <AppText style={[styles.cornerRank, { color: ink, fontSize: cornerRank, lineHeight: cornerRank * 1.05 }]}>
-            {rankLabel}
-          </AppText>
-          <SuitGlyph suit={suit} size={width * 0.16} color={ink} />
+  // Small cards get a bigger index and a single suit, for legibility.
+  if (width < 52) {
+    return (
+      <View style={StyleSheet.absoluteFill}>
+        <View style={[styles.corner, { top: width * 0.05, left: width * 0.06 }]}>
+          <AppText style={[styles.cornerRank, { color: ink, fontSize: width * 0.3, lineHeight: width * 0.315 }]}>{rank}</AppText>
+          <SuitGlyph suit={suit} size={width * 0.22} color={ink} />
         </View>
-      )}
-
-      {compact ? (
         <View style={[styles.corner, { bottom: width * 0.08, right: width * 0.08 }]}>
           <SuitGlyph suit={suit} size={width * 0.46} color={ink} />
         </View>
-      ) : isNumber ? (
+      </View>
+    );
+  }
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      {n >= 2 && n <= 10 ? (
         <Svg width={width} height={height} viewBox="0 0 100 140" style={StyleSheet.absoluteFill}>
-          {PIPS[n]!.map((p, i) => (
-            <G key={i} x={p.x} y={p.y} scale={0.62} rotation={p.flip ? 180 : 0}>
+          {PIPS[n]!.map(([x, y]) => (
+            <G key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${y > 70 ? -0.56 : 0.56}) translate(0 ${-SUIT_MIDDLE[suit]})`}>
               <Path d={SUIT_PATHS[suit]} fill={ink} />
             </G>
           ))}
         </Svg>
-      ) : isFace ? (
-        <View style={styles.centerFill}>
-          <View
-            style={[
-              styles.faceFrame,
-              { width: width * 0.56, height: height * 0.56, borderRadius: width * 0.06 },
-            ]}
-          >
-            <SuitGlyph suit={suit} size={width * 0.16} color={palette.goldDeep} />
-            <AppText style={{ fontFamily: fonts.displayBlack, fontSize: width * 0.36, color: ink, lineHeight: width * 0.42 }}>
-              {card.rank}
-            </AppText>
-            <View style={{ transform: [{ rotate: "180deg" }] }}>
-              <SuitGlyph suit={suit} size={width * 0.16} color={palette.goldDeep} />
-            </View>
-          </View>
-        </View>
       ) : (
         <View style={styles.centerFill}>
-          <SuitGlyph suit={suit} size={width * 0.5} color={ink} />
+          {card.rank === "A" ? (
+            suit === "spades" ? (
+              <Picture id="card_ace" width={width * 0.62} height={width * 0.62} />
+            ) : (
+              <SuitGlyph suit={suit} size={width * 0.5} color={ink} />
+            )
+          ) : (
+            <Picture id={`court_${card.rank.toLowerCase()}_${suit}` as PictureId} width={width * 0.56} height={width * 1.12} />
+          )}
         </View>
       )}
+      <Corner rank={rank} suit={suit} ink={ink} width={width} />
+      <Corner rank={rank} suit={suit} ink={ink} width={width} flip />
     </View>
   );
 }
 
 function CardBack({ width }: { width: number }) {
-  const uid = useSvgId();
-  const height = width * CARD_RATIO;
+  const edge = width * 0.045;
   return (
-    <View style={[StyleSheet.absoluteFill, { padding: width * 0.06, backgroundColor: palette.ivory }]}>
-      <View style={[styles.backInner, { borderRadius: width * 0.06 }]}>
-        <Svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
-          <Defs>
-            <Pattern id={`${uid}lattice`} width={8} height={8} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <Line x1={0} y1={0} x2={0} y2={8} stroke={palette.goldDeep} strokeWidth={0.8} opacity={0.6} />
-              <Line x1={0} y1={0} x2={8} y2={0} stroke={palette.goldDeep} strokeWidth={0.8} opacity={0.6} />
-            </Pattern>
-          </Defs>
-          <Rect x={0} y={0} width={width} height={height} fill={palette.cardBack} />
-          <Rect x={0} y={0} width={width} height={height} fill={`url(#${uid}lattice)`} />
-          <Rect
-            x={width * 0.08}
-            y={width * 0.08}
-            width={width * 0.76}
-            height={height - width * 0.28}
-            rx={width * 0.05}
-            fill="none"
-            stroke={palette.gold}
-            strokeWidth={1}
-            opacity={0.8}
-          />
-        </Svg>
-        <View style={[StyleSheet.absoluteFill, styles.centerFill]}>
-          <View style={[styles.monogram, { width: width * 0.38, height: width * 0.38, borderRadius: width * 0.19 }]}>
-            <AppText style={{ fontFamily: fonts.displayBlack, color: palette.gold, fontSize: width * 0.2 }}>A</AppText>
-          </View>
-        </View>
-      </View>
+    <View style={[StyleSheet.absoluteFill, { padding: edge, backgroundColor: palette.ivory }]}>
+      <Picture id="card_back" width={width - edge * 2} height={width * CARD_RATIO - edge * 2} style={{ borderRadius: width * 0.05 }} />
     </View>
   );
 }
@@ -344,22 +307,6 @@ const styles = StyleSheet.create({
   cornerFlip: { transform: [{ rotate: "180deg" }] },
   cornerRank: { fontFamily: fonts.heavy, includeFontPadding: false, letterSpacing: -0.5 },
   centerFill: { flex: 1, alignItems: "center", justifyContent: "center" },
-  faceFrame: {
-    borderWidth: 1.5,
-    borderColor: palette.gold,
-    backgroundColor: "rgba(233,196,106,0.12)",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 4,
-  },
-  backInner: { flex: 1, overflow: "hidden", backgroundColor: palette.cardBack },
-  monogram: {
-    borderWidth: 1.5,
-    borderColor: palette.gold,
-    backgroundColor: palette.cardBack,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   heldTab: {
     position: "absolute",
     top: -22,

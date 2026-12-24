@@ -18,6 +18,8 @@ import {
   haptic,
   type ToastTone,
 } from "@/components/ui";
+import { usePictures } from "@/components/art/Picture";
+import { CARD_PICTURES } from "@/components/ui/PlayingCard";
 import { WinOverlay, classifyWin, type WinTier } from "@/components/WinOverlay";
 import { useRgBlock } from "@/components/shell/RgBlockNotice";
 import { useWalletStore } from "@/stores/walletStore";
@@ -77,6 +79,7 @@ export function blackjackCardWidth(tableH: number | null, compact: boolean, maxC
 }
 
 export default function BlackjackScreen() {
+  usePictures(CARD_PICTURES);
   // Load this game's sounds on mount so the first round has no audio latency.
   useEffect(() => {
     void preloadGroup("blackjack");

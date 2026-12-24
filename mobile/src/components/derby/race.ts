@@ -63,11 +63,11 @@ const POST_ANGLE = Math.PI * 0.36;
 export function trackPoint(laps: number, lane: number, w: number, h: number): TrackPoint {
   "worklet";
   const a = POST_ANGLE - laps * 2 * Math.PI;
-  const out = 0.73 + lane * 0.04;
+  const out = 0.71 + lane * 0.035;
   const y = Math.sin(a);
   return {
     x: w / 2 + Math.cos(a) * (w / 2) * out,
-    y: h * 0.47 + y * (h / 2) * (out - 0.02),
+    y: h * 0.5 + y * (h / 2) * (out - 0.02),
     scale: 0.8 + 0.2 * y,
     heading: Math.sin(a),
   };

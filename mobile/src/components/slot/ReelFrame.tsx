@@ -20,6 +20,8 @@ export interface FrameGeometry {
 }
 
 export const MAX_CELL_ASPECT = 1.3;
+/** Share of its cell that a symbol fills. */
+export const SYMBOL_FILL = 0.98;
 
 /** Width-sized cells; border + dividers sized off width; capped by height. When the
  *  frame is width-limited, spare height stretches cells (up to MAX_CELL_ASPECT). */

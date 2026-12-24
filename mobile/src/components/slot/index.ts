@@ -1,5 +1,5 @@
-export { SlotTileArt, SlotBackdrop } from "./SlotTileArt";
-export { SymbolArt } from "./SymbolArt";
+export { SlotBackdrop } from "./SlotBackdrop";
+export { SymbolArt, SLOT_PICTURES } from "./SymbolArt";
 export { TitleWordmark, HangingLantern, LanternToken, SpinButtonFace, TierPlaqueArt } from "./Ornaments";
 export { ReelFrame, frameGeometry } from "./ReelFrame";
 export { Reel, type ReelHandle } from "./Reel";

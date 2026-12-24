@@ -26,6 +26,7 @@ npm start                                # games are read at start
 
 Art ids the screen uses: `sym_<symbol id in lower case>`, `prize_token`, `jackpot_<name>`, `tide_chest`, `tide_pearl`,
 `background_9x16`, `background_16x9`, and the same with `free_games_`, `hold_and_spin_` or `rising_tide_` before the size.
+`lobby_tile` is the game's square picture in the lobby; without one, the lobby shows the first symbol over the background.
 PNG, WebP and SVG work. A symbol with no picture is shown by name, so a game can be tried before it has art.
 
 Two optional extras make a game livelier:

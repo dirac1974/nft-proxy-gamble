@@ -7,6 +7,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fonts, palette, radius, spacing } from "@/theme";
+import { usePictures } from "@/components/art/Picture";
 import { useLayout } from "@/components/layout/useLayout";
 import { AppText, Button, EmptyState, FairnessBadge, GameHeader, Screen, Toast, haptic, type FairnessState, type ToastTone } from "@/components/ui";
 import { RESTRICTED_PLAY } from "@/config/compliance";
@@ -20,7 +21,7 @@ import { kenoApi, type KenoPlayResult, type KenoSession } from "@/services/kenoA
 import { isKenoVerified, verifyKenoDraw } from "@/services/kenoFair";
 import { preloadGroup, playSound, type SfxKey } from "@/services/soundService";
 import { formatCoins } from "@/config/brand";
-import { KenoBoard, BOARD_PAD, DIVIDER_H } from "@/components/keno/KenoBoard";
+import { KenoBoard, BOARD_PAD, DIVIDER_H, BALL_PICTURES } from "@/components/keno/KenoBoard";
 import { PaytableStrip, ResultBanner } from "@/components/keno/KenoStrip";
 import { CardTabs, type TabInfo } from "@/components/keno/CardTabs";
 import { CoachMark, useCoachMarks } from "@/components/keno/CoachMarks";
@@ -69,6 +70,7 @@ const SPEED_KEY = "keno.speed.v1";
 const TITLES: Record<KenoMode, string> = { single: "Midnight Keno", quad: "Midnight Keno ×4" };
 
 export default function KenoScreen() {
+  usePictures(BALL_PICTURES);
   // Load this game's sounds on mount so the first round has no audio latency.
   useEffect(() => {
     void preloadGroup("keno");
@@ -506,6 +508,7 @@ export default function KenoScreen() {
 
   return (
     <Screen
+      variant="night"
       edges={["top", "bottom"]}
       maxWidth={1240}
       contentStyle={styles.content}

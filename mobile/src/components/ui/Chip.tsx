@@ -1,56 +1,34 @@
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import Svg, { Circle, G, Rect } from "react-native-svg";
 import { palette } from "@/theme";
+import { Picture } from "@/components/art/Picture";
+import type { PictureId } from "@/components/art/pictures";
 import { AppText } from "./AppText";
 import { haptic } from "./haptics";
 import { playSound } from "@/services/soundService";
 
 // Casino chip denominations → colour, like a real rack.
-const CHIP_COLORS: { min: number; body: string; edge: string; text: string }[] = [
-  { min: 500, body: "#5B2A86", edge: "#F5F1E8", text: "#F5F1E8" },
-  { min: 100, body: "#1A1A1A", edge: "#E9C46A", text: "#F5F1E8" },
-  { min: 25, body: "#1C7A4F", edge: "#F5F1E8", text: "#F5F1E8" },
-  { min: 5, body: "#B3202F", edge: "#F5F1E8", text: "#F5F1E8" },
-  { min: 0, body: "#E8E4DA", edge: "#2F5DA8", text: "#1A1A1A" },
+const CHIPS: { min: number; picture: PictureId; text: string }[] = [
+  { min: 1000, picture: "chip_gold", text: "#2A1A00" },
+  { min: 500, picture: "chip_violet", text: "#FBF8F1" },
+  { min: 250, picture: "chip_orange", text: "#FBF8F1" },
+  { min: 100, picture: "chip_black", text: "#FBF8F1" },
+  { min: 50, picture: "chip_blue", text: "#FBF8F1" },
+  { min: 25, picture: "chip_green", text: "#FBF8F1" },
+  { min: 5, picture: "chip_red", text: "#FBF8F1" },
+  { min: 0, picture: "chip_white", text: "#1A1A1A" },
 ];
-
-export function chipColors(value: number) {
-  return CHIP_COLORS.find((c) => value >= c.min) ?? CHIP_COLORS[CHIP_COLORS.length - 1]!;
-}
+const chipFor = (value: number) => CHIPS.find((c) => value >= c.min) ?? CHIPS[CHIPS.length - 1]!;
 
 export function ChipGraphic({ value, size = 44, label }: { value: number; size?: number; label?: string }) {
-  const c = chipColors(value);
-  const r = size / 2;
-  const stripes = Array.from({ length: 8 }, (_, i) => i * 45);
+  const c = chipFor(value);
   const text = label ?? (value >= 1000 ? `${value / 1000}K` : String(value));
   return (
     <View style={{ width: size, height: size }}>
-      <Svg width={size} height={size} viewBox="0 0 44 44">
-        <Circle cx={22} cy={22} r={21} fill={c.body} />
-        <G origin="22,22">
-          {stripes.map((deg) => (
-            <Rect
-              key={deg}
-              x={19.5}
-              y={1}
-              width={5}
-              height={7}
-              rx={1}
-              fill={c.edge}
-              rotation={deg}
-              origin="22,22"
-            />
-          ))}
-        </G>
-        <Circle cx={22} cy={22} r={14} fill={c.body} stroke={c.edge} strokeWidth={1.2} strokeDasharray="2.5,2" />
-        <Circle cx={22} cy={22} r={21} fill="none" stroke="rgba(0,0,0,0.35)" strokeWidth={1} />
-      </Svg>
+      <Picture id={c.picture} width={size} height={size} />
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <View style={styles.center}>
-          <AppText style={[styles.value, { color: c.text, fontSize: size * (text.length > 3 ? 0.22 : 0.28) }]}>
-            {text}
-          </AppText>
+          <AppText style={[styles.value, { color: c.text, fontSize: size * (text.length > 3 ? 0.22 : 0.29) }]}>{text}</AppText>
         </View>
       </View>
     </View>

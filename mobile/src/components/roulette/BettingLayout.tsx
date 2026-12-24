@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, View, type GestureResponderEvent } from "react-native";
+import { Pressable, StyleSheet, View, type GestureResponderEvent, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   useAnimatedStyle,
@@ -10,7 +10,7 @@ import Animated, {
   cancelAnimation,
 } from "react-native-reanimated";
 import { AppText } from "@/components/ui/AppText";
-import { fonts, gradients, palette } from "@/theme";
+import { fonts, palette } from "@/theme";
 import { BetChip, type ChipState } from "./BetChip";
 import {
   cellHitSpot,
@@ -27,8 +27,11 @@ import {
   type PlacedBet,
 } from "./rouletteModel";
 
-// Vertical European layout (portrait): 0 across the top, numbers 12 rows × 3
-// columns, "2 to 1" column bets underneath, dozens + even-money strips on the left.
+// One European layout, two ways up. Upright (phones): 0 across the top, numbers three across and twelve down, "2 to 1"
+// underneath, dozens and even-money bets down the left. Wide (desktop): the same table turned a quarter to the left.
+//
+// Everything is placed by two distances from the corner where 0 meets the dozens: `across` the three number columns
+// (outside bets are below 0) and `along` the twelve rows (0 itself is below 0).
 
 export interface BetOutcome {
   won: boolean;
@@ -36,96 +39,109 @@ export interface BetOutcome {
 }
 
 export interface BoardGeometry {
+  wide: boolean;
   width: number;
   height: number;
-  pad: number;
-  evenX: number;
-  evenW: number;
-  dozenX: number;
-  dozenW: number;
-  gridX: number;
-  gridY: number;
-  gridRight: number;
-  colW: number;
-  rowH: number;
-  zeroH: number;
-  colBetH: number;
+  /** One number cell, measured across and along. */
+  cross: number;
+  step: number;
+  /** Depth of the zero, the "2 to 1" boxes, and the two strips of outside bets. */
+  zero: number;
+  colBet: number;
+  side: number;
+  point: (across: number, along: number) => { x: number; y: number };
 }
 
-const PAD = 6;
-const RAIL_RIGHT = 12;
-
-export function boardChromeHeight(rowH: number): number {
-  return PAD * 2 + Math.round(rowH * 1.15) + Math.round(rowH * 0.95);
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
-export function boardGeometry(width: number, rowH: number): BoardGeometry {
+const PAD = 8;
+const RAIL = 12; // room for the street chips on the outer line
+
+/** Board height that does not depend on the size of a row: `perRow` rows' worth comes on top. */
+export const BOARD_FRAME = PAD * 2;
+export const ROWS_TALL = 12 + 1.2 + 0.95;
+
+/** `rowH`: height of one number cell as seen on the screen. */
+export function boardGeometry(width: number, rowH: number, wide = false): BoardGeometry {
+  if (wide) {
+    const cross = rowH;
+    const side = Math.round(rowH * 0.8);
+    const step = (width - PAD * 2) / (12 + 1 + 1.05);
+    const zero = step;
+    const top = PAD + RAIL;
+    return {
+      wide,
+      width,
+      height: top + cross * 3 + side * 2 + PAD,
+      cross,
+      step,
+      zero,
+      colBet: step * 1.05,
+      side,
+      point: (across, along) => ({ x: PAD + zero + along, y: top + cross * 3 - across }),
+    };
+  }
   const side = Math.round(Math.min(46, Math.max(34, width * 0.115)));
-  const zeroH = Math.round(rowH * 1.15);
-  const colBetH = Math.round(rowH * 0.95);
-  const gridX = PAD + side * 2;
-  const colW = (width - gridX - RAIL_RIGHT) / 3;
-  const gridY = PAD + zeroH;
+  const zero = Math.round(rowH * 1.2);
+  const colBet = Math.round(rowH * 0.95);
+  const cross = (width - PAD - side * 2 - RAIL) / 3;
   return {
+    wide,
     width,
-    height: gridY + rowH * 12 + colBetH + PAD,
-    pad: PAD,
-    evenX: PAD,
-    evenW: side,
-    dozenX: PAD + side,
-    dozenW: side,
-    gridX,
-    gridY,
-    gridRight: gridX + colW * 3,
-    colW,
-    rowH,
-    zeroH,
-    colBetH,
+    height: PAD + zero + rowH * 12 + colBet + PAD,
+    cross,
+    step: rowH,
+    zero,
+    colBet,
+    side,
+    point: (across, along) => ({ x: PAD + side * 2 + across, y: PAD + zero + along }),
   };
 }
 
-const cellCenter = (n: number, g: BoardGeometry) => ({
-  x: g.gridX + (colOf(n) - 0.5) * g.colW,
-  y: g.gridY + (rowOf(n) - 0.5) * g.rowH,
-});
+function rectOf(g: BoardGeometry, across: number, along: number, dAcross: number, dAlong: number): Rect {
+  const p = g.point(across, along);
+  const q = g.point(across + dAcross, along + dAlong);
+  return { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(q.x - p.x), h: Math.abs(q.y - p.y) };
+}
 
 const EVEN_ORDER = ["low", "even", "red", "black", "odd", "high"] as const;
 
 export function spotAnchor(spot: BetSpot, g: BoardGeometry): { x: number; y: number } {
   switch (spot.type) {
     case "dozen":
-      return { x: g.dozenX + g.dozenW / 2, y: g.gridY + (spot.value! - 0.5) * 4 * g.rowH };
+      return g.point(-g.side / 2, (spot.value! - 0.5) * 4 * g.step);
     case "column":
-      return { x: g.gridX + (spot.value! - 0.5) * g.colW, y: g.gridY + 12 * g.rowH + g.colBetH / 2 };
+      return g.point((spot.value! - 0.5) * g.cross, 12 * g.step + g.colBet / 2);
     case "red":
     case "black":
     case "odd":
     case "even":
     case "low":
-    case "high": {
-      const i = EVEN_ORDER.indexOf(spot.type);
-      return { x: g.evenX + g.evenW / 2, y: g.gridY + (i + 0.5) * 2 * g.rowH };
-    }
+    case "high":
+      return g.point(-1.5 * g.side, (EVEN_ORDER.indexOf(spot.type) + 0.5) * 2 * g.step);
     default:
       break;
   }
   const nums = spot.numbers ?? [];
-  if (nums.length === 1 && nums[0] === 0) return { x: g.gridX + 1.5 * g.colW, y: PAD + g.zeroH / 2 };
-  const nonZero = nums.filter((n) => n !== 0);
-  const centers = nonZero.map((n) => cellCenter(n, g));
-  const avgX = centers.reduce((s, c) => s + c.x, 0) / centers.length;
-  const avgY = centers.reduce((s, c) => s + c.y, 0) / centers.length;
-  if (nums.includes(0)) {
-    if (spot.type === "corner") return { x: g.gridRight, y: g.gridY };
-    return { x: avgX, y: g.gridY };
-  }
-  if (spot.type === "street" || spot.type === "line") return { x: g.gridRight, y: avgY };
-  return { x: avgX, y: avgY };
+  if (nums.length === 1 && nums[0] === 0) return g.point(1.5 * g.cross, -g.zero / 2);
+  const others = nums.filter((n) => n !== 0);
+  const mean = (f: (n: number) => number) => others.reduce((t, n) => t + f(n), 0) / others.length;
+  const across = mean((n) => (colOf(n) - 0.5) * g.cross);
+  const along = mean((n) => (rowOf(n) - 0.5) * g.step);
+  if (nums.includes(0)) return g.point(spot.type === "corner" ? 3 * g.cross : across, 0);
+  return g.point(spot.type === "street" || spot.type === "line" ? 3 * g.cross : across, along);
 }
 
 interface BettingLayoutProps {
   width: number;
   rowHeight: number;
+  /** The table turned on its side, for wide screens. */
+  wide?: boolean;
   bets: readonly PlacedBet[];
   outcomes: Record<string, BetOutcome> | null;
   winningNumber: number | null;
@@ -135,11 +151,12 @@ interface BettingLayoutProps {
   onPlace: (spot: BetSpot) => void;
 }
 
-const CELL_FILL = { red: palette.ruby, black: "#15171C", green: "#12844F" } as const;
+const CELL_FILL = { red: "#B71F33", black: "#16181E", green: "#0F7A49" } as const;
 
 export const BettingLayout = memo(function BettingLayout({
   width,
   rowHeight,
+  wide = false,
   bets,
   outcomes,
   winningNumber,
@@ -148,7 +165,7 @@ export const BettingLayout = memo(function BettingLayout({
   reduceMotion,
   onPlace,
 }: BettingLayoutProps) {
-  const g = useMemo(() => boardGeometry(width, rowHeight), [width, rowHeight]);
+  const g = useMemo(() => boardGeometry(width, rowHeight, wide), [width, rowHeight, wide]);
   const [preview, setPreview] = useState<ReadonlySet<number>>(EMPTY);
 
   const showPreview = useCallback((spot: BetSpot | null) => {
@@ -159,8 +176,12 @@ export const BettingLayout = memo(function BettingLayout({
     (n: number, e?: GestureResponderEvent): BetSpot => {
       const ne = e?.nativeEvent;
       if (!ne || typeof ne.locationX !== "number") return spots.straight(n);
-      if (n === 0) return zeroHitSpot(ne.locationX, ne.locationY, g.colW * 3, g.zeroH);
-      return cellHitSpot(n, zoneOf(ne.locationX, g.colW, EDGE_X), zoneOf(ne.locationY, g.rowH, EDGE_Y));
+      // Where in the box, measured the table's way: on the wide table "across" runs up the screen.
+      const deep = n === 0 ? g.cross * 3 : g.cross;
+      const across = g.wide ? deep - ne.locationY : ne.locationX;
+      const along = g.wide ? ne.locationX : ne.locationY;
+      if (n === 0) return zeroHitSpot(across, along, deep, g.zero);
+      return cellHitSpot(n, zoneOf(across, g.cross, EDGE_X), zoneOf(along, g.step, EDGE_Y));
     },
     [g],
   );
@@ -171,11 +192,11 @@ export const BettingLayout = memo(function BettingLayout({
     return s;
   }, [outcomes]);
 
-  const chipSize = Math.round(Math.max(20, Math.min(30, Math.min(g.rowH, g.colW) * 0.84)));
+  const chipSize = Math.round(Math.max(20, Math.min(36, Math.min(g.step, g.cross) * 0.72)));
 
   const outsideCell = (
     spot: BetSpot,
-    rect: { x: number; y: number; w: number; h: number },
+    rect: Rect,
     label: React.ReactNode,
     testID: string,
     a11y: string,
@@ -201,21 +222,25 @@ export const BettingLayout = memo(function BettingLayout({
     </Pressable>
   );
 
-  const vertical = (text: string, w: number, h: number, small = false) => (
-    <View style={[styles.rotWrap, { width: h, height: w, left: (w - h) / 2, top: (h - w) / 2 }]}>
-      <AppText style={[styles.outsideText, small && styles.outsideSmall]} numberOfLines={1}>
+  const printed = (text: string, { w, h }: Rect) => {
+    const size = g.wide ? Math.min(20, h * 0.36) : 12;
+    const line = (
+      <AppText style={[styles.outsideText, { fontSize: size, lineHeight: size * 1.3 }]} numberOfLines={1}>
         {text}
       </AppText>
-    </View>
-  );
+    );
+    if (g.wide) return <View style={[StyleSheet.absoluteFill, styles.center]}>{line}</View>;
+    return <View style={[styles.rotWrap, { width: h, height: w, left: (w - h) / 2, top: (h - w) / 2 }]}>{line}</View>;
+  };
 
   // Diamond + word: colour alone must not carry the meaning (colour-blind players).
   const diamond = (fill: string, word: string, w: number, h: number) => {
-    const d = Math.min(w, h * 0.6) * 0.34;
+    const d = g.wide ? h * 0.34 : Math.min(w, h * 0.6) * 0.36;
+    const size = g.wide ? Math.min(20, h * 0.36) : Math.min(9, w * 0.23);
     return (
-      <View style={[StyleSheet.absoluteFill, styles.center, styles.diamondStack, { gap: d * 0.55 }]}>
+      <View style={[StyleSheet.absoluteFill, styles.center, g.wide ? { flexDirection: "row", gap: d * 1.1 } : [styles.diamondStack, { gap: d * 0.6 }]]}>
         <View style={[styles.diamond, { width: d, height: d, backgroundColor: fill }]} />
-        <AppText style={styles.colorWord} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+        <AppText style={[g.wide ? styles.outsideText : styles.colorWord, { fontSize: size, lineHeight: size * 1.3 }]} numberOfLines={1}>
           {word}
         </AppText>
       </View>
@@ -231,20 +256,19 @@ export const BettingLayout = memo(function BettingLayout({
     high: "19–36",
   };
 
-  return (
-    <View
-      style={[styles.board, { width: g.width, height: g.height }]}
-      accessibilityLabel="Roulette betting layout"
-      testID="roulette-board"
-    >
-      <LinearGradient colors={gradients.felt} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+  const zeroRect = rectOf(g, 0, -g.zero, 3 * g.cross, g.zero);
+  const zeroRound = Math.min(zeroRect.w, zeroRect.h) * 0.62;
+  const zeroShape = g.wide ? { borderTopLeftRadius: zeroRound, borderBottomLeftRadius: zeroRound } : { borderTopLeftRadius: zeroRound, borderTopRightRadius: zeroRound };
+  const numSize = Math.min(g.wide ? 26 : 18, g.step * (g.wide ? 0.42 : 0.54), g.cross * 0.5);
+  const place = (x: Rect) => ({ left: x.x, top: x.y, width: x.w, height: x.h });
+  const corner = rectOf(g, -2 * g.side, -g.zero, 2 * g.side, g.zero);
 
-      {/* corner plaque */}
-      <View style={[styles.plaque, { left: PAD, top: PAD, width: g.gridX - PAD, height: g.zeroH }]}>
-        <AppText style={styles.plaqueText}>SINGLE ZERO</AppText>
+  return (
+    <View style={[styles.board, { width: g.width, height: g.height }]} accessibilityLabel="Roulette betting layout" testID="roulette-board">
+      <View style={[styles.plaque, place(corner)]} pointerEvents="none">
+        <AppText style={[styles.plaqueText, g.wide && styles.plaqueWide]}>{g.wide ? "SINGLE\nZERO" : "SINGLE ZERO"}</AppText>
       </View>
 
-      {/* zero */}
       <Pressable
         testID="bet-number-0"
         disabled={disabled}
@@ -253,19 +277,16 @@ export const BettingLayout = memo(function BettingLayout({
         onPressIn={(e) => showPreview(numberSpot(0, e))}
         onPressOut={() => showPreview(null)}
         onPress={(e) => onPlace(numberSpot(0, e))}
-        style={[styles.cell, { left: g.gridX, top: PAD, width: g.colW * 3, height: g.zeroH }]}
+        style={[styles.cell, styles.zero, zeroShape, place(zeroRect)]}
       >
-        <View pointerEvents="none" style={[styles.numInner, styles.zeroInner, preview.has(0) && styles.previewInner]}>
-          <AppText style={styles.numText}>0</AppText>
-        </View>
+        <Sheen style={zeroShape} />
+        {preview.has(0) ? <View pointerEvents="none" style={[styles.preview, zeroShape]} /> : null}
+        <AppText style={[styles.numText, { fontSize: numSize * 1.15, lineHeight: numSize * 1.4 }]}>0</AppText>
         {winningNumber === 0 ? <WinPulse reduceMotion={reduceMotion} /> : null}
         {dollyNumber === 0 ? <Dolly /> : null}
       </Pressable>
 
-      {/* numbers */}
       {Array.from({ length: 36 }, (_, i) => i + 1).map((n) => {
-        const x = g.gridX + (colOf(n) - 1) * g.colW;
-        const y = g.gridY + (rowOf(n) - 1) * g.rowH;
         const color = pocketColor(n);
         return (
           <Pressable
@@ -277,25 +298,21 @@ export const BettingLayout = memo(function BettingLayout({
             onPressIn={(e) => showPreview(numberSpot(n, e))}
             onPressOut={() => showPreview(null)}
             onPress={(e) => onPlace(numberSpot(n, e))}
-            style={[styles.cell, { left: x, top: y, width: g.colW, height: g.rowH }]}
+            style={[styles.cell, { backgroundColor: CELL_FILL[color] }, place(rectOf(g, (colOf(n) - 1) * g.cross, (rowOf(n) - 1) * g.step, g.cross, g.step))]}
           >
-            <View
-              pointerEvents="none"
-              style={[styles.numInner, { backgroundColor: CELL_FILL[color] }, preview.has(n) && styles.previewInner]}
-            >
-              <AppText style={[styles.numText, { fontSize: Math.min(17, g.rowH * 0.52) }]}>{n}</AppText>
-            </View>
+            <Sheen />
+            {preview.has(n) ? <View pointerEvents="none" style={styles.preview} /> : null}
+            <AppText style={[styles.numText, { fontSize: numSize, lineHeight: numSize * 1.25 }]}>{n}</AppText>
             {winningNumber === n ? <WinPulse reduceMotion={reduceMotion} /> : null}
             {dollyNumber === n ? <Dolly /> : null}
           </Pressable>
         );
       })}
 
-      {/* columns: 2 to 1 */}
       {([1, 2, 3] as const).map((v) =>
         outsideCell(
           spots.column(v),
-          { x: g.gridX + (v - 1) * g.colW, y: g.gridY + 12 * g.rowH, w: g.colW, h: g.colBetH },
+          rectOf(g, (v - 1) * g.cross, 12 * g.step, g.cross, g.colBet),
           <View style={[StyleSheet.absoluteFill, styles.center]}>
             <AppText style={styles.outsideText}>2 TO 1</AppText>
           </View>,
@@ -304,26 +321,15 @@ export const BettingLayout = memo(function BettingLayout({
         ),
       )}
 
-      {/* dozens */}
-      {([1, 2, 3] as const).map((v) =>
-        outsideCell(
-          spots.dozen(v),
-          { x: g.dozenX, y: g.gridY + (v - 1) * 4 * g.rowH, w: g.dozenW, h: 4 * g.rowH },
-          vertical(`${["1ST", "2ND", "3RD"][v - 1]} 12`, g.dozenW, 4 * g.rowH),
-          `bet-dozen-${v}`,
-          `${["First", "Second", "Third"][v - 1]} dozen`,
-        ),
-      )}
+      {([1, 2, 3] as const).map((v) => {
+        const rect = rectOf(g, -g.side, (v - 1) * 4 * g.step, g.side, 4 * g.step);
+        return outsideCell(spots.dozen(v), rect, printed(`${["1ST", "2ND", "3RD"][v - 1]} 12`, rect), `bet-dozen-${v}`, `${["First", "Second", "Third"][v - 1]} dozen`);
+      })}
 
-      {/* even-money */}
       {EVEN_ORDER.map((t, i) => {
-        const rect = { x: g.evenX, y: g.gridY + i * 2 * g.rowH, w: g.evenW, h: 2 * g.rowH };
+        const rect = rectOf(g, -2 * g.side, i * 2 * g.step, g.side, 2 * g.step);
         const label =
-          t === "red"
-            ? diamond(palette.ruby, "RED", rect.w, rect.h)
-            : t === "black"
-              ? diamond("#15171C", "BLACK", rect.w, rect.h)
-              : vertical(evenLabels[t], rect.w, rect.h, true);
+          t === "red" ? diamond(CELL_FILL.red, "RED", rect.w, rect.h) : t === "black" ? diamond(CELL_FILL.black, "BLACK", rect.w, rect.h) : printed(evenLabels[t], rect);
         return outsideCell(spots.outside(t), rect, label, `bet-${t}`, evenLabels[t]);
       })}
 
@@ -354,6 +360,11 @@ export const BettingLayout = memo(function BettingLayout({
 
 const EMPTY: ReadonlySet<number> = new Set();
 
+/** Lacquer: light along the top edge of a box, shade along the bottom. */
+const Sheen = memo(function Sheen({ style }: { style?: ViewStyle }) {
+  return <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0.2)", "rgba(255,255,255,0.02)", "rgba(0,0,0,0.26)"]} locations={[0, 0.45, 1]} style={[StyleSheet.absoluteFill, style]} />;
+});
+
 function WinPulse({ reduceMotion }: { reduceMotion: boolean }) {
   const o = useSharedValue(1);
   useEffect(() => {
@@ -376,31 +387,21 @@ function Dolly() {
 
 const styles = StyleSheet.create({
   board: {
-    borderRadius: 14,
-    overflow: "hidden",
-    borderWidth: 1.5,
-    borderColor: "rgba(233,196,106,0.6)",
+    borderRadius: 16,
+    backgroundColor: "rgba(3,22,15,0.42)",
+    borderWidth: 1,
+    borderColor: "rgba(233,196,106,0.35)",
   },
   cell: {
     position: "absolute",
-    borderWidth: 0.5,
-    borderColor: palette.feltLine,
-  },
-  cellWon: { borderWidth: 2, borderColor: palette.goldLight, backgroundColor: "rgba(233,196,106,0.14)" },
-  numInner: {
-    position: "absolute",
-    top: 2.5,
-    bottom: 2.5,
-    left: 3,
-    right: 3,
-    borderRadius: 5,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(248,227,163,0.62)",
   },
-  zeroInner: { backgroundColor: "#12844F", borderRadius: 999, left: "18%", right: "18%" },
-  previewInner: { borderWidth: 2, borderColor: palette.goldLight, opacity: 0.85 },
+  cellWon: { borderWidth: 2, borderColor: palette.goldLight, backgroundColor: "rgba(233,196,106,0.2)" },
+  zero: { backgroundColor: CELL_FILL.green },
+  preview: { ...StyleSheet.absoluteFillObject, borderWidth: 2, borderColor: palette.goldLight, backgroundColor: "rgba(248,227,163,0.3)" },
   numText: { fontFamily: fonts.heavy, fontSize: 16, color: palette.ivory, fontVariant: ["tabular-nums"], includeFontPadding: false },
   center: { alignItems: "center", justifyContent: "center" },
   rotWrap: { position: "absolute", alignItems: "center", justifyContent: "center", transform: [{ rotate: "-90deg" }] },
@@ -409,16 +410,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.displayBlack,
     fontSize: 12.5,
     color: palette.goldLight,
-    letterSpacing: 1.2,
+    letterSpacing: 1,
     textShadowColor: "rgba(0,0,0,0.45)",
     textShadowRadius: 2,
   },
-  outsideSmall: { fontSize: 11, letterSpacing: 0.8 },
   diamondStack: { paddingHorizontal: 2 },
-  colorWord: { fontFamily: fonts.heavy, fontSize: 9, color: palette.goldLight, letterSpacing: 0.6, textAlign: "center", alignSelf: "stretch" },
+  colorWord: { fontFamily: fonts.heavy, fontSize: 9, color: palette.goldLight, letterSpacing: 0.3, textAlign: "center", alignSelf: "stretch" },
   diamond: { transform: [{ scaleY: 1.5 }, { rotate: "45deg" }], borderWidth: 1, borderColor: palette.goldLight },
   plaque: { position: "absolute", alignItems: "center", justifyContent: "center" },
-  plaqueText: { fontFamily: fonts.display, fontSize: 9, color: "rgba(248,227,163,0.7)", letterSpacing: 1.5 },
+  plaqueWide: { fontSize: 12, lineHeight: 17, textAlign: "center" },
+  plaqueText: { fontFamily: fonts.display, fontSize: 8.5, color: "rgba(248,227,163,0.7)", letterSpacing: 0.8 },
   winPulse: {
     ...StyleSheet.absoluteFillObject,
     borderWidth: 2.5,

@@ -9,6 +9,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
+import { SYMBOL_FILL } from "./ReelFrame";
 import { SymbolArt } from "./SymbolArt";
 import { OVERSHOOT_MS, OVERSHOOT_PX, ROWS, SPIN_SPEED, landingTarget, mod, type SlotSymbolId } from "./slotMath";
 
@@ -56,7 +57,7 @@ export function landingPlan(current: number, stop: number, length: number, ms: n
 const Cell = memo(function Cell({ symbol, cell, cellH, index }: { symbol: SlotSymbolId; cell: number; cellH: number; index: number }) {
   return (
     <View style={[styles.cell, { top: index * cellH, width: cell, height: cellH }]}>
-      <SymbolArt symbol={symbol} size={Math.round(Math.min(cell, cellH) * 0.92)} />
+      <SymbolArt symbol={symbol} size={Math.round(Math.min(cell, cellH) * SYMBOL_FILL)} />
     </View>
   );
 });

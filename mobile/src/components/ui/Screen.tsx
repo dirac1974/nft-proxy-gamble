@@ -1,12 +1,16 @@
 import React from "react";
-import { ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { ScrollView, StyleSheet, View, useWindowDimensions, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
+import { Picture } from "@/components/art/Picture";
 import { gradients, palette, spacing } from "@/theme";
+
+const BACKDROP = { felt: "felt_green", teal: "felt_teal", night: "bg_keno" } as const;
 
 interface ScreenProps {
   children: React.ReactNode;
-  variant?: "default" | "felt";
+  /** What lies behind the screen: plain, a green or teal card table, or the night sky. */
+  variant?: "default" | keyof typeof BACKDROP;
   scroll?: boolean;
   edges?: Edge[];
   contentStyle?: ViewStyle;
@@ -28,26 +32,18 @@ export function Screen({
   testID,
   maxWidth,
 }: ScreenProps) {
+  const { width, height } = useWindowDimensions();
   return (
     <View style={styles.root} testID={testID}>
-      <LinearGradient
-        colors={variant === "felt" ? gradients.felt : gradients.screen}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      {variant === "felt" && (
+      {variant === "default" ? (
+        <LinearGradient colors={gradients.screen} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
+      ) : (
         <>
-          <LinearGradient
-            colors={["rgba(0,0,0,0.45)", "rgba(0,0,0,0)"]}
-            style={styles.vignetteTop}
-            pointerEvents="none"
-          />
-          <LinearGradient
-            colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.55)"]}
-            style={styles.vignetteBottom}
-            pointerEvents="none"
-          />
+          <View style={styles.behind} pointerEvents="none">
+            <Picture id={`${BACKDROP[variant]}_${width > height ? "wide" : "tall"}`} width={width} height={height} cover />
+          </View>
+          <LinearGradient colors={["rgba(0,0,0,0.5)", "rgba(0,0,0,0)"]} style={styles.vignetteTop} pointerEvents="none" />
+          <LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.5)"]} style={styles.vignetteBottom} pointerEvents="none" />
         </>
       )}
       <SafeAreaView style={[styles.flex, maxWidth ? [styles.column, { maxWidth }] : null]} edges={edges}>
@@ -74,6 +70,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   column: { width: "100%", alignSelf: "center" },
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
-  vignetteTop: { position: "absolute", top: 0, left: 0, right: 0, height: 180 },
-  vignetteBottom: { position: "absolute", bottom: 0, left: 0, right: 0, height: 260 },
+  // Clipped here, not by the screen: a taller picture would let the browser scroll the header away.
+  behind: { ...StyleSheet.absoluteFillObject, overflow: "hidden" },
+  vignetteTop: { position: "absolute", top: 0, left: 0, right: 0, height: 140 },
+  vignetteBottom: { position: "absolute", bottom: 0, left: 0, right: 0, height: 220 },
 });

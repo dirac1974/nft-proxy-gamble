@@ -7,7 +7,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Animated, {
   Easing,
   FadeIn,
-  FadeOut,
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
@@ -26,8 +25,10 @@ import { isSlotVerified, verifySlotRound, type MultiplierSet, type SlotClaim } f
 import { preloadGroup, duckLoops, playLoop, playSound, playVoice, stopLoop, stopSound, type SfxKey } from "@/services/soundService";
 import { MIN_CYCLE_MS, RESTRICTED_PLAY } from "@/config/compliance";
 import { formatCoins } from "@/config/brand";
-import { SlotBackdrop } from "@/components/slot/SlotTileArt";
 import { HangingLantern, LanternToken, TitleWordmark } from "@/components/slot/Ornaments";
+import { usePictures } from "@/components/art/Picture";
+import { SlotBackdrop } from "@/components/slot/SlotBackdrop";
+import { SLOT_PICTURES } from "@/components/slot/SymbolArt";
 import { ReelFrame, frameGeometry } from "@/components/slot/ReelFrame";
 import { Reel, impactMs, type ReelHandle } from "@/components/slot/Reel";
 import { BetStepper, RoundToggle, SpinButton, WinBanner, type BannerTone } from "@/components/slot/Controls";
@@ -191,7 +192,7 @@ export default function SlotScreen() {
   const [lastFair, setLastFair] = useState<SlotFairRound | null>(null);
   const [sheet, setSheet] = useState<"rules" | "fair" | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [sceneTop, setSceneTop] = useState(0);
+  usePictures(SLOT_PICTURES);
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null);
 
   const count = useCountUp();
@@ -759,22 +760,15 @@ export default function SlotScreen() {
 
   return (
     <View style={styles.flex}>
-      <SlotBackdrop width={win.width} height={win.height} sceneTop={sceneTop} />
+      <SlotBackdrop width={win.width} height={win.height} still={reduceMotion} />
       <View style={[styles.fill, { paddingTop: insetTop, paddingBottom: insetBottom }]}>
-        <View
-          onLayout={(e) => {
-            const b = e.nativeEvent.layout.y + e.nativeEvent.layout.height;
-            setSceneTop((v) => (Math.abs(v - b) < 1 ? v : b));
-          }}
-        >
-          <GameHeader
-            title="Lion Lantern Night"
-            subtitle={`243 ways · RTP ${rtpRange(paytable)}`}
-            balance={displayBalance}
-            onAddCoins={openBuy}
-            onInfo={() => setSheet("rules")}
-          />
-        </View>
+        <GameHeader
+          title="Lion Lantern Night"
+          subtitle={`243 ways · RTP ${rtpRange(paytable)}`}
+          balance={displayBalance}
+          onAddCoins={openBuy}
+          onInfo={() => setSheet("rules")}
+        />
         <View style={styles.content}>
           <View style={styles.root} onLayout={onLayout} testID="slot-root">
             <View style={styles.stage}>

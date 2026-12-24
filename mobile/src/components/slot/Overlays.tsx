@@ -17,7 +17,8 @@ import Animated, {
 import { fonts, palette, spacing } from "@/theme";
 import { AppText, CoinIcon } from "@/components/ui";
 import { formatCoins } from "@/config/brand";
-import { SymbolArt } from "./SymbolArt";
+import { SYMBOL_FILL } from "./ReelFrame";
+import { MovingSymbolArt } from "./SymbolArt";
 import { LanternToken, ScrollPaper, TierPlaqueArt } from "./Ornaments";
 import {
   OPTION_NAMES,
@@ -76,7 +77,7 @@ export function WinLayer({ cell, cellH: cellHProp, gap, grid, highlight, mode, m
       } else if (sym) {
         cells.push(
           <Animated.View key={key} style={[styles.abs, box, styles.winCell, pulseStyle]} pointerEvents="none">
-            <SymbolArt symbol={sym} size={Math.round(Math.min(cell, cellH) * 0.92)} />
+            <MovingSymbolArt symbol={sym} size={Math.round(Math.min(cell, cellH) * SYMBOL_FILL)} still={reduceMotion} />
             <View style={styles.winFrame} />
             {multiplier && multiplier > 1 && sym === "WILD" ? (
               <View style={styles.medallion} accessibilityLabel={`Multiplier ${multiplier}`}>

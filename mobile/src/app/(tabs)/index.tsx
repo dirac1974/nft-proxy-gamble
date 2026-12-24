@@ -9,7 +9,7 @@ import { LobbyTopBar } from "@/components/lobby/LobbyTopBar";
 import { FeaturedGameBanner } from "@/components/lobby/FeaturedGameBanner";
 import { GameTile } from "@/components/lobby/GameTile";
 import { GAMES, type GameInfo } from "@/components/lobby/games";
-import { SlotSymbol } from "@/components/studioslot/SlotArt";
+import { StudioTileArt } from "@/components/lobby/StudioTileArt";
 import { listSlots, type SlotSummary } from "@/services/slotGames";
 import { useCompliance } from "@/components/demo/ComplianceSheet";
 import { useLayout, useTabBarPad } from "@/components/layout/useLayout";
@@ -37,7 +37,6 @@ const slotTile = (s: SlotSummary): GameInfo => ({
   betRange: `Bet ${s.minBet}–${s.maxBet} coins`,
   isNew: true,
 });
-const tilePicture = (s: SlotSummary): string => Object.keys(s.art).find((a) => a.startsWith("sym_"))?.slice(4) ?? s.title;
 
 export default function LobbyScreen() {
   const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
@@ -128,12 +127,12 @@ export default function LobbyScreen() {
             <View style={styles.grid}>
               {GAMES.filter((g) => g.section === id && g.id !== FEATURED.id).map((game) => (
                 <View key={game.id} style={columns === 1 ? styles.cellFull : { width: columns === 2 ? "49.3%" : "32.4%" }}>
-                  <GameTile game={game} onPress={() => openGame(game)} />
+                  <GameTile game={game} tall={columns > 1} onPress={() => openGame(game)} />
                 </View>
               ))}
               {(id === "machines" ? slots : []).map((s) => (
                 <View key={s.id} style={columns === 1 ? styles.cellFull : { width: columns === 2 ? "49.3%" : "32.4%" }}>
-                  <GameTile game={slotTile(s)} onPress={() => openGame(slotTile(s))} art={(size) => <SlotSymbol slot={s} symbol={tilePicture(s)} size={size} />} />
+                  <GameTile game={slotTile(s)} tall={columns > 1} onPress={() => openGame(slotTile(s))} art={(w, h) => <StudioTileArt slot={s} width={w} height={h} />} />
                 </View>
               ))}
             </View>

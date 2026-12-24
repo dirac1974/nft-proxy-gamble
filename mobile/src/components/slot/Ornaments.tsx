@@ -1,9 +1,12 @@
 import React, { memo } from "react";
+import { View } from "react-native";
+import { Picture } from "@/components/art/Picture";
 import { useSvgId } from "@/components/ui/svgId";
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
 import { fonts } from "@/theme";
 import type { FeatureOptionId } from "./slotMath";
 import { C, goldStops, f, polar } from "./artKit";
+import { LANTERNS } from "./SymbolArt";
 
 // Title wordmark, lanterns, lantern tokens, spin button face, tier plaques.
 // All original art; no SVG filters (stacked strokes + gradients only).
@@ -118,119 +121,19 @@ export const TitleWordmark = memo(function TitleWordmark({ width, height, mode =
   );
 });
 
-// ── hanging lantern (ambient sway in the title band) ────────────────────────
+// ── lanterns ─────────────────────────────────────────────────────────────────
+/** Hangs in the title band and sways. */
 export const HangingLantern = memo(function HangingLantern({ size, hue = "ruby" }: { size: number; hue?: "ruby" | "gold" }) {
-  const uid = useSvgId();
-  const body = hue === "ruby" ? ["#FFE6A0", "#FF7A3D", "#C81E2C", "#5E0A12"] : ["#FFFBE0", "#FFD45A", "#D08A1A", "#6B3D0E"];
   return (
-    <Svg width={size * 0.6} height={size} viewBox="0 0 60 100" accessibilityElementsHidden importantForAccessibility="no">
-      <Defs>
-        <RadialGradient id={`${uid}hl-${hue}`} cx="45%" cy="45%" r="58%">
-          <Stop offset="0" stopColor={body[0]} />
-          <Stop offset="0.35" stopColor={body[1]} />
-          <Stop offset="0.75" stopColor={body[2]} />
-          <Stop offset="1" stopColor={body[3]} />
-        </RadialGradient>
-      </Defs>
-      <Line x1={30} y1={0} x2={30} y2={22} stroke={C.goldD} strokeWidth={1.4} />
-      <Ellipse cx={30} cy={52} rx={25} ry={27} fill="none" stroke="#FFB347" strokeWidth={4} opacity={0.18} />
-      <Rect x={20} y={20} width={20} height={6} rx={1.5} fill={C.gold} stroke={C.ink} strokeWidth={1} />
-      <Ellipse cx={30} cy={51} rx={20} ry={24} fill={`url(#${uid}hl-${hue})`} stroke={C.ink} strokeWidth={1.3} />
-      <Ellipse cx={30} cy={51} rx={12} ry={24} fill="none" stroke={C.goldD} strokeWidth={0.9} opacity={0.8} />
-      <Ellipse cx={30} cy={51} rx={4.5} ry={24} fill="none" stroke={C.goldD} strokeWidth={0.9} opacity={0.8} />
-      <Rect x={22} y={74} width={16} height={5} rx={1.5} fill={C.gold} stroke={C.ink} strokeWidth={1} />
-      <Path d="M27 80 L25 97 L35 97 L33 80 Z" fill={C.ruby} stroke={C.ink} strokeWidth={0.8} />
-      <Ellipse cx={23} cy={40} rx={4} ry={2.4} fill="#fff" opacity={0.4} />
-    </Svg>
+    <View style={{ width: size * 0.7, height: size, alignItems: "center" }}>
+      <Picture id={hue === "ruby" ? "sym_lantern" : LANTERNS.gold} width={size} height={size} />
+    </View>
   );
 });
 
-// ── feature option lantern tokens: 4 distinct silhouettes ───────────────────
-const TOKEN: Record<FeatureOptionId, { c: [string, string, string, string] }> = {
-  jade: { c: ["#E6FFF4", "#5FD3A8", "#1F7F5E", "#0B3A2A"] },
-  ruby: { c: ["#FFE0D0", "#FF6A5A", "#C2283B", "#4A0710"] },
-  gold: { c: ["#FFFBE0", "#FFD45A", "#C98A1A", "#5A3A08"] },
-  imperial: { c: ["#EDE6FF", "#9C7BFF", "#4B2E9E", "#1A0E44"] },
-};
+/** One of the four lanterns that stand for the free-game choices. */
 export const LanternToken = memo(function LanternToken({ kind, size }: { kind: FeatureOptionId; size: number }) {
-  const uid = useSvgId();
-  const [c0, c1, c2, c3] = TOKEN[kind].c;
-  const gid = `${uid}tk-${kind}`;
-  const bodyFill = `url(#${gid})`;
-  let body: React.ReactNode;
-  if (kind === "jade") {
-    // round globe lantern
-    body = (
-      <>
-        <Circle cx={50} cy={54} r={30} fill={bodyFill} stroke={C.ink} strokeWidth={1.8} />
-        {[-20, -8, 8, 20].map((dx) => (
-          <Ellipse key={dx} cx={50} cy={54} rx={Math.abs(dx)} ry={30} fill="none" stroke={C.goldL} strokeWidth={0.9} opacity={0.6} />
-        ))}
-        <Rect x={38} y={20} width={24} height={7} rx={2} fill={`url(#${uid}tk-g)`} stroke={C.ink} strokeWidth={1.2} />
-        <Rect x={40} y={82} width={20} height={6} rx={2} fill={`url(#${uid}tk-g)`} stroke={C.ink} strokeWidth={1.2} />
-      </>
-    );
-  } else if (kind === "ruby") {
-    // tall cylinder lantern
-    body = (
-      <>
-        <Rect x={30} y={22} width={40} height={64} rx={14} fill={bodyFill} stroke={C.ink} strokeWidth={1.8} />
-        {[34, 44, 54, 64, 74].map((y) => (
-          <Line key={y} x1={31} y1={y} x2={69} y2={y} stroke={C.goldL} strokeWidth={0.9} opacity={0.55} />
-        ))}
-        <Rect x={26} y={18} width={48} height={7} rx={2} fill={`url(#${uid}tk-g)`} stroke={C.ink} strokeWidth={1.2} />
-        <Rect x={26} y={83} width={48} height={7} rx={2} fill={`url(#${uid}tk-g)`} stroke={C.ink} strokeWidth={1.2} />
-      </>
-    );
-  } else if (kind === "gold") {
-    // hexagonal palace lantern with corner tassels
-    const hex = Array.from({ length: 6 }, (_, i) => polar(50, 54, 30, i * 60 + 30));
-    const d = hex.map((p, i) => `${i ? "L" : "M"}${f(p.x)} ${f(p.y)}`).join(" ") + "Z";
-    body = (
-      <>
-        <Path d={d} fill={bodyFill} stroke={C.ink} strokeWidth={1.8} strokeLinejoin="round" />
-        <Path d={Array.from({ length: 6 }, (_, i) => polar(50, 54, 20, i * 60 + 30)).map((p, i) => `${i ? "L" : "M"}${f(p.x)} ${f(p.y)}`).join(" ") + "Z"} fill="none" stroke={C.ink} strokeWidth={1} opacity={0.6} />
-        <Line x1={50} y1={24} x2={50} y2={84} stroke={C.ink} strokeWidth={0.9} opacity={0.5} />
-        {[hex[0]!, hex[2]!, hex[3]!, hex[5]!].map((p, i) => (
-          <Path key={i} d={`M${f(p.x)} ${f(p.y)} l-2 10 l4 0 z`} fill={C.ruby} stroke={C.ink} strokeWidth={0.7} />
-        ))}
-        <Path d="M36 22 L64 22 L58 16 L42 16 Z" fill={`url(#${uid}tk-g)`} stroke={C.ink} strokeWidth={1.2} strokeLinejoin="round" />
-      </>
-    );
-  } else {
-    // imperial: tiered pagoda lantern
-    body = (
-      <>
-        <Rect x={32} y={36} width={36} height={44} rx={4} fill={bodyFill} stroke={C.ink} strokeWidth={1.8} />
-        <Path d="M38 44 h24 v28 h-24 z" fill="none" stroke={C.goldL} strokeWidth={0.9} opacity={0.7} />
-        <Path d="M20 38 Q34 34 50 24 Q66 34 80 38 Q74 41 68 38 L32 38 Q26 41 20 38 Z" fill={`url(#${uid}tk-g)`} stroke={C.ink} strokeWidth={1.3} strokeLinejoin="round" />
-        <Path d="M30 24 Q42 21 50 13 Q58 21 70 24 Q64 26 50 25 Q36 26 30 24 Z" fill={`url(#${uid}tk-g)`} stroke={C.ink} strokeWidth={1.2} strokeLinejoin="round" />
-        <Path d="M26 80 L74 80 L68 87 L32 87 Z" fill={`url(#${uid}tk-g)`} stroke={C.ink} strokeWidth={1.2} strokeLinejoin="round" />
-        <Circle cx={50} cy={11} r={2.6} fill={C.goldL} stroke={C.ink} strokeWidth={0.7} />
-      </>
-    );
-  }
-  return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityElementsHidden importantForAccessibility="no">
-      <Defs>
-        <RadialGradient id={gid} cx="45%" cy="42%" r="60%">
-          <Stop offset="0" stopColor={c0} />
-          <Stop offset="0.35" stopColor={c1} />
-          <Stop offset="0.75" stopColor={c2} />
-          <Stop offset="1" stopColor={c3} />
-        </RadialGradient>
-        <LinearGradient id={`${uid}tk-g`} x1="0" y1="0" x2="0" y2="1">
-          {goldStops()}
-        </LinearGradient>
-      </Defs>
-      <Circle cx={50} cy={54} r={42} fill="none" stroke={c1} strokeWidth={5} opacity={0.14} />
-      <Circle cx={50} cy={54} r={36} fill="none" stroke={c1} strokeWidth={5} opacity={0.22} />
-      <Line x1={50} y1={2} x2={50} y2={20} stroke={C.goldD} strokeWidth={1.6} />
-      {body}
-      <Path d="M47 88 L45 98 L55 98 L53 88 Z" fill={kind === "ruby" ? C.gold : C.ruby} stroke={C.ink} strokeWidth={0.8} />
-      <Ellipse cx={40} cy={42} rx={6} ry={3} fill="#fff" opacity={0.35} />
-    </Svg>
-  );
+  return <Picture id={LANTERNS[kind]} width={size} height={size} />;
 });
 
 // ── round SPIN button face (gold bevel, ruby core) ───────────────────────────

@@ -2,14 +2,14 @@
 // Starts Postgres, a private in-memory chain, the contracts, the API and the web app on http://localhost:3000
 // Every start is a clean slate: the chain is in memory, so the database is reset to match it.
 //
-//   --rebuild      rebuild the web app even if a build exists
+//   --rebuild      rebuild the web app even if nothing changed since the last build
 //   --no-web       API only, for development with `npx expo start --web` on port 8081
 //   --lan          let phones on your network connect to the API (chain and database stay on loopback)
 //   --port N       web/API port (default 3000)
 //   --chain-port N --db-port N   (default: the first free port from 8545 and from 54329)
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import net from "node:net";
 import os from "node:os";
@@ -23,6 +23,12 @@ const flag = (n) => process.argv.includes(n);
 const opt = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? Number(process.argv[i + 1]) : d; };
 const PORT = opt("--port", 3000);
 const WEB_DIST = path.join(dirs.mobile, "dist");
+/** When a file, or the last changed file of a folder, was changed. */
+const newest = (at) => {
+  if (!existsSync(at)) return 0;
+  const s = statSync(at);
+  return s.isDirectory() ? Math.max(s.mtimeMs, ...readdirSync(at).map((f) => newest(path.join(at, f)))) : s.mtimeMs;
+};
 
 const WITH_PARENT = path.join(here, "with-parent.cjs"); // both long-running children stop when this launcher does
 const children = new Map();
@@ -119,7 +125,10 @@ async function main() {
   const hardhat = path.join(dirs.contracts, "node_modules/hardhat/internal/cli/bootstrap.js");
   const prisma = path.join(dirs.backend, "node_modules/prisma/build/index.js");
   const noWeb = flag("--no-web");
-  const needWeb = !noWeb && (flag("--rebuild") || !existsSync(path.join(WEB_DIST, "index.html")));
+  const page = path.join(WEB_DIST, "index.html");
+  const built = existsSync(page) ? statSync(page).mtimeMs : 0;
+  const changed = () => ["src", "assets", "app.json", "package.json"].some((f) => newest(path.join(dirs.mobile, f)) > built);
+  const needWeb = !noWeb && (flag("--rebuild") || !built || changed());
   if (needWeb) rmSync(WEB_DIST, { recursive: true, force: true });
 
   console.log("Starting database, chain" + (needWeb ? " and web build" : "") + " ...");

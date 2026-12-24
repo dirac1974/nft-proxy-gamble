@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
@@ -24,6 +24,7 @@ interface WinBannerProps {
 }
 
 export function WinBanner({ bet, win, winLabel = "WIN", message, sub, tone, onPress }: WinBannerProps) {
+  const narrow = useWindowDimensions().width < 380;
   const winTone = tone === "win" || tone === "feature";
   return (
     <Pressable
@@ -46,7 +47,7 @@ export function WinBanner({ bet, win, winLabel = "WIN", message, sub, tone, onPr
       </View>
       <View style={[styles.center, tone === "neutral" && styles.centerNeutral]}>
         <AppText
-          style={[styles.message, winTone && styles.messageWin, tone === "neutral" && styles.messageNeutral]}
+          style={[styles.message, narrow && styles.messageNarrow, winTone && styles.messageWin, tone === "neutral" && styles.messageNeutral]}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.7}
@@ -233,6 +234,7 @@ const styles = StyleSheet.create({
   },
   centerNeutral: { borderColor: "rgba(168,176,194,0.45)" },
   message: { fontFamily: fonts.display, fontSize: 15, color: palette.text, letterSpacing: 0.8 },
+  messageNarrow: { fontSize: 13, letterSpacing: 0.3 },
   messageWin: { color: palette.goldLight, fontFamily: fonts.displayBlack, fontSize: 17 },
   messageNeutral: { color: palette.textDim, fontFamily: fonts.semibold, fontSize: 14, letterSpacing: 0.2 },
   sub: { fontFamily: fonts.semibold, fontSize: 10.5, color: palette.textDim, marginTop: 1 },

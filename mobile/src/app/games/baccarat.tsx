@@ -1,5 +1,7 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { usePictures } from "@/components/art/Picture";
+import { CARD_PICTURES } from "@/components/ui/PlayingCard";
 import { AppText, Button, ChipGraphic, ChipRack, EmptyState, FairnessBadge, GameHeader, Screen, Sheet, Toast, haptic } from "@/components/ui";
 import { CardFan } from "@/components/blackjack/CardFan";
 import { useLayout } from "@/components/layout/useLayout";
@@ -58,6 +60,7 @@ interface Round {
 }
 
 export default function BaccaratScreen() {
+  usePictures(CARD_PICTURES);
   const table = useOneShotTable({ api: baccaratApi, sounds: "baccarat", verify: verifyBaccarat });
   const { balance, session, later } = table;
   const { isDesktop } = useLayout();
@@ -139,7 +142,7 @@ export default function BaccaratScreen() {
 
   if (!table.isAuthenticated) {
     return (
-      <Screen variant="felt" edges={["top", "bottom"]} header={<GameHeader title="Baccarat" balance={0} />}>
+      <Screen variant="teal" edges={["top", "bottom"]} header={<GameHeader title="Baccarat" balance={0} />}>
         <View style={styles.center}>
           <EmptyState
             icon="wallet-outline"
@@ -159,7 +162,7 @@ export default function BaccaratScreen() {
 
   return (
     <Screen
-      variant="felt"
+      variant="teal"
       maxWidth={1040}
       edges={["top", "bottom"]}
       contentStyle={styles.content}

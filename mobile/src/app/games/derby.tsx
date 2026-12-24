@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { usePictures } from "@/components/art/Picture";
 import { AppText, Button, ChipGraphic, ChipRack, EmptyState, FairnessBadge, GameHeader, Screen, SegmentedControl, Sheet, Toast, haptic } from "@/components/ui";
-import { Cloth, SILKS } from "@/components/derby/Horse";
+import { Cloth, SILKS, HORSE_PICTURES } from "@/components/derby/Horse";
 import { Track } from "@/components/derby/Track";
 import { RACE_MS, racePlan } from "@/components/derby/race";
 import { useLayout } from "@/components/layout/useLayout";
@@ -55,6 +56,7 @@ interface Race {
 }
 
 export default function DerbyScreen() {
+  usePictures(HORSE_PICTURES);
   const cardRef = useRef<number[]>([]); // the race card the player bet on
   const verify = useCallback(
     (r: OneShotResult & { weights: number[]; finish: number[] }, bets: DerbyBet[]) => verifyDerby(r, bets, cardRef.current),

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fairStatus } from "@/services/commitment";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { Picture, usePictures } from "@/components/art/Picture";
+import { CARD_PICTURES } from "@/components/ui/PlayingCard";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -69,6 +70,7 @@ export function cabinetLayout(screenW: number, bodyH: number | null, rows: numbe
 }
 
 export default function VideoPokerScreen() {
+  usePictures(CARD_PICTURES);
   // Load this game's sounds on mount so the first round has no audio latency.
   useEffect(() => {
     void preloadGroup("videopoker");
@@ -133,7 +135,8 @@ export default function VideoPokerScreen() {
     if (typeof balanceData === "number") setBalance(balanceData);
   }, [balanceData, setBalance]);
 
-  const { width: screenW } = useWindowDimensions();
+  const win = useWindowDimensions();
+  const screenW = win.width;
   const [bodyH, setBodyH] = useState<number | null>(null);
   const { cardWidth, rowHeight } = cabinetLayout(Math.min(screenW, CABINET_MAX_W), bodyH, PAYTABLES[variant].length, screenW >= TABLET_WIDTH ? 150 : 96);
 
@@ -412,7 +415,9 @@ export default function VideoPokerScreen() {
 
   return (
     <View style={styles.root} testID="video-poker">
-      <LinearGradient colors={[cab.screenTop, cab.screenBottom]} style={StyleSheet.absoluteFill} />
+      <View style={styles.behind} pointerEvents="none">
+        <Picture id={win.width > win.height ? "bg_poker_wide" : "bg_poker_tall"} width={win.width} height={win.height} cover />
+      </View>
       <SafeAreaView style={styles.flex} edges={["top", "bottom"]}>
         {topBar}
 
@@ -576,6 +581,7 @@ export default function VideoPokerScreen() {
 const CABINET_MAX_W = 1100;
 
 const styles = StyleSheet.create({
+  behind: { ...StyleSheet.absoluteFillObject, overflow: "hidden" },
   root: { flex: 1, backgroundColor: cab.screenBottom },
   flex: { flex: 1 },
   topBar: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: SIDE, paddingVertical: spacing.xs },

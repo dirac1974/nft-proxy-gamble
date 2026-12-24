@@ -84,6 +84,11 @@
       "file": "art/background_9x16.webp"
     },
     {
+      "id": "lobby_tile",
+      "kind": "background",
+      "file": "art/lobby_tile.webp"
+    },
+    {
       "id": "background_16x9",
       "kind": "background",
       "file": "art/background_16x9.webp"

@@ -1,7 +1,7 @@
-import React, { memo, useEffect } from "react";
+import React, { memo } from "react";
 import { Image, Platform, StyleSheet, View } from "react-native";
 import { SvgUri } from "react-native-svg";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import { FrameStrip } from "@/components/art/FrameStrip";
 import { AppText } from "@/components/ui";
 import { formatCoins } from "@/config/brand";
 import { artUrl, type SlotSummary } from "@/services/slotGames";
@@ -39,23 +39,12 @@ export const MovingSymbol = memo(function MovingSymbol({ slot, symbol, size, sti
   const asset = `anim_sym_${symbol.toLowerCase()}`;
   const strip = slot.anim[asset];
   if (!strip || still) return <SlotSymbol slot={slot} symbol={symbol} size={size} />;
-  return <Strip slot={slot} asset={asset} frames={strip.frames} ms={strip.ms} size={size} />;
-});
-
-function Strip({ slot, asset, frames, ms, size }: { slot: Slot; asset: string; frames: number; ms: number; size: number }) {
-  const t = useSharedValue(0);
-  useEffect(() => {
-    t.value = withRepeat(withTiming(frames, { duration: ms, easing: Easing.linear }), -1);
-  }, [t, frames, ms]);
-  const step = useAnimatedStyle(() => ({ transform: [{ translateX: -Math.min(frames - 1, Math.floor(t.value)) * size }] }));
   return (
-    <View style={{ width: size, height: size, overflow: "hidden" }}>
-      <Animated.View style={[{ width: size * frames, height: size }, step]}>
-        <Art slot={slot} asset={asset} width={size * frames} height={size} />
-      </Animated.View>
-    </View>
+    <FrameStrip frames={strip.frames} ms={strip.ms} width={size} height={size}>
+      <Art slot={slot} asset={asset} width={size * strip.frames} height={size} />
+    </FrameStrip>
   );
-}
+});
 
 /** A prize on its cell: what it pays, on the game's own token. A pearl adds one to the chest's multiplier. */
 export const PrizeToken = memo(function PrizeToken({ slot, symbol, win, jackpot, pearl, size }: { slot: Slot; symbol: string; win: number; jackpot: boolean; pearl?: boolean; size: number }) {

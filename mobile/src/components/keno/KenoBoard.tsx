@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { fonts, palette } from "@/theme";
+import { Picture } from "@/components/art/Picture";
+import type { PictureId } from "@/components/art/pictures";
 import { AppText } from "@/components/ui";
 import { BOARD_COLS, BOARD_ROWS, CARD_STYLES, cellA11yLabel, type KenoMode } from "./kenoModel";
 import { CardGlyph } from "./CardGlyph";
@@ -11,6 +13,8 @@ export const DIVIDER_H = 4;
 export const BOARD_PAD = 3;
 const HAIRLINE = "rgba(233,196,106,0.16)";
 const HIT_INK = palette.ink;
+/** Ball for a hit on card A, B, C or D; gold when several cards share it. */
+const BALLS: readonly PictureId[] = ["ball_blue", "ball_amber", "ball_teal", "ball_orchid"];
 const PIP = 12; // corner card glyph, inset inside the cell (clear of the grid lines)
 const PIP_INSET = 4;
 
@@ -35,9 +39,8 @@ const Cell = memo(function Cell({ n, w, h, mode, markMask, activeCard, drawn, di
   const hit = drawn && marked;
   const activeMarked = mode === "single" ? marked : (markMask & (1 << activeCard)) !== 0;
   const single = mode === "single";
-  const hitColor = markedBy.length === 1 ? CARD_STYLES[markedBy[0]!]!.color : palette.gold;
   const activeColor = CARD_STYLES[single ? 0 : activeCard]!.color;
-  const ball = Math.min(w, h) - 6;
+  const ball = Math.min(w, h) - 3;
 
   const scale = useSharedValue(1);
   useEffect(() => {
@@ -61,10 +64,10 @@ const Cell = memo(function Cell({ n, w, h, mode, markMask, activeCard, drawn, di
       ]}
     >
       <Animated.View style={[styles.center, pulse]}>
-        {hit ? (
-          <View style={[styles.ball, { width: ball, height: ball, borderRadius: ball / 2, backgroundColor: hitColor }]} />
-        ) : drawn ? (
-          <View style={[styles.ball, styles.drawnRing, { width: ball, height: ball, borderRadius: ball / 2 }]} />
+        {drawn ? (
+          <View style={[styles.ball, hit ? null : styles.missed]}>
+            <Picture id={hit ? (markedBy.length === 1 ? BALLS[markedBy[0]!]! : "ball_gold") : "ball_ivory"} width={ball} height={ball} />
+          </View>
         ) : activeMarked ? (
           <View
             style={[
@@ -73,13 +76,13 @@ const Cell = memo(function Cell({ n, w, h, mode, markMask, activeCard, drawn, di
             ]}
           />
         ) : null}
-        <AppText style={[styles.num, hit && { color: HIT_INK }, drawn && !hit && styles.numDrawn]} allowFontScaling={false}>
+        <AppText style={[styles.num, drawn && [styles.numDrawn, { fontSize: Math.min(16, ball * 0.36) }]]} allowFontScaling={false}>
           {n}
         </AppText>
       </Animated.View>
       {single && hit ? (
         <View style={[styles.pip, styles.tl]} pointerEvents="none">
-          <CardGlyph glyph={CARD_STYLES[0]!.glyph} color={HIT_INK} size={PIP} />
+          <CardGlyph glyph={CARD_STYLES[0]!.glyph} color={CARD_STYLES[0]!.color} size={PIP} outline={HIT_INK} />
         </View>
       ) : null}
       {!single
@@ -87,7 +90,7 @@ const Cell = memo(function Cell({ n, w, h, mode, markMask, activeCard, drawn, di
             const cs = CARD_STYLES[i]!;
             return (
               <View key={i} style={[styles.pip, styles[cs.corner]]} pointerEvents="none">
-                <CardGlyph glyph={cs.glyph} color={hit && markedBy.length === 1 ? HIT_INK : cs.color} size={PIP} outline={hit ? HIT_INK : undefined} />
+                <CardGlyph glyph={cs.glyph} color={cs.color} size={PIP} outline={hit ? HIT_INK : undefined} />
               </View>
             );
           })
@@ -95,6 +98,8 @@ const Cell = memo(function Cell({ n, w, h, mode, markMask, activeCard, drawn, di
     </Pressable>
   );
 });
+
+export const BALL_PICTURES: readonly PictureId[] = [...BALLS, "ball_gold", "ball_ivory"];
 
 interface KenoBoardProps {
   mode: KenoMode;
@@ -176,11 +181,11 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     padding: BOARD_PAD,
     borderRadius: 10,
-    backgroundColor: "#020414",
+    backgroundColor: "rgba(2,4,20,0.6)",
     borderWidth: 1,
     borderColor: "rgba(233,196,106,0.45)",
   },
-  frame: { backgroundColor: palette.bgRaised, borderRadius: 6, overflow: "hidden", borderWidth: 1, borderColor: HAIRLINE },
+  frame: { backgroundColor: "rgba(9,13,30,0.8)", borderRadius: 6, overflow: "hidden", borderWidth: 1, borderColor: HAIRLINE },
   row: { flexDirection: "row" },
   divider: { height: DIVIDER_H },
   cell: {
@@ -194,10 +199,10 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: palette.surfaceHi },
   center: { alignItems: "center", justifyContent: "center", width: "100%", height: "100%" },
   ball: { position: "absolute" },
-  drawnRing: { borderWidth: 1.5, borderColor: palette.ivory, backgroundColor: "rgba(251,248,241,0.08)" },
+  missed: { opacity: 0.82, transform: [{ scale: 0.86 }] },
   markFill: { position: "absolute", borderWidth: 2, borderRadius: 6 },
   num: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 19, color: palette.ivory, fontVariant: ["tabular-nums"] },
-  numDrawn: { color: palette.ivory },
+  numDrawn: { color: HIT_INK, fontFamily: fonts.heavy },
   pip: { position: "absolute" },
   tl: { top: PIP_INSET, left: PIP_INSET },
   tr: { top: PIP_INSET, right: PIP_INSET },

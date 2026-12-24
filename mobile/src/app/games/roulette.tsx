@@ -41,7 +41,7 @@ import { formatCoins } from "@/config/brand";
 import { IconAction } from "@/components/table/IconAction";
 import { feltCaption } from "@/components/table/TableParts";
 import { RouletteWheel, type RouletteWheelHandle } from "@/components/roulette/RouletteWheel";
-import { BettingLayout, boardChromeHeight, type BetOutcome } from "@/components/roulette/BettingLayout";
+import { BOARD_FRAME, BettingLayout, ROWS_TALL, boardGeometry, type BetOutcome } from "@/components/roulette/BettingLayout";
 import { POCKET_UI, ResultHistoryStrip } from "@/components/roulette/ResultHistoryStrip";
 import { FairnessSheet, RulesSheet, StatsSheet, isVerified, type FairSpin } from "@/components/roulette/RouletteSheets";
 import {
@@ -78,6 +78,10 @@ interface Settled {
 }
 
 const COMPACT = 92;
+/** Desktop: hint line, chips and buttons. */
+const WIDE_BARS = 112;
+/** Desktop: the middle of the wheel, as a share of the width. */
+const WHEEL_AT = 0.29;
 const BANNER_MS = 300;
 const HISTORY_KEEP = 100;
 const COLOR_NAME = { red: "Red", black: "Black", green: "Green" } as const;
@@ -197,10 +201,11 @@ export default function RouletteScreen() {
 
   // --- wheel expand / collapse ---------------------------------------------
   const expand = useSharedValue(0);
-  // Desktop: the wheel stays large in its own column beside the table.
+  // Desktop: the wheel stays large above a wide table. Phones: it grows over the upright table while it spins.
   const { isDesktop } = useLayout();
-  const wheelSize = Math.min(isDesktop ? SIDE_W - spacing.lg * 2 : layout.w - spacing.md * 2, isDesktop ? 340 : 300);
-  const boardW = isDesktop ? layout.w - SIDE_W - spacing.lg : layout.w;
+  const wideRow = Math.max(40, Math.min(62, Math.round(layout.h * 0.07)));
+  const topH = Math.max(220, layout.h - boardGeometry(1000, wideRow, true).height - WIDE_BARS);
+  const wheelSize = isDesktop ? Math.min(topH, 460) : Math.min(layout.w - spacing.md * 2, 330);
   const setExpanded = useCallback(
     (on: boolean) => {
       expand.value = withTiming(on ? 1 : 0, {
@@ -211,8 +216,8 @@ export default function RouletteScreen() {
     [expand, reduceMotion],
   );
 
-  const expandedCx = isDesktop ? SIDE_W / 2 : layout.w / 2;
-  const expandedCy = layout.bandY + wheelSize / 2 + spacing.lg;
+  const expandedCx = layout.w * (isDesktop ? WHEEL_AT : 0.5);
+  const expandedCy = isDesktop ? topH / 2 : layout.bandY + wheelSize / 2 + spacing.lg;
   const compactCx = isDesktop ? expandedCx : COMPACT / 2;
   const compactCy = isDesktop ? expandedCy : layout.bandY + COMPACT / 2;
   const compactSize = isDesktop ? wheelSize : COMPACT;
@@ -364,7 +369,10 @@ export default function RouletteScreen() {
     void playVoice("vo_no_more_bets");
     setExpanded(true);
 
+    // With reduced motion the result can be due at the same moment; starting the wheel after it would never settle.
+    let landing = false;
     later(BANNER_MS, () => {
+      if (landing) return;
       setPhase("spinning");
       wheelRef.current?.preSpin();
       void playSound("roulette_spin");
@@ -381,6 +389,7 @@ export default function RouletteScreen() {
       };
       const minPre = reduceMotion ? BANNER_MS : BANNER_MS + 600;
       later(Math.max(0, startedAt + minPre - Date.now()), () => {
+        landing = true;
         setPhase("spinning");
         const dropAt = wheelRef.current?.land(r.winningNumber, spinT) ?? spinT * 0.72;
         later(Math.max(0, dropAt - 140), () => void playSound("ball_drop"));
@@ -457,10 +466,8 @@ export default function RouletteScreen() {
   }, []);
   const rowH = useMemo(() => {
     if (!layout.boardH) return 30;
-    // board height = chrome(rowH) + 12·rowH, chrome ≈ 12 + 2.1·rowH
-    const perRow = 12 + (boardChromeHeight(100) - boardChromeHeight(0)) / 100;
-    return Math.max(26, Math.min(isDesktop ? 52 : 40, (layout.boardH - boardChromeHeight(0)) / perRow));
-  }, [layout.boardH, isDesktop]);
+    return Math.max(26, Math.min(44, (layout.boardH - BOARD_FRAME) / ROWS_TALL));
+  }, [layout.boardH]);
 
   // --- derived display -----------------------------------------------------------
   const displayBalance = pendingDebit ? pendingDebit.before - pendingDebit.wager : balance;
@@ -488,6 +495,85 @@ export default function RouletteScreen() {
     );
   }
 
+  const info = (
+    <>
+      <View style={styles.resultRow}>
+        <View
+          style={[styles.lastMedal, isDesktop && styles.lastMedalWide, { backgroundColor: lastNumber === null ? palette.surface : POCKET_UI[pocketColor(lastNumber)] }]}
+          accessibilityLabel={lastNumber === null ? "No spins yet" : `Last number ${lastNumber}`}
+        >
+          <AppText style={[styles.lastMedalText, isDesktop && styles.lastMedalTextWide]}>{lastNumber === null ? "–" : lastNumber}</AppText>
+        </View>
+        <View style={styles.flex}>
+          <ResultLine phase={phase} settled={settled} />
+        </View>
+      </View>
+      <ResultHistoryStrip numbers={history} max={isDesktop ? 12 : 6} pill={isDesktop ? 26 : 20} onPress={() => setSheet("stats")} />
+      <FairnessBadge state={fairState} onPress={() => setSheet("fair")} testID="roulette-fairness" />
+    </>
+  );
+  const board =
+    layout.w > 0 ? (
+      <BettingLayout
+        width={layout.w}
+        rowHeight={isDesktop ? wideRow : rowH}
+        wide={isDesktop}
+        bets={boardBets}
+        outcomes={settled && bets.length === 0 ? settled.outcomes : null}
+        winningNumber={settled && bets.length === 0 ? settled.winningNumber : null}
+        dollyNumber={spinning ? null : lastNumber}
+        disabled={!canBet}
+        reduceMotion={reduceMotion}
+        onPlace={onPlace}
+      />
+    ) : null;
+  const status = (
+    <View style={styles.status}>
+      <AppText variant="caption" style={styles.hint} numberOfLines={1}>
+        {hint}
+      </AppText>
+      <AppText variant="caption" style={styles.count} testID="roulette-bet-count">
+        {bets.length}/{MAX_BETS_PER_SPIN} bets
+      </AppText>
+    </View>
+  );
+  const rack = <ChipRack values={[...CHIP_VALUES]} value={chip} onChange={setChip} disabled={spinning} maxAffordable={balance} />;
+  const nbrs = (
+    <IconAction
+      icon="git-network-outline"
+      label="Nbrs"
+      a11yLabel={neighbours ? NBRS_A11Y_ON : NBRS_A11Y_OFF}
+      sound="ui_toggle"
+      onPress={() => {
+        setNeighbours((v) => !v);
+        setHint(neighbours ? DEFAULT_HINT : "Neighbours on · tap a number to bet it + 2 either side on the wheel");
+      }}
+      active={neighbours}
+      disabled={spinning}
+      testID="roulette-neighbours"
+    />
+  );
+  const actions = (
+    <>
+      <IconAction icon="arrow-undo" label="Undo" sound={false} onPress={onUndo} disabled={!canBet || undoStack.length === 0} testID="roulette-undo" />
+      <IconAction icon="trash-outline" label="Clear" sound={false} onPress={onClear} disabled={!canBet || bets.length === 0} testID="roulette-clear" />
+      <IconAction icon="repeat" label="Rebet" sound={false} onPress={onRebet} disabled={!canBet || lastBets.length === 0} testID="roulette-rebet" />
+      <IconAction text="2×" label="Double" sound={false} onPress={onDouble} disabled={!canBet || (baseBets.length === 0 && lastBets.length === 0)} testID="roulette-double" />
+      <Button
+        testID="roulette-spin"
+        label={spinning ? "Spinning" : bets.length ? `Spin · ${formatCoins(total)}` : "Spin"}
+        size="lg"
+        haptic={false}
+        sound={false}
+        onPress={() => void onSpin()}
+        loading={phase === "betting" && sessionState === "loading" && bets.length > 0}
+        disabled={!canBet || bets.length === 0}
+        style={styles.spin}
+        accessibilityLabel={bets.length ? `Spin, total wager ${total} coins` : "Spin, place a bet first"}
+      />
+    </>
+  );
+
   return (
     <Screen
       variant="felt"
@@ -504,108 +590,41 @@ export default function RouletteScreen() {
         />
       }
     >
-      <View style={[styles.root, isDesktop && styles.rootWide]} onLayout={onRootLayout} testID="roulette-root">
-        {/* ── top band: wheel slot · last result · history · fairness ── */}
-        <View style={[styles.band, isDesktop && styles.bandWide]} onLayout={onBandLayout}>
-          <View style={isDesktop ? { height: wheelSize + spacing.lg * 2 } : styles.wheelSlot} />
-          <View style={isDesktop ? styles.bandBelow : styles.bandRight}>
-            <View style={styles.resultRow}>
-              <View
-                style={[
-                  styles.lastMedal,
-                  { backgroundColor: lastNumber === null ? palette.surface : POCKET_UI[pocketColor(lastNumber)] },
-                ]}
-                accessibilityLabel={lastNumber === null ? "No spins yet" : `Last number ${lastNumber}`}
-              >
-                <AppText style={styles.lastMedalText}>{lastNumber === null ? "–" : lastNumber}</AppText>
-              </View>
-              <View style={styles.flex}>
-                <ResultLine phase={phase} settled={settled} />
+      <View style={styles.root} onLayout={onRootLayout} testID="roulette-root">
+        {isDesktop ? (
+          <>
+            <View style={{ height: topH }}>
+              <View style={styles.sideWide}>
+                <View style={styles.infoWide}>{info}</View>
               </View>
             </View>
-            <ResultHistoryStrip numbers={history} onPress={() => setSheet("stats")} />
-            <FairnessBadge state={fairState} onPress={() => setSheet("fair")} testID="roulette-fairness" />
-          </View>
-        </View>
-
-        <View style={styles.flex}>
-        {/* ── betting layout ── */}
-        <View style={styles.boardArea} onLayout={onBoardLayout}>
-          <ScrollView showsVerticalScrollIndicator={false} bounces={false} scrollEnabled={!spinning}>
-            {layout.w > 0 ? (
-              <BettingLayout
-                width={boardW}
-                rowHeight={rowH}
-                bets={boardBets}
-                outcomes={settled && bets.length === 0 ? settled.outcomes : null}
-                winningNumber={settled && bets.length === 0 ? settled.winningNumber : null}
-                dollyNumber={spinning ? null : lastNumber}
-                disabled={!canBet}
-                reduceMotion={reduceMotion}
-                onPlace={onPlace}
-              />
-            ) : null}
-          </ScrollView>
-        </View>
-
-        {/* ── status line ── */}
-        <View style={styles.status}>
-          <AppText variant="caption" style={styles.hint} numberOfLines={1}>
-            {hint}
-          </AppText>
-          <AppText variant="caption" style={styles.count} testID="roulette-bet-count">
-            {bets.length}/{MAX_BETS_PER_SPIN} bets
-          </AppText>
-        </View>
-
-        {/* ── controls ── */}
-        <View style={styles.rackRow}>
-          <View style={styles.rack}>
-            <ChipRack values={[...CHIP_VALUES]} value={chip} onChange={setChip} disabled={spinning} maxAffordable={balance} />
-          </View>
-          <View>
-            <IconAction
-              icon="git-network-outline"
-              label="Nbrs"
-              a11yLabel={neighbours ? NBRS_A11Y_ON : NBRS_A11Y_OFF}
-              sound="ui_toggle"
-              onPress={() => {
-                setNeighbours((v) => !v);
-                setHint(neighbours ? DEFAULT_HINT : "Neighbours on · tap a number to bet it + 2 either side on the wheel");
-              }}
-              active={neighbours}
-              disabled={spinning}
-              testID="roulette-neighbours"
-            />
-          </View>
-        </View>
-        <View style={styles.actionRow}>
-          <IconAction icon="arrow-undo" label="Undo" sound={false} onPress={onUndo} disabled={!canBet || undoStack.length === 0} testID="roulette-undo" />
-          <IconAction icon="trash-outline" label="Clear" sound={false} onPress={onClear} disabled={!canBet || bets.length === 0} testID="roulette-clear" />
-          <IconAction icon="repeat" label="Rebet" sound={false} onPress={onRebet} disabled={!canBet || lastBets.length === 0} testID="roulette-rebet" />
-          <IconAction
-            text="2×"
-            label="Double"
-            sound={false}
-            onPress={onDouble}
-            disabled={!canBet || (baseBets.length === 0 && lastBets.length === 0)}
-            testID="roulette-double"
-          />
-          <Button
-            testID="roulette-spin"
-            label={spinning ? "Spinning" : bets.length ? `Spin · ${formatCoins(total)}` : "Spin"}
-            size="lg"
-            haptic={false}
-            sound={false}
-            onPress={() => void onSpin()}
-            loading={phase === "betting" && sessionState === "loading" && bets.length > 0}
-            disabled={!canBet || bets.length === 0}
-            style={styles.spin}
-            accessibilityLabel={bets.length ? `Spin, total wager ${total} coins` : "Spin, place a bet first"}
-          />
-        </View>
-
-        </View>
+            {status}
+            {board}
+            <View style={styles.barWide}>
+              {rack}
+              {nbrs}
+              {actions}
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.band} onLayout={onBandLayout}>
+              <View style={styles.wheelSlot} />
+              <View style={styles.bandRight}>{info}</View>
+            </View>
+            <View style={styles.boardArea} onLayout={onBoardLayout}>
+              <ScrollView showsVerticalScrollIndicator={false} bounces={false} scrollEnabled={!spinning}>
+                {board}
+              </ScrollView>
+            </View>
+            {status}
+            <View style={styles.rackRow}>
+              <View style={styles.rack}>{rack}</View>
+              {nbrs}
+            </View>
+            <View style={styles.actionRow}>{actions}</View>
+          </>
+        )}
 
         {/* ── spin stage (scrim + travelling wheel + banner + medallion) ── */}
         <Animated.View pointerEvents="none" style={[styles.scrim, scrimStyle]} />
@@ -619,7 +638,7 @@ export default function RouletteScreen() {
             entering={FadeIn.duration(140)}
             exiting={FadeOut.duration(220)}
             pointerEvents="none"
-            style={[styles.banner, { top: expandedCy + wheelSize / 2 + spacing.md }]}
+            style={[styles.banner, isDesktop ? { top: expandedCy + 112, left: layout.w * 0.8 - 100, width: 200, alignItems: "center" } : { alignSelf: "center", top: expandedCy + wheelSize / 2 + spacing.md }]}
           >
             <AppText style={styles.bannerText}>{phase === "closing" ? "No more bets" : "Good luck"}</AppText>
           </Animated.View>
@@ -695,14 +714,22 @@ function ResultLine({ phase, settled }: { phase: Phase; settled: Settled | null 
   );
 }
 
-const SIDE_W = 400;
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.s12, paddingBottom: spacing.sm },
   root: { flex: 1 },
-  rootWide: { flexDirection: "row", gap: spacing.lg },
-  bandWide: { flexDirection: "column", width: SIDE_W, height: "auto", alignSelf: "flex-start" },
-  bandBelow: { gap: spacing.s12, paddingHorizontal: spacing.md, paddingTop: spacing.xl + spacing.md },
+  sideWide: { position: "absolute", top: 0, bottom: 0, right: 0, width: "40%", justifyContent: "center" },
+  infoWide: {
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(233,196,106,0.3)",
+    backgroundColor: "rgba(3,22,15,0.5)",
+  },
+  barWide: { flexDirection: "row", alignItems: "center", gap: spacing.sm, height: 72, marginTop: spacing.xs },
+  lastMedalWide: { width: 64, height: 64, borderRadius: 32, borderWidth: 2 },
+  lastMedalTextWide: { fontSize: 27, lineHeight: 34 },
   flex: { flex: 1 },
   centerFill: { flex: 1, justifyContent: "center" },
   band: { flexDirection: "row", gap: spacing.s12, height: COMPACT, marginBottom: spacing.sm },
@@ -732,7 +759,6 @@ const styles = StyleSheet.create({
   wheelHost: { position: "absolute", left: 0, top: 0 },
   banner: {
     position: "absolute",
-    alignSelf: "center",
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderRadius: 999,

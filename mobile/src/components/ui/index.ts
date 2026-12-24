@@ -9,7 +9,7 @@ export { Badge } from "./Badge";
 export type { BadgeTone } from "./Badge";
 export { BalancePill, useRollingNumber } from "./BalancePill";
 export { CoinIcon } from "./CoinIcon";
-export { Chip, ChipRack, ChipGraphic, chipColors } from "./Chip";
+export { Chip, ChipRack, ChipGraphic } from "./Chip";
 export { PlayingCard, CARD_RATIO } from "./PlayingCard";
 export { SegmentedControl } from "./SegmentedControl";
 export { EmptyState } from "./EmptyState";
