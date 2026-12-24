@@ -1,7 +1,9 @@
+import request from "supertest";
 import { keccak256, toUtf8Bytes } from "ethers";
 import { createApp } from "../../src/app.js";
 import { drawCards, playHand } from "../../src/services/baccarat.js";
 import { raceCard, raceFinish } from "../../src/services/derby.js";
+import { loadSlotLibrary, resolveSlot } from "../../src/slotgames/library.js";
 import { LICENSED, prisma, setupTestDb, signIn, teardownTestDb, type TestPlayer } from "./setup.js";
 
 const app = createApp();
@@ -17,7 +19,9 @@ afterAll(teardownTestDb);
 const GAMES = {
   baccarat: [{ type: "banker", amount: 20 }, { type: "tie", amount: 5 }],
   derby: [{ type: "win", horses: [3], amount: 20 }, { type: "exacta", horses: [3, 1], amount: 10 }],
+  "slot-games/tidepool_treasure": [{ amount: 40 }],
 };
+const tidepool = loadSlotLibrary().find((s) => s.id === "tidepool_treasure")!;
 
 describe.each(Object.entries(GAMES))("%s", (game, bets) => {
   const start = async () => (await p.post(`/${game}/start-session`)).body;
@@ -32,6 +36,9 @@ describe.each(Object.entries(GAMES))("%s", (game, bets) => {
     expect(keccak256(toUtf8Bytes(body.serverSeed))).toBe(s.serverSeedHash);
     if (game === "baccarat") {
       expect(body).toMatchObject(playHand(drawCards(body.serverSeed, body.clientSeed, 0, 6)));
+    } else if (game.startsWith("slot-games")) {
+      expect(s.configHash).toBe(tidepool.configHash); // the rules, fixed before betting
+      expect(body.round).toEqual(resolveSlot(tidepool, 40, body.serverSeed, body.clientSeed, 0));
     } else {
       expect(s.weights).toEqual(raceCard(s.serverSeedHash, s.clientSeed, 0)); // shown before betting
       expect(body.weights).toEqual(s.weights);
@@ -90,9 +97,23 @@ it.each([
   ["baccarat", "too much in total", [{ type: "player", amount: 900 }, { type: "tie", amount: 200 }]],
   ["derby", "one horse twice", [{ type: "exacta", horses: [2, 2], amount: 10 }]],
   ["derby", "a part-step amount", [{ type: "win", horses: [2], amount: 5 }]],
+  ["slot-games/tidepool_treasure", "a bet the game does not offer", [{ amount: 30 }]],
+  ["slot-games/tidepool_treasure", "two bets at once", [{ amount: 20 }, { amount: 20 }]],
   ["derby", "too much in total", [{ type: "win", horses: [1], amount: 600 }, { type: "win", horses: [2], amount: 500 }]],
 ])("%s refuses %s without touching the balance", async (game, _what, bets) => {
   const s = (await p.post(`/${game}/start-session`)).body;
   expect((await p.post(`/${game}/play`, { sessionId: s.sessionId, bets })).status).toBe(400);
   expect(await balance()).toBe(1000);
+});
+
+it("lists the slot folders with their rules and pictures", async () => {
+  const { games } = (await request(app).get("/slot-games")).body;
+  expect(games).toContainEqual(expect.objectContaining({ id: "tidepool_treasure", minBet: 20, maxBet: 200 }));
+  const detail = (await request(app).get("/slot-games/tidepool_treasure")).body;
+  expect(keccak256(toUtf8Bytes(detail.config))).toBe(detail.configHash);
+  const art = await request(app).get("/slot-games/tidepool_treasure/art/sym_turtle");
+  expect(art.headers["content-type"]).toMatch("image/svg+xml");
+  expect(art.headers["content-security-policy"]).toMatch("sandbox");
+  for (const bad of ["nothing", "..%2f..%2fgame.json", "%2e%2e%2fgame_config.json"]) expect((await request(app).get(`/slot-games/tidepool_treasure/art/${bad}`)).status).toBe(404);
+  expect((await request(app).get("/slot-games/no_such_game")).status).toBe(404);
 });

@@ -80,6 +80,16 @@ appId: com.example.aurumdemo
 - takeScreenshot: 05-slot
 
 - launchApp
+- extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
+- scrollUntilVisible: { element: { id: "tile-studio-tidepool_treasure" }, centerElement: true }
+- takeScreenshot: 05b-studio-lobby
+- tapOn: { id: "tile-studio-tidepool_treasure" }
+- extendedWaitUntil: { visible: { id: "slot-spin", enabled: true }, timeout: 30000 }
+- tapOn: { id: "slot-spin" }
+- extendedWaitUntil: { visible: { id: "studio-net" }, timeout: 90000 }
+- takeScreenshot: 05c-studio-slot
+
+- launchApp
 - extendedWaitUntil: { visible: { id: "tab-wallet" }, timeout: 60000 }
 - tapOn: { id: "tab-wallet" }
 - tapOn: { id: "cashout-button" }

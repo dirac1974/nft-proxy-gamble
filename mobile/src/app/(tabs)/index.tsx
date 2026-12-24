@@ -9,6 +9,8 @@ import { LobbyTopBar } from "@/components/lobby/LobbyTopBar";
 import { FeaturedGameBanner } from "@/components/lobby/FeaturedGameBanner";
 import { GameTile } from "@/components/lobby/GameTile";
 import { GAMES, type GameInfo } from "@/components/lobby/games";
+import { SlotSymbol } from "@/components/studioslot/SlotArt";
+import { listSlots, type SlotSummary } from "@/services/slotGames";
 import { useCompliance } from "@/components/demo/ComplianceSheet";
 import { useLayout, useTabBarPad } from "@/components/layout/useLayout";
 import { useWalletStore } from "@/stores/walletStore";
@@ -23,6 +25,19 @@ const SECTIONS = [
   { id: "machines", title: "Machines" },
   { id: "tables", title: "Table games" },
 ] as const;
+
+/** A slot folder on the server, as a lobby tile. */
+const slotTile = (s: SlotSummary): GameInfo => ({
+  id: `studio-${s.id}`,
+  title: s.title,
+  description: `${s.lines} lines${s.features.length ? ` with ${s.features.map((f) => (f === "free" ? "free games" : "hold and spin")).join(" and ")}` : ""}.`,
+  route: { pathname: "/games/studio/[id]", params: { id: s.id } },
+  section: "machines",
+  rtp: `Pays back ${(s.rtp * 100).toFixed(1)}%`,
+  betRange: `Bet ${s.minBet}–${s.maxBet} coins`,
+  isNew: true,
+});
+const tilePicture = (s: SlotSummary): string => Object.keys(s.art).find((a) => a.startsWith("sym_"))?.slice(4) ?? s.title;
 
 export default function LobbyScreen() {
   const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
@@ -43,6 +58,9 @@ export default function LobbyScreen() {
     enabled: isAuthenticated,
     refetchInterval: 15_000,
   });
+
+  // The built-in games must show even when this list cannot be read.
+  const { data: slots = [] } = useQuery({ queryKey: ["slot-games"], queryFn: listSlots, staleTime: 60_000 });
 
   useEffect(() => {
     if (typeof balanceData === "number") setBalance(balanceData);
@@ -111,6 +129,11 @@ export default function LobbyScreen() {
               {GAMES.filter((g) => g.section === id && g.id !== FEATURED.id).map((game) => (
                 <View key={game.id} style={columns === 1 ? styles.cellFull : { width: columns === 2 ? "49.3%" : "32.4%" }}>
                   <GameTile game={game} onPress={() => openGame(game)} />
+                </View>
+              ))}
+              {(id === "machines" ? slots : []).map((s) => (
+                <View key={s.id} style={columns === 1 ? styles.cellFull : { width: columns === 2 ? "49.3%" : "32.4%" }}>
+                  <GameTile game={slotTile(s)} onPress={() => openGame(slotTile(s))} art={(size) => <SlotSymbol slot={s} symbol={tilePicture(s)} size={size} />} />
                 </View>
               ))}
             </View>

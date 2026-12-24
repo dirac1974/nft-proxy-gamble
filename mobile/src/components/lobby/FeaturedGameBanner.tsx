@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { AppText, Button } from "@/components/ui";
 import { gradients, palette, radius, shadows, spacing } from "@/theme";
 import { GameArt } from "./GameArt";
-import type { GameInfo } from "./games";
+import type { GameId, GameInfo } from "./games";
 
 const ART_SIZE = 128;
 
@@ -44,7 +44,7 @@ export function FeaturedGameBanner({ game, onPress }: FeaturedGameBannerProps) {
           <Button label="Play now" size="sm" onPress={onPress} style={styles.cta} />
         </View>
         <View style={styles.art}>
-          <GameArt game={game.id} size={ART_SIZE} />
+          <GameArt game={game.id as GameId} size={ART_SIZE} />
         </View>
       </LinearGradient>
     </Pressable>

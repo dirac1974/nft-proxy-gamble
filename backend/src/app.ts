@@ -13,6 +13,7 @@ import baccaratRoutes from "./routes/baccarat.js";
 import derbyRoutes from "./routes/derby.js";
 import kenoRoutes from "./routes/keno.js";
 import slotsRoutes from "./routes/slots.js";
+import slotGameRoutes from "./routes/slotGames.js";
 import attestationRoutes from "./routes/attestation.js";
 import blackjackRoutes from "./routes/blackjack.js";
 import nftRoutes from "./routes/nfts.js";
@@ -83,6 +84,9 @@ export function createApp(): express.Application {
   // allows about two rounds a second.
   const gameLimiter = rateLimit({ ...limiterDefaults, max: 240, keyGenerator: userOrIpKey });
 
+  // Pictures come in dozens per screen and cost nothing, so they do not use up the budget for play.
+  const slotGameLimiter: express.RequestHandler = (req, res, next) => (req.path.includes("/art/") ? next() : gameLimiter(req, res, next));
+
   // /health is the canonical liveness probe. Keep additions cheap — no DB calls,
   // no network. `chain` says whether voucher status can be trusted right now.
   app.get("/health", (_req, res) => res.json({
@@ -103,6 +107,7 @@ export function createApp(): express.Application {
   app.use("/derby", gameLimiter, derbyRoutes);
   app.use("/keno", gameLimiter, kenoRoutes);
   app.use("/slots", gameLimiter, slotsRoutes);
+  app.use("/slot-games", slotGameLimiter, slotGameRoutes());
   app.use("/attestation", gameLimiter, attestationRoutes);
   app.use("/blackjack", gameLimiter, blackjackRoutes);
   app.use("/nfts", gameLimiter, nftRoutes);

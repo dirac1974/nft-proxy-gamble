@@ -109,6 +109,18 @@ class Person {
     for (let i = 0; i < 2; i++) { await this.spinSlot(); }
     await this.shot("slot");
     if (process.env.FREE_GAMES === "1") return; // the repeated spins use up this player's request limit
+    // A slot that is only a folder. Its features come up at random, so skip through whatever this spin brings.
+    await this.open_("tile-studio-tidepool_treasure");
+    await this.tap("slot-spin");
+    await this.page.waitForTimeout(2500);
+    await this.shot("studio-slot");
+    await this.el("studio-skip").click({ timeout: 1000 }).catch(() => {}); // off when there was no feature
+    await this.see("studio-net", 60_000);
+    await this.closeBigWin();
+    await this.page.getByText("Fairness verified").last().waitFor();
+    await this.tap("game-info");
+    await this.see("studio-rules");
+    await this.shot("studio-rules");
     await this.open_("tile-video-poker");
     await this.tap("deal-button");
     await this.see("draw-button");

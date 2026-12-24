@@ -64,3 +64,6 @@ demo/e2e/shots-edge/
 demo/e2e/shots-wallet/
 demo/e2e/shots-metamask/
 phone-results/
+
+# Slot games that must not be published (docs/SLOT_GAMES.md)
+/games-local/

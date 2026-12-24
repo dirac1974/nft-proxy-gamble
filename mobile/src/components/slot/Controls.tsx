@@ -75,10 +75,12 @@ interface BetStepperProps {
   levels: readonly number[];
   level: number;
   onChange: (level: number) => void;
+  /** Coins a level costs. */
+  amount?: (level: number) => number;
   disabled?: boolean;
 }
 
-export function BetStepper({ levels, level, onChange, disabled }: BetStepperProps) {
+export function BetStepper({ levels, level, onChange, amount = totalBet, disabled }: BetStepperProps) {
   const idx = Math.max(0, levels.indexOf(level));
   const canDown = !disabled && idx > 0;
   const canUp = !disabled && idx < levels.length - 1;
@@ -90,12 +92,12 @@ export function BetStepper({ levels, level, onChange, disabled }: BetStepperProp
     onChange(next);
   };
   return (
-    <View style={styles.stepper} accessibilityRole="adjustable" accessibilityLabel={`Bet ${totalBet(level)} coins`}>
+    <View style={styles.stepper} accessibilityRole="adjustable" accessibilityLabel={`Bet ${amount(level)} coins`}>
       <StepBtn icon="remove" onPress={() => step(-1)} disabled={!canDown} label="Decrease bet" testID="slot-bet-minus" />
       <View style={styles.stepValue}>
         <AppText style={styles.stepLabel}>TOTAL BET</AppText>
         <AppText style={styles.stepAmount} testID="slot-bet-value">
-          {formatCoins(totalBet(level))}
+          {formatCoins(amount(level))}
         </AppText>
       </View>
       <StepBtn icon="add" onPress={() => step(1)} disabled={!canUp} label="Increase bet" testID="slot-bet-plus" />

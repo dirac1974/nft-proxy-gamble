@@ -4,7 +4,7 @@ export type GameId = "video-poker" | "blackjack" | "roulette" | "keno" | "keno-q
 export type GameSection = "machines" | "tables";
 
 export interface GameInfo {
-  id: GameId;
+  id: GameId | `studio-${string}`;
   title: string;
   description: string;
   route: Href;

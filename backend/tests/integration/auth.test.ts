@@ -192,6 +192,14 @@ describe("JWT revocation (POST /auth/logout)", () => {
     expect(row.expiresAt.getTime()).toBe(claims.exp * 1000);
   });
 
+  it("signing out several times at once never fails on the server", async () => {
+    for (let round = 0; round < 5; round++) {
+      const { token } = (await siweLogin(testWallet)).body;
+      const outs = await Promise.all(Array.from({ length: 6 }, () => request(app).post("/auth/logout").set("Authorization", `Bearer ${token}`)));
+      expect(outs.map((r) => r.status).filter((s) => s !== 200 && s !== 401)).toEqual([]);
+    }
+  });
+
   it("logout requires a valid token", async () => {
     expect((await request(app).post("/auth/logout")).status).toBe(401);
   });

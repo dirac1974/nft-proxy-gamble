@@ -1,0 +1,10 @@
+{
+  "schema": "game_manifest.v2",
+  "game_id": "tidepool_treasure",
+  "title": "Tidepool Treasure",
+  "packaging_version": "1.0.0",
+  "paths": {
+    "config": "game_config.json",
+    "art_set": "art_set.json"
+  }
+}

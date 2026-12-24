@@ -1,0 +1,102 @@
+{
+  "schema": "art_set.v1",
+  "theme": "Tidepool Treasure",
+  "grid": {
+    "columns": 5,
+    "rows": 3
+  },
+  "palette": {
+    "background": "#05202e",
+    "surface": "#0b3b4f",
+    "text": "#eafcff",
+    "primary": "#22b5e0",
+    "accent": "#ffcf3f"
+  },
+  "assets": [
+    {
+      "id": "sym_turtle",
+      "kind": "symbol",
+      "file": "art/sym_turtle.svg"
+    },
+    {
+      "id": "sym_seahorse",
+      "kind": "symbol",
+      "file": "art/sym_seahorse.svg"
+    },
+    {
+      "id": "sym_starfish",
+      "kind": "symbol",
+      "file": "art/sym_starfish.svg"
+    },
+    {
+      "id": "sym_shell",
+      "kind": "symbol",
+      "file": "art/sym_shell.svg"
+    },
+    {
+      "id": "sym_coral",
+      "kind": "symbol",
+      "file": "art/sym_coral.svg"
+    },
+    {
+      "id": "sym_a",
+      "kind": "symbol",
+      "file": "art/sym_a.svg"
+    },
+    {
+      "id": "sym_k",
+      "kind": "symbol",
+      "file": "art/sym_k.svg"
+    },
+    {
+      "id": "sym_q",
+      "kind": "symbol",
+      "file": "art/sym_q.svg"
+    },
+    {
+      "id": "sym_j",
+      "kind": "symbol",
+      "file": "art/sym_j.svg"
+    },
+    {
+      "id": "sym_wild",
+      "kind": "symbol",
+      "file": "art/sym_wild.svg"
+    },
+    {
+      "id": "sym_lighthouse",
+      "kind": "symbol",
+      "file": "art/sym_lighthouse.svg"
+    },
+    {
+      "id": "sym_coin",
+      "kind": "symbol",
+      "file": "art/sym_coin.svg"
+    },
+    {
+      "id": "prize_token",
+      "kind": "prize",
+      "file": "art/prize_token.svg"
+    },
+    {
+      "id": "background_9x16",
+      "kind": "background",
+      "file": "art/background_9x16.svg"
+    },
+    {
+      "id": "background_16x9",
+      "kind": "background",
+      "file": "art/background_16x9.svg"
+    },
+    {
+      "id": "background_free_games_9x16",
+      "kind": "background",
+      "file": "art/background_free_games_9x16.svg"
+    },
+    {
+      "id": "background_free_games_16x9",
+      "kind": "background",
+      "file": "art/background_free_games_16x9.svg"
+    }
+  ]
+}

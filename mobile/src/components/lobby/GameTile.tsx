@@ -6,7 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { AppText, Badge, haptic } from "@/components/ui";
 import { gradients, motion, palette, radius, shadows, spacing } from "@/theme";
 import { GameArt } from "./GameArt";
-import type { GameInfo } from "./games";
+import type { GameId, GameInfo } from "./games";
 
 const ART = 112;
 // Art is drawn inset inside the panel so rounded/edge-hugging tile art is never clipped by the tile corners.
@@ -16,9 +16,11 @@ const ART_SIZE = ART - ART_INSET * 2;
 interface GameTileProps {
   game: GameInfo;
   onPress: () => void;
+  /** Drawn in place of the built-in art. */
+  art?: (size: number) => React.ReactNode;
 }
 
-export function GameTile({ game, onPress }: GameTileProps) {
+export function GameTile({ game, onPress, art }: GameTileProps) {
   const scale = useSharedValue(1);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
@@ -41,7 +43,7 @@ export function GameTile({ game, onPress }: GameTileProps) {
       >
         <LinearGradient colors={gradients.felt} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.art}>
           <View style={styles.artBox}>
-            <GameArt game={game.id} size={ART_SIZE} />
+            {art ? art(ART_SIZE) : <GameArt game={game.id as GameId} size={ART_SIZE} />}
           </View>
         </LinearGradient>
         <View style={styles.info}>

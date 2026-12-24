@@ -97,6 +97,7 @@ export default function RootLayout() {
                   <Stack.Screen name="games/derby" options={{ animation: "slide_from_right" }} />
                   <Stack.Screen name="games/keno" options={{ animation: "slide_from_right" }} />
                   <Stack.Screen name="games/slot" options={{ animation: "slide_from_right" }} />
+                  <Stack.Screen name="games/studio/[id]" options={{ animation: "slide_from_right" }} />
                   <Stack.Screen name="voucher/[tokenId]" />
                   <Stack.Screen name="server" />
                 </Stack>

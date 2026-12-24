@@ -255,7 +255,7 @@ export interface OneShotResult {
   newBalance: number;
 }
 
-const oneShotApi = <Bet, Outcome>(name: string, path: string) => ({
+export const oneShotApi = <Bet, Outcome>(name: string, path: string) => ({
   startSession: (clientSeed?: string) =>
     committed((expected) => withClientSeed(name, clientSeed, (seed) =>
       request<OneShotSession>(`${path}/start-session`, { method: "POST", body: JSON.stringify({ clientSeed: seed, ...expecting(expected) }) }),

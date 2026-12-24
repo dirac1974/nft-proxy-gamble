@@ -28,8 +28,8 @@ clean slate. `npm start -- --lan` also lets a phone on your network connect.
 1. Create a demo wallet (a throwaway key made on your device), or connect MetaMask or another browser wallet.
 2. Pass three **simulated** licence checks: age, region, identity. Unlicensed regions are refused.
 3. Make a **simulated** purchase. 100 coins = 1.00 DEMO credit, always at par.
-4. Play video poker (three variants), blackjack, baccarat, European roulette, keno, keno x4, a 243-ways slot or a
-   six-horse mechanical derby.
+4. Play video poker (three variants), blackjack, baccarat, European roulette, keno, keno x4, a 243-ways slot, a
+   six-horse mechanical derby, or any slot you add as a folder.
 5. Cash out. The operator mints an ERC-1155 voucher. Its on-chain metadata holds your coins, the games and rounds played,
    coins staked and won, and the hash of your full play record.
 6. Verify the record, transfer the voucher, or redeem it for DEMO credits, which are worthless.
@@ -54,6 +54,7 @@ of value.**
 | `contracts/` | `DemoPlayVoucher` (ERC-1155) and `DemoCredit`, both locked to local chain id 31337 |
 | `backend/` | Server-authoritative games, ledger, play records, licence gates, mint worker |
 | `mobile/` | One Expo codebase for web, Android and iOS |
+| `games/` | Slot games as folders of rules and art. [Add one without writing code](docs/SLOT_GAMES.md) |
 | `demo/` | One-command launcher, end-to-end tests, game-maths verification (`demo/math`) |
 
 ## Phone builds
@@ -62,7 +63,7 @@ The **Demo apps** GitHub Action builds an Android APK and an iOS *simulator* app
 physical iPhone needs an Apple developer account and signing, which this repo does not include.
 
 The same Action then installs each app on an Android emulator and an iPhone simulator and plays the loop against the real
-stack (`demo/e2e/phone-loop.yaml`): sign up, licence checks, buy, blackjack, slot, cash out, verify. Its screenshots are in
+stack (`demo/e2e/phone-loop.yaml`): sign up, licence checks, buy, blackjack, both slots, cash out, verify. Its screenshots are in
 the `android-play` and `ios-play` artifacts.
 
 To use a real Android phone, install the APK, run `npm start -- --lan`, and enter the address it prints in the app.

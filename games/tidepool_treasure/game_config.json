@@ -1,0 +1,256 @@
+{
+  "schema_version": 1,
+  "game_id": "tidepool_treasure",
+  "content_version": "1.0.0",
+  "math_intent": {"target_rtp": 0.96, "tolerance_profile": "prototype", "notes": "Made for this demo. Exact return: npm run slots -- check ../games/tidepool_treasure (in demo/)"},
+  "bet_model": {
+    "credits_per_spin": 20,
+    "bet_levels": [
+      {"credits": 20, "line_multiplier": 1},
+      {"credits": 40, "line_multiplier": 2},
+      {"credits": 100, "line_multiplier": 5},
+      {"credits": 200, "line_multiplier": 10}
+    ],
+    "lines": 20,
+    "max_win": {"x_bet": 2500}
+  },
+  "symbols": {
+    "list": [
+      {"id": "TURTLE", "kind": "normal"},
+      {"id": "SEAHORSE", "kind": "normal"},
+      {"id": "STARFISH", "kind": "normal"},
+      {"id": "SHELL", "kind": "normal"},
+      {"id": "CORAL", "kind": "normal"},
+      {"id": "A", "kind": "normal"},
+      {"id": "K", "kind": "normal"},
+      {"id": "Q", "kind": "normal"},
+      {"id": "J", "kind": "normal"},
+      {"id": "WILD", "kind": "wild"},
+      {"id": "LIGHTHOUSE", "kind": "scatter"},
+      {"id": "COIN", "kind": "scatter"}
+    ]
+  },
+  "reels": {
+    "reel_count": 5,
+    "window": {"rows": 3},
+    "reel_strips": [
+      {
+        "id": "R1",
+        "stop_model": "cyclic_weighted_stops",
+        "stops": [{"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "LIGHTHOUSE", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "LIGHTHOUSE", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}]
+      },
+      {
+        "id": "R2",
+        "stop_model": "cyclic_weighted_stops",
+        "stops": [{"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "LIGHTHOUSE", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "LIGHTHOUSE", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}]
+      },
+      {
+        "id": "R3",
+        "stop_model": "cyclic_weighted_stops",
+        "stops": [{"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "LIGHTHOUSE", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "LIGHTHOUSE", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}]
+      },
+      {
+        "id": "R4",
+        "stop_model": "cyclic_weighted_stops",
+        "stops": [{"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "LIGHTHOUSE", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "LIGHTHOUSE", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}]
+      },
+      {
+        "id": "R5",
+        "stop_model": "cyclic_weighted_stops",
+        "stops": [{"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "LIGHTHOUSE", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "LIGHTHOUSE", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "COIN", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}]
+      }
+    ]
+  },
+  "evaluators": [
+    {
+      "key": "eval_paylines",
+      "type": "evaluator.paylines",
+      "order": 10,
+      "params": {
+        "wild_symbol_id": "WILD",
+        "wild_substitutes": ["TURTLE", "SEAHORSE", "STARFISH", "SHELL", "CORAL", "A", "K", "Q", "J"],
+        "paytable_ref": "paytables.paylines"
+      }
+    }
+  ],
+  "paytables": {
+    "paylines": {
+      "direction": "LTR",
+      "rule": "highest_only",
+      "lines": [
+        {"id": "L1", "positions": [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1]]},
+        {"id": "L2", "positions": [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]]},
+        {"id": "L3", "positions": [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2]]},
+        {"id": "L4", "positions": [[0, 0], [1, 1], [2, 2], [3, 1], [4, 0]]},
+        {"id": "L5", "positions": [[0, 2], [1, 1], [2, 0], [3, 1], [4, 2]]},
+        {"id": "L6", "positions": [[0, 0], [1, 0], [2, 1], [3, 2], [4, 2]]},
+        {"id": "L7", "positions": [[0, 2], [1, 2], [2, 1], [3, 0], [4, 0]]},
+        {"id": "L8", "positions": [[0, 1], [1, 0], [2, 0], [3, 0], [4, 1]]},
+        {"id": "L9", "positions": [[0, 1], [1, 2], [2, 2], [3, 2], [4, 1]]},
+        {"id": "L10", "positions": [[0, 0], [1, 1], [2, 1], [3, 1], [4, 0]]},
+        {"id": "L11", "positions": [[0, 2], [1, 1], [2, 1], [3, 1], [4, 2]]},
+        {"id": "L12", "positions": [[0, 1], [1, 0], [2, 1], [3, 0], [4, 1]]},
+        {"id": "L13", "positions": [[0, 1], [1, 2], [2, 1], [3, 2], [4, 1]]},
+        {"id": "L14", "positions": [[0, 1], [1, 1], [2, 0], [3, 1], [4, 1]]},
+        {"id": "L15", "positions": [[0, 1], [1, 1], [2, 2], [3, 1], [4, 1]]},
+        {"id": "L16", "positions": [[0, 0], [1, 1], [2, 0], [3, 1], [4, 0]]},
+        {"id": "L17", "positions": [[0, 2], [1, 1], [2, 2], [3, 1], [4, 2]]},
+        {"id": "L18", "positions": [[0, 0], [1, 0], [2, 1], [3, 0], [4, 0]]},
+        {"id": "L19", "positions": [[0, 2], [1, 2], [2, 1], [3, 2], [4, 2]]},
+        {"id": "L20", "positions": [[0, 0], [1, 2], [2, 0], [3, 2], [4, 0]]}
+      ],
+      "pays": [
+        {"symbol_id": "TURTLE", "count_to_award": {"3": 200, "4": 500, "5": 2500}},
+        {"symbol_id": "SEAHORSE", "count_to_award": {"3": 120, "4": 300, "5": 1000}},
+        {"symbol_id": "STARFISH", "count_to_award": {"3": 80, "4": 200, "5": 800}},
+        {"symbol_id": "SHELL", "count_to_award": {"3": 50, "4": 125, "5": 500}},
+        {"symbol_id": "CORAL", "count_to_award": {"3": 40, "4": 100, "5": 400}},
+        {"symbol_id": "A", "count_to_award": {"3": 15, "4": 40, "5": 125}},
+        {"symbol_id": "K", "count_to_award": {"3": 15, "4": 30, "5": 100}},
+        {"symbol_id": "Q", "count_to_award": {"3": 10, "4": 25, "5": 100}},
+        {"symbol_id": "J", "count_to_award": {"3": 5, "4": 25, "5": 100}}
+      ]
+    }
+  },
+  "features": [
+    {
+      "key": "free_games",
+      "type": "feature.free_games",
+      "order": 90,
+      "params": {
+        "trigger_policy_by_bet": [
+          {"bet": 20, "options": [{"id": "FG1", "name": "FG1", "weight": 1}]},
+          {"bet": 40, "options": [{"id": "FG1", "name": "FG1", "weight": 1}]},
+          {"bet": 100, "options": [{"id": "FG1", "name": "FG1", "weight": 1}]},
+          {"bet": 200, "options": [{"id": "FG1", "name": "FG1", "weight": 1}]}
+        ],
+        "max_extra_spins": 0,
+        "variants": {
+          "FG1": {
+            "initial_spins": 8,
+            "reelset_selection": {
+              "mode": "single",
+              "sets": [
+                {
+                  "id": "A",
+                  "weight": 1,
+                  "reel_strips": [
+                    {
+                      "id": "FG_R1",
+                      "stop_model": "cyclic_weighted_stops",
+                      "stops": [{"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}]
+                    },
+                    {
+                      "id": "FG_R2",
+                      "stop_model": "cyclic_weighted_stops",
+                      "stops": [{"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}]
+                    },
+                    {
+                      "id": "FG_R3",
+                      "stop_model": "cyclic_weighted_stops",
+                      "stops": [{"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}]
+                    },
+                    {
+                      "id": "FG_R4",
+                      "stop_model": "cyclic_weighted_stops",
+                      "stops": [{"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}]
+                    },
+                    {
+                      "id": "FG_R5",
+                      "stop_model": "cyclic_weighted_stops",
+                      "stops": [{"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "TURTLE", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "WILD", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "SEAHORSE", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "STARFISH", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "A", "weight": 1}, {"raw_symbol_id": "Q", "weight": 1}, {"raw_symbol_id": "CORAL", "weight": 1}, {"raw_symbol_id": "J", "weight": 1}, {"raw_symbol_id": "K", "weight": 1}, {"raw_symbol_id": "SHELL", "weight": 1}]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "hold_and_spin",
+      "type": "feature.hold_and_spin",
+      "order": 100,
+      "params": {
+        "type": "individual_reels",
+        "grid": {"rows": 3, "cols": 5},
+        "initial_respins": 3,
+        "trigger_count": 6,
+        "shuffle_mode": "every_spin",
+        "blank_symbol": "BLANK",
+        "grand_symbol": "GRAND",
+        "default_reel": [
+          {"symbol": "BLANK", "weight": 14000},
+          {"symbol": "V1", "weight": 520},
+          {"symbol": "V2", "weight": 280},
+          {"symbol": "V3", "weight": 100},
+          {"symbol": "V5", "weight": 40},
+          {"symbol": "V10", "weight": 20},
+          {"symbol": "MINI", "weight": 20},
+          {"symbol": "MINOR", "weight": 4},
+          {"symbol": "MAJOR", "weight": 1}
+        ],
+        "prize_values": {
+          "V1": {"type": "credit_multiplier", "value": 1},
+          "V2": {"type": "credit_multiplier", "value": 2},
+          "V3": {"type": "credit_multiplier", "value": 3},
+          "V5": {"type": "credit_multiplier", "value": 5},
+          "V10": {"type": "credit_multiplier", "value": 10},
+          "MINI": {"type": "jackpot", "seed": 15},
+          "MINOR": {"type": "jackpot", "seed": 50},
+          "MAJOR": {"type": "jackpot", "seed": 500}
+        },
+        "seed_cells": "landed"
+      }
+    }
+  ],
+  "concepts": [
+    {
+      "key": "trigger_free_games",
+      "type": "concept.trigger_if",
+      "order": 40,
+      "scope": "base",
+      "params": {"feature_key": "free_games", "conditions": [{"source": "canonical_grid", "min_count": 3, "symbol_id": "LIGHTHOUSE"}]}
+    },
+    {
+      "key": "trigger_hold_and_spin",
+      "type": "concept.trigger_if",
+      "order": 41,
+      "scope": "base",
+      "params": {"feature_key": "hold_and_spin", "conditions": [{"source": "canonical_grid", "min_count": 6, "symbol_id": "COIN"}]}
+    },
+    {
+      "key": "free_games_wild_multiplier",
+      "type": "concept.feature_meter",
+      "order": 50,
+      "scope": "feature:free_games",
+      "params": {
+        "meter_id": "free_games_wild_multiplier",
+        "scope": "feature_run",
+        "apply_as": "wild_multiplier",
+        "increment_by": "fixed",
+        "increment_amount": 0,
+        "fire_when": {"symbol": "LIGHTHOUSE"},
+        "default_wild_multiplier": 3,
+        "present_in_variants": ["FG1"],
+        "start": {
+          "by_bet_table": [{"bet_credits": 20, "value": 3}, {"bet_credits": 40, "value": 3}, {"bet_credits": 100, "value": 3}, {"bet_credits": 200, "value": 3}]
+        }
+      }
+    },
+    {
+      "key": "jackpots",
+      "type": "concept.jackpots",
+      "order": 100,
+      "scope": "base",
+      "params": {
+        "tiers": [
+          {"name": "MINI", "type": "static", "base_seed": 300, "base_denomination": 20, "scale_by_bet": true},
+          {"name": "MINOR", "type": "static", "base_seed": 1000, "base_denomination": 20, "scale_by_bet": true},
+          {"name": "MAJOR", "type": "static", "base_seed": 10000, "base_denomination": 20, "scale_by_bet": true}
+        ]
+      }
+    }
+  ]
+}

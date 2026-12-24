@@ -151,11 +151,8 @@ router.post("/logout", requireAuth, async (req, res, next) => {
     const { jti, exp, userId } = req.user!;
     if (jti) {
       const expiresAt = new Date((exp ?? Math.floor(Date.now() / 1000) + 86_400) * 1000);
-      await prisma.revokedToken.upsert({
-        where: { jti },
-        create: { jti, userId, expiresAt },
-        update: {},
-      });
+      // One INSERT ... ON CONFLICT DO NOTHING: an upsert here fails when two sign-outs arrive together.
+      await prisma.revokedToken.createMany({ data: [{ jti, userId, expiresAt }], skipDuplicates: true });
       await prisma.revokedToken.deleteMany({ where: { expiresAt: { lt: new Date() } } });
     }
     res.json({ loggedOut: true, revoked: Boolean(jti) });
