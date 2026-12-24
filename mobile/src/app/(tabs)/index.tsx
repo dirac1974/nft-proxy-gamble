@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { AppText } from "@/components/ui";
+import { ScrollerContext, useScroller } from "@/components/art/moving";
 import { LobbyTopBar } from "@/components/lobby/LobbyTopBar";
 import { FeaturedGameBanner } from "@/components/lobby/FeaturedGameBanner";
 import { GameTile } from "@/components/lobby/GameTile";
@@ -46,6 +47,7 @@ export default function LobbyScreen() {
   const openConnect = useUiStore((s) => s.openConnect);
   const openCompliance = useUiStore((s) => s.openCompliance);
   const tabPad = useTabBarPad();
+  const { scroller, moved } = useScroller(tabPad);
   const { isDesktop, contentWidth } = useLayout();
   const columns = contentWidth >= 1040 ? 3 : contentWidth >= 640 ? 2 : 1;
   const compliance = useCompliance().data;
@@ -92,8 +94,12 @@ export default function LobbyScreen() {
         style={styles.flex}
         contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop, { paddingBottom: tabPad + spacing.lg }]}
         showsVerticalScrollIndicator={false}
+        onScroll={moved}
+        onContentSizeChange={moved}
+        scrollEventThrottle={200}
         testID="lobby-scroll"
       >
+        <ScrollerContext.Provider value={scroller}>
         <View style={styles.headline}>
           {isDesktop && (
             <AppText variant="title" accessibilityRole="header">
@@ -144,6 +150,7 @@ export default function LobbyScreen() {
             Browse freely. Connect a wallet when you're ready to play.
           </AppText>
         )}
+        </ScrollerContext.Provider>
       </ScrollView>
     </View>
   );

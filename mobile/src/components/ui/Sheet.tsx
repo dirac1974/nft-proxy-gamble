@@ -4,6 +4,7 @@ import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { palette, radius, spacing } from "@/theme";
+import { useCoversScreen } from "@/components/art/moving";
 import { AppText } from "./AppText";
 import { ModalRoot } from "@/components/demo/DemoRibbon";
 import { useLayout } from "@/components/layout/useLayout";
@@ -32,6 +33,7 @@ export function Sheet({
   footer,
   testID,
 }: SheetProps) {
+  useCoversScreen(visible);
   const insets = useSafeAreaInsets();
   // Phones get a bottom sheet; tablets and desktops a centred dialog.
   const { isWide } = useLayout();
