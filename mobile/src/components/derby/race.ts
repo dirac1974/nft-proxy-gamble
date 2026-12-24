@@ -67,7 +67,8 @@ export function trackPoint(laps: number, lane: number, w: number, h: number): Tr
   const y = Math.sin(a);
   return {
     x: w / 2 + Math.cos(a) * (w / 2) * out,
-    y: h * 0.5 + y * (h / 2) * (out - 0.02),
+    // On the far side the lanes lie closer together, which also keeps the outside horse within the picture.
+    y: h * 0.5 + y * (h / 2) * (y < 0 ? 0.64 + lane * 0.024 : out - 0.02),
     scale: 0.8 + 0.2 * y,
     heading: Math.sin(a),
   };
