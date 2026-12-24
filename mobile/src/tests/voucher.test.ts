@@ -1,5 +1,5 @@
 import { canonicalize, checkRecord, hashCanonical, parseRecord, playAttributes } from "@/services/recordVerify";
-import { parseTokenUri, svgFromDataUri } from "@/services/voucherChain";
+import { parseTokenUri, svgForPhone, svgFromDataUri } from "@/services/voucherChain";
 import { voucherDisplayStatus } from "@/components/wallet/StatusPill";
 import { normalizeCompliance } from "@/services/api";
 
@@ -97,5 +97,16 @@ describe("compliance status", () => {
       region: "DEMO-A",
       regionLicensed: true,
     });
+  });
+});
+
+describe("the voucher picture on a phone", () => {
+  it("centres every text and shows real characters", () => {
+    const svg = '<svg viewBox="0 0 600 800" text-anchor="middle"><title>t</title><text x="300">DEMO &#183; NO</text><text text-anchor="end">a</text></svg>';
+    expect(svgForPhone(svg)).toBe('<svg viewBox="0 0 600 800" text-anchor="middle"><title>t</title><text text-anchor="middle" x="300">DEMO \u00b7 NO</text><text text-anchor="end">a</text></svg>');
+  });
+
+  it("leaves other pictures and escaped markup alone", () => {
+    for (const svg of ["<svg/>", "<svg><text>&#60;b&#62; &amp;</text></svg>"]) expect(svgForPhone(svg)).toBe(svg);
   });
 });

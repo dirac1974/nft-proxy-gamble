@@ -101,7 +101,13 @@ appId: com.example.aurumdemo
 - extendedWaitUntil: { visible: { id: "voucher-open-.*" }, timeout: 60000 }
 - takeScreenshot: 07-wallet
 - tapOn: { id: "voucher-open-.*" }
-- scrollUntilVisible: { element: { id: "verify-record" }, timeout: 60000 }
-- tapOn: { id: "verify-record" }
-- scrollUntilVisible: { element: { id: "verify-result-ok" }, timeout: 60000 }
+# The card and the record load after the page opens and push the button down.
+- extendedWaitUntil: { visible: { id: "voucher-chain-status-.*" }, timeout: 60000 }
+- takeScreenshot: 07b-voucher
+- retry:
+    maxRetries: 2
+    commands:
+      - scrollUntilVisible: { element: { id: "verify-record" }, timeout: 60000 }
+      - tapOn: { id: "verify-record" }
+      - scrollUntilVisible: { element: { id: "verify-result-ok" }, timeout: 60000 }
 - takeScreenshot: 08-voucher-verified

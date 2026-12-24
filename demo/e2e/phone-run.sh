@@ -21,8 +21,9 @@ case "$1" in
     adb shell settings put global hide_error_dialogs 1 # a slow system app must not cover the screen; ours is checked below
     adb logcat -G 8M; adb install -r app/*.apk
     code=0; (cd "$OUT" && maestro test ../demo/e2e/phone-loop.yaml --debug-output "$OUT/debug") || code=$?
-    adb exec-out screencap -p > "$OUT/last-screen.png" || true
-    adb logcat -d -b crash,main,system > "$OUT/device.log" || true
+    # With a dead emulator adb waits for ever.
+    timeout 60 adb exec-out screencap -p > "$OUT/last-screen.png" || true
+    timeout 60 adb logcat -d -b crash,main,system > "$OUT/device.log" || true
     if grep -E "ANR in com.example.aurumdemo|FATAL EXCEPTION|Process: com.example.aurumdemo" "$OUT/device.log" | grep aurumdemo; then echo "The app crashed or stalled"; code=1; fi
     exit $code ;;
   ios)

@@ -11,7 +11,7 @@ import { StatusPill, voucherDisplayStatus } from "@/components/wallet/StatusPill
 import { VoucherActions } from "@/components/wallet/VoucherActions";
 import { voucherApi } from "@/services/api";
 import { checkRecord, gameName, parseRecord, type PlayRecord } from "@/services/recordVerify";
-import { readVoucher, svgFromDataUri, type OnChainVoucher } from "@/services/voucherChain";
+import { readVoucher, svgForPhone, svgFromDataUri, type OnChainVoucher } from "@/services/voucherChain";
 import { useDemoStore } from "@/stores/demoStore";
 import { useWalletStore } from "@/stores/walletStore";
 import { formatCoins, formatCredits } from "@/config/brand";
@@ -56,7 +56,7 @@ function Artwork({ image }: { image: string }) {
       {Platform.OS === "web" ? (
         <Image source={{ uri: image }} style={styles.artImage} resizeMode="contain" />
       ) : xml ? (
-        <SvgXml xml={xml} width="100%" height="100%" />
+        <SvgXml xml={svgForPhone(xml)} width="100%" height="100%" />
       ) : null}
     </View>
   );

@@ -90,6 +90,16 @@ export function svgFromDataUri(image: string): string | null {
   }
 }
 
+/**
+ * The same picture for react-native-svg, which does not pass `text-anchor` down from the <svg> element and shows
+ * character references such as &#183; as they are written. References to ASCII stay, so markup cannot appear.
+ */
+export function svgForPhone(svg: string): string {
+  const anchor = /^[^>]*<svg[^>]*\stext-anchor="(\w+)"/.exec(svg)?.[1];
+  const plain = svg.replace(/&#(\d{1,7});/g, (ref, n: string) => (Number(n) > 127 && Number(n) <= 0x10ffff ? String.fromCodePoint(Number(n)) : ref));
+  return anchor ? plain.replace(/<text(?![^>]*\stext-anchor=)(?=[\s>])/g, `<text text-anchor="${anchor}"`) : plain;
+}
+
 export async function readVoucher(tokenId: bigint, holder: Address | null): Promise<OnChainVoucher> {
   const client = publicClient();
   const at = { address: demoConfig().voucherAddress, abi: VOUCHER_ABI } as const;
