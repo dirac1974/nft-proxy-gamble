@@ -3,7 +3,7 @@ import { useDemoStore } from "@/stores/demoStore";
 import { oneShotApi, request, type OneShotResult, type OneShotSession } from "./api";
 import type { RoundCheck } from "./baccaratFair";
 import { hashServerSeed } from "./provablyFair";
-import { playSlot, readSlotGame, type SlotGame, type SlotMath, type SlotRound } from "./slotGameEngine";
+import { playSlot, readSlotGame, type FeatureKind, type SlotGame, type SlotMath, type SlotRound } from "./slotGameEngine";
 import { sampleIndex } from "./slotFair";
 
 // Slots that are only a folder on the server (docs/SLOT_GAMES.md). The app gets the rules and the art from there and
@@ -15,13 +15,16 @@ export interface SlotSummary {
   minBet: number;
   maxBet: number;
   lines: number;
-  features: ("free" | "hold")[];
+  features: FeatureKind[];
   rtp: number;
   palette: Record<string, string>;
   /** What a symbol's picture shows, where the art says so. */
   names: Record<string, string>;
   /** Art id to file type. */
   art: Record<string, string>;
+  /** Art that is a row of equal frames. */
+  anim: Record<string, { frames: number; ms: number }>;
+  ambient: string | null;
 }
 export interface SlotDetail extends SlotSummary {
   math: SlotMath;

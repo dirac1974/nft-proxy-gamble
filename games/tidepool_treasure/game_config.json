@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "game_id": "tidepool_treasure",
-  "content_version": "1.0.0",
+  "content_version": "2.0.0",
   "math_intent": {"target_rtp": 0.96, "tolerance_profile": "prototype", "notes": "Made for this demo. Exact return: npm run slots -- check ../games/tidepool_treasure (in demo/)"},
   "bet_model": {
     "credits_per_spin": 20,
@@ -169,39 +169,36 @@
       }
     },
     {
-      "key": "hold_and_spin",
-      "type": "feature.hold_and_spin",
+      "key": "rising_tide",
+      "type": "feature.rising_tide",
       "order": 100,
       "params": {
-        "type": "individual_reels",
-        "grid": {"rows": 3, "cols": 5},
-        "initial_respins": 3,
-        "trigger_count": 6,
-        "shuffle_mode": "every_spin",
-        "blank_symbol": "BLANK",
-        "grand_symbol": "GRAND",
-        "default_reel": [
-          {"symbol": "BLANK", "weight": 14000},
-          {"symbol": "V1", "weight": 520},
-          {"symbol": "V2", "weight": 280},
-          {"symbol": "V3", "weight": 100},
-          {"symbol": "V5", "weight": 40},
-          {"symbol": "V10", "weight": 20},
-          {"symbol": "MINI", "weight": 20},
-          {"symbol": "MINOR", "weight": 4},
-          {"symbol": "MAJOR", "weight": 1}
+        "waves": 5,
+        "cell": [
+          {"symbol": "BLANK", "weight": 200000},
+          {"symbol": "C10", "weight": 19000},
+          {"symbol": "C20", "weight": 7600},
+          {"symbol": "C40", "weight": 2100},
+          {"symbol": "C100", "weight": 420},
+          {"symbol": "C200", "weight": 120},
+          {"symbol": "PEARL", "weight": 2340},
+          {"symbol": "MINI", "weight": 320},
+          {"symbol": "MINOR", "weight": 60},
+          {"symbol": "MAJOR", "weight": 8},
+          {"symbol": "GRAND", "weight": 1}
         ],
-        "prize_values": {
-          "V1": {"type": "credit_multiplier", "value": 1},
-          "V2": {"type": "credit_multiplier", "value": 2},
-          "V3": {"type": "credit_multiplier", "value": 3},
-          "V5": {"type": "credit_multiplier", "value": 5},
-          "V10": {"type": "credit_multiplier", "value": 10},
-          "MINI": {"type": "jackpot", "seed": 15},
-          "MINOR": {"type": "jackpot", "seed": 50},
-          "MAJOR": {"type": "jackpot", "seed": 500}
-        },
-        "seed_cells": "landed"
+        "values": {
+          "C10": {"type": "credits", "value": 10},
+          "C20": {"type": "credits", "value": 20},
+          "C40": {"type": "credits", "value": 40},
+          "C100": {"type": "credits", "value": 100},
+          "C200": {"type": "credits", "value": 200},
+          "PEARL": {"type": "chest_multiplier", "value": 1},
+          "MINI": {"type": "jackpot", "x_bet": 10},
+          "MINOR": {"type": "jackpot", "x_bet": 50},
+          "MAJOR": {"type": "jackpot", "x_bet": 250},
+          "GRAND": {"type": "jackpot", "x_bet": 1000}
+        }
       }
     }
   ],
@@ -214,11 +211,11 @@
       "params": {"feature_key": "free_games", "conditions": [{"source": "canonical_grid", "min_count": 3, "symbol_id": "LIGHTHOUSE"}]}
     },
     {
-      "key": "trigger_hold_and_spin",
+      "key": "trigger_rising_tide",
       "type": "concept.trigger_if",
       "order": 41,
       "scope": "base",
-      "params": {"feature_key": "hold_and_spin", "conditions": [{"source": "canonical_grid", "min_count": 6, "symbol_id": "COIN"}]}
+      "params": {"feature_key": "rising_tide", "conditions": [{"source": "canonical_grid", "min_count": 6, "symbol_id": "COIN"}]}
     },
     {
       "key": "free_games_wild_multiplier",
@@ -237,19 +234,6 @@
         "start": {
           "by_bet_table": [{"bet_credits": 20, "value": 3}, {"bet_credits": 40, "value": 3}, {"bet_credits": 100, "value": 3}, {"bet_credits": 200, "value": 3}]
         }
-      }
-    },
-    {
-      "key": "jackpots",
-      "type": "concept.jackpots",
-      "order": 100,
-      "scope": "base",
-      "params": {
-        "tiers": [
-          {"name": "MINI", "type": "static", "base_seed": 300, "base_denomination": 20, "scale_by_bet": true},
-          {"name": "MINOR", "type": "static", "base_seed": 1000, "base_denomination": 20, "scale_by_bet": true},
-          {"name": "MAJOR", "type": "static", "base_seed": 10000, "base_denomination": 20, "scale_by_bet": true}
-        ]
       }
     }
   ]

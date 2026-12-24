@@ -15,8 +15,9 @@ const oneIn = (p: number) => (p > 0 ? `1 in ${Math.round(1 / p)} spins` : "never
 function check(dir: string) {
   const s = loadSlotFolder(dir);
   console.log(`${s.title} (${s.id}): ${s.game.reels.length}x${s.game.rows}, ${s.game.lines.length} lines, bets ${s.game.bets.map((b) => b.credits).join("/")}`);
-  console.log(`  exact return   ${pct(s.math.rtp)}  (lines ${pct(s.math.parts.lines)}, free games ${pct(s.math.parts.free)}, hold and spin ${pct(s.math.parts.hold)}), before the ${s.game.maxWinX}x maximum win`);
-  console.log(`  free games     ${oneIn(s.math.freeChance)}\n  hold and spin  ${oneIn(s.math.holdChance)}`);
+  console.log(`  exact return   ${pct(s.math.rtp)}  (lines ${pct(s.math.parts.lines)}, free games ${pct(s.math.parts.free)}, hold and spin ${pct(s.math.parts.hold)}, rising tide ${pct(s.math.parts.tide)}), before the ${s.game.maxWinX}x maximum win`);
+  console.log(`  free games     ${oneIn(s.math.freeChance)}\n  hold and spin  ${oneIn(s.math.holdChance)}\n  rising tide    ${oneIn(s.math.tideChance)}`);
+  for (const [name, p] of Object.entries(s.math.tidePrizes)) console.log(`    ${name.toLowerCase().padEnd(13)}${oneIn(p)}`);
   const n = 400_000;
   const bet = s.game.bets[0]!.credits;
   let sum = 0, squares = 0, capped = 0, top = 0;

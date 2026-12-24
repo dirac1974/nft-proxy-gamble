@@ -30,7 +30,7 @@ const SECTIONS = [
 const slotTile = (s: SlotSummary): GameInfo => ({
   id: `studio-${s.id}`,
   title: s.title,
-  description: `${s.lines} lines${s.features.length ? ` with ${s.features.map((f) => (f === "free" ? "free games" : "hold and spin")).join(" and ")}` : ""}.`,
+  description: `${s.lines} lines${s.features.length ? ` with ${s.features.map((f) => ({ free: "free games", hold: "lock and respin", tide: "a rising tide of coins" })[f]).join(" and ")}` : ""}.`,
   route: { pathname: "/games/studio/[id]", params: { id: s.id } },
   section: "machines",
   rtp: `Pays back ${(s.rtp * 100).toFixed(1)}%`,

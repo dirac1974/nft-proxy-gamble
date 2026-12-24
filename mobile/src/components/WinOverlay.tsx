@@ -35,6 +35,8 @@ interface WinOverlayProps {
   tier: WinTier;
   /** Headline, e.g. hand name ("Full House") or "Blackjack". */
   title: string;
+  /** What a big win is called. */
+  headline?: string;
   /** Net coins won (payout − stake). */
   amount: number;
   onDismiss: () => void;
@@ -69,7 +71,7 @@ function FallingCoin({ index }: { index: number }) {
   );
 }
 
-export function WinOverlay({ visible, tier, title, amount, onDismiss, silent = false, noHaptic = false }: WinOverlayProps) {
+export function WinOverlay({ visible, tier, title, headline = "BIG WIN", amount, onDismiss, silent = false, noHaptic = false }: WinOverlayProps) {
   const scale = useSharedValue(0.6);
   const opacity = useSharedValue(0);
   const shine = useSharedValue(0);
@@ -109,8 +111,8 @@ export function WinOverlay({ visible, tier, title, amount, onDismiss, silent = f
         >
           <Animated.View style={[styles.glow, glowStyle]} pointerEvents="none" />
           {big && (
-            <AppText style={styles.bigWin} testID="big-win-label">
-              BIG WIN
+            <AppText style={styles.bigWin} align="center" testID="big-win-label">
+              {headline}
             </AppText>
           )}
           <AppText style={[styles.title, big && styles.titleBig]} align="center">
@@ -136,6 +138,7 @@ const styles = StyleSheet.create({
   coin: { position: "absolute", top: 0 },
   card: {
     minWidth: 260,
+    maxWidth: "90%",
     alignItems: "center",
     gap: spacing.sm,
     paddingVertical: spacing.lg,

@@ -1,6 +1,7 @@
-import React, { memo } from "react";
+import React, { memo, useEffect } from "react";
 import { Image, Platform, StyleSheet, View } from "react-native";
 import { SvgUri } from "react-native-svg";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { AppText } from "@/components/ui";
 import { formatCoins } from "@/config/brand";
 import { artUrl, type SlotSummary } from "@/services/slotGames";
@@ -14,7 +15,7 @@ export const Art = memo(function Art({ slot, asset, width, height, cover }: { sl
   if (slot.art[asset] === "image/svg+xml" && Platform.OS !== "web") {
     return <SvgUri uri={uri} width={width} height={height} preserveAspectRatio={cover ? "xMidYMid slice" : "xMidYMid meet"} />;
   }
-  return <Image source={{ uri }} style={{ width, height }} resizeMode={cover ? "cover" : "contain"} accessibilityIgnoresInvertColors />;
+  return <Image source={{ uri }} style={{ width, height }} resizeMode={cover ? "cover" : "contain"} fadeDuration={0} accessibilityIgnoresInvertColors />;
 });
 
 const words = (id: string) => id.toLowerCase().split("_").map((w) => (w.length === 1 ? w.toUpperCase() : w[0]!.toUpperCase() + w.slice(1))).join(" ");
@@ -33,15 +34,38 @@ export const SlotSymbol = memo(function SlotSymbol({ slot, symbol, size }: { slo
   );
 });
 
-/** A locked prize in hold and spin: what it pays, on the game's own token. */
-export const PrizeToken = memo(function PrizeToken({ slot, symbol, win, jackpot, size }: { slot: Slot; symbol: string; win: number; jackpot: boolean; size: number }) {
-  const token = jackpot && slot.art[`jackpot_${symbol.toLowerCase()}`] ? `jackpot_${symbol.toLowerCase()}` : "prize_token";
+/** A symbol playing its strip of frames, where the game has one. */
+export const MovingSymbol = memo(function MovingSymbol({ slot, symbol, size, still }: { slot: Slot & Pick<SlotSummary, "anim">; symbol: string; size: number; still: boolean }) {
+  const asset = `anim_sym_${symbol.toLowerCase()}`;
+  const strip = slot.anim[asset];
+  if (!strip || still) return <SlotSymbol slot={slot} symbol={symbol} size={size} />;
+  return <Strip slot={slot} asset={asset} frames={strip.frames} ms={strip.ms} size={size} />;
+});
+
+function Strip({ slot, asset, frames, ms, size }: { slot: Slot; asset: string; frames: number; ms: number; size: number }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = withRepeat(withTiming(frames, { duration: ms, easing: Easing.linear }), -1);
+  }, [t, frames, ms]);
+  const step = useAnimatedStyle(() => ({ transform: [{ translateX: -Math.min(frames - 1, Math.floor(t.value)) * size }] }));
+  return (
+    <View style={{ width: size, height: size, overflow: "hidden" }}>
+      <Animated.View style={[{ width: size * frames, height: size }, step]}>
+        <Art slot={slot} asset={asset} width={size * frames} height={size} />
+      </Animated.View>
+    </View>
+  );
+}
+
+/** A prize on its cell: what it pays, on the game's own token. A pearl adds one to the chest's multiplier. */
+export const PrizeToken = memo(function PrizeToken({ slot, symbol, win, jackpot, pearl, size }: { slot: Slot; symbol: string; win: number; jackpot: boolean; pearl?: boolean; size: number }) {
+  const token = pearl && slot.art.tide_pearl ? "tide_pearl" : jackpot && slot.art[`jackpot_${symbol.toLowerCase()}`] ? `jackpot_${symbol.toLowerCase()}` : "prize_token";
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <View style={StyleSheet.absoluteFill}>{slot.art[token] ? <Art slot={slot} asset={token} width={size} height={size} /> : <View style={[styles.coin, { borderRadius: size }]} />}</View>
       <View style={styles.tag}>
         {jackpot ? <AppText style={[styles.jackpot, { fontSize: size * 0.17, lineHeight: size * 0.21 }]}>{symbol}</AppText> : null}
-        <AppText style={[styles.prize, { fontSize: size * (win >= 10_000 ? 0.2 : 0.27), lineHeight: size * 0.32 }]}>{formatCoins(win)}</AppText>
+        <AppText style={[styles.prize, { fontSize: size * (win >= 10_000 ? 0.2 : 0.27), lineHeight: size * 0.32 }]}>{pearl ? "+1×" : formatCoins(win)}</AppText>
       </View>
     </View>
   );

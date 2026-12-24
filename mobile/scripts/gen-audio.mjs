@@ -378,6 +378,10 @@ const KENO_SLOT = {
   },
   slot_count_tick: () => mix(0.05, [bell(2793, 0.04, 0.008, 0.5), 0]),
   slot_returned: () => mix(0.12, [noiseBurst(0.1, 0.001, 0.015, 300, 2500), 0, 0.6]),
+  // Rising tide: a wave running in and back out, a coin dropping into the chest, a pearl.
+  slot_wave: () => mix(1.25, [noiseBurst(1.2, 0.42, 0.3, 180, 1500), 0, 0.8], [noiseBurst(0.8, 0.18, 0.2, 1500, 6000), 0.42, 0.3]),
+  slot_coin: () => mix(0.32, [bell(2093, 0.3, 0.07, 0.5), 0], [bell(3136, 0.26, 0.05, 0.4), 0.035], [noiseBurst(0.05, 0.001, 0.01, 2500, 9000), 0, 0.25]),
+  slot_pearl: () => mix(1.1, [bell(1174.7, 1, 0.35, 0.5), 0], [bell(1760, 0.95, 0.35, 0.45), 0.09], [bell(2349, 0.85, 0.35, 0.4), 0.18]),
   slot_spin_loop: () => {
     const total = 1.2;
     const parts = [];

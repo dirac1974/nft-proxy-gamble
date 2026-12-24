@@ -41,9 +41,11 @@ interface Options<Bet, R extends OneShotResult> {
   api: { startSession: () => Promise<OneShotSession>; play: (sessionId: string, bets: Bet[]) => Promise<R> };
   sounds: PreloadGroup;
   verify: (r: R, bets: Bet[]) => RoundCheck;
+  /** The game sounds its own result, and loses quietly. */
+  ownSounds?: boolean;
 }
 
-export function useOneShotTable<Bet, R extends OneShotResult>({ api, sounds, verify }: Options<Bet, R>) {
+export function useOneShotTable<Bet, R extends OneShotResult>({ api, sounds, verify, ownSounds = false }: Options<Bet, R>) {
   const qc = useQueryClient();
   const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
   const { data: balance = 0 } = useQuery({ queryKey: ["balance"], queryFn: balanceApi.get, enabled: isAuthenticated });
@@ -147,11 +149,11 @@ export function useOneShotTable<Bet, R extends OneShotResult>({ api, sounds, ver
       if (tier === "medium" || tier === "big") {
         later(500, () => setOverlay({ tier, title, amount: r.netProfit }));
       } else {
-        void playSound(winSoundFor(r.netProfit, r.totalWagered));
+        if (!ownSounds) void playSound(winSoundFor(r.netProfit, r.totalWagered));
         if (tier) haptic("success"); // never on a loss, a push or a loss dressed up as a win
       }
     },
-    [later, qc, verify],
+    [later, qc, verify, ownSounds],
   );
 
   return {

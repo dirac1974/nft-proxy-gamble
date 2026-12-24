@@ -5,7 +5,8 @@
 // copy; `npm run slots -- sync` in demo/ refreshes it and a backend test fails when the two differ.
 //
 // Supported: cyclic weighted reels, fixed lines paid from the left (best win per line), a substituting wild, free games
-// on their own reels with a fixed wild multiplier, hold and spin with cash and fixed jackpots, and a maximum win.
+// on their own reels with a fixed wild multiplier, hold and spin with cash and fixed jackpots, rising tide (waves of
+// coins into a chest that pearls multiply), and a maximum win.
 // Anything else in a config is refused by name. Playing a rule wrongly would be worse than not playing the game.
 
 type Json = Record<string, unknown>;
@@ -40,6 +41,22 @@ export interface HoldAndSpin {
   respins: number;
   prizes: Prize[];
 }
+/** One thing a wave can leave on a cell. */
+export interface TidePrize {
+  symbol: string;
+  weight: number;
+  kind: "blank" | "coin" | "pearl" | "fixed";
+  /** Coin: credits at line multiplier 1. Pearl: what it adds to the chest's multiplier. Fixed: times the bet. */
+  value: number;
+}
+/** A set number of waves over the whole board. Nothing is held between waves and nothing adds a wave. */
+export interface RisingTide {
+  symbol: string;
+  min: number;
+  waves: number;
+  prizes: TidePrize[];
+}
+export type FeatureKind = "free" | "hold" | "tide";
 export interface SlotGame {
   id: string;
   rows: number;
@@ -52,9 +69,10 @@ export interface SlotGame {
   wild: string | null;
   substitutes: string[];
   maxWinX: number;
-  features: ("free" | "hold")[];
+  features: FeatureKind[];
   free: FreeGames | null;
   hold: HoldAndSpin | null;
+  tide: RisingTide | null;
 }
 
 /** Whole number in [0, n), different for every label. */
@@ -82,11 +100,26 @@ export interface HeldPrize {
   symbol: string;
   win: number;
 }
+export interface TideItem extends HeldPrize {
+  kind: "coin" | "pearl" | "fixed";
+}
+export interface TideRound {
+  /** The coins that started it, now with values. */
+  start: TideItem[];
+  waves: TideItem[][];
+  /** Coins in the chest, before its multiplier. */
+  chest: number;
+  multiplier: number;
+  /** Fixed prizes, which the chest does not multiply. */
+  fixed: number;
+  win: number;
+}
 export interface SlotRound {
   bet: number;
   base: SlotSpin;
   free: { spins: SlotSpin[]; win: number } | null;
   hold: { start: HeldPrize[]; respins: HeldPrize[][]; win: number } | null;
+  tide: TideRound | null;
   /** Before the maximum win. */
   uncapped: number;
   total: number;
@@ -237,7 +270,8 @@ export function readSlotGame(config: unknown): SlotGame {
 
   let free: FreeGames | null = null;
   let hold: HoldAndSpin | null = null;
-  const order: { kind: "free" | "hold"; order: number }[] = [];
+  let tide: RisingTide | null = null;
+  const order: { kind: FeatureKind; order: number }[] = [];
   let freeVariant = "";
   for (const f of features) {
     const key = text(f.key, "feature.key");
@@ -291,7 +325,29 @@ export function readSlotGame(config: unknown): SlotGame {
       hold = { ...start, respins: whole(p.initial_respins, `${key}.initial_respins`), prizes };
       if (hold.respins > 20) no.push(`${key} with more than 20 respins is not supported`);
       order.push({ kind: "hold", order: Number(f.order) || 0 });
-    } else no.push(`${String(f.type)} ${free || hold ? "a second time " : ""}is not supported`);
+    } else if (f.type === "feature.rising_tide" && !tide) {
+      only(p, key, ["waves", "cell", "values"]);
+      const values = obj(p.values, `${key}.values`);
+      const kinds: Record<string, TidePrize["kind"]> = { credits: "coin", chest_multiplier: "pearl", jackpot: "fixed" };
+      const prizes = list(p.cell, `${key}.cell`).map((v): TidePrize => {
+        const s = obj(v, `${key}.cell`);
+        only(s, `${key}.cell`, ["symbol", "weight"]);
+        const symbol = text(s.symbol, `${key}.cell.symbol`);
+        const weight = whole(s.weight, `${key} weight of ${symbol}`, 0);
+        if (symbol === "BLANK") return { symbol, weight, kind: "blank", value: 0 };
+        const val = obj(values[symbol], `${key} value of ${symbol}`);
+        const kind = kinds[String(val.type)];
+        if (!kind) no.push(`${key} prize type ${JSON.stringify(val.type)} is not supported`);
+        const field = kind === "fixed" ? "x_bet" : "value";
+        only(val, `${key} value of ${symbol}`, ["type", field]);
+        return { symbol, weight, kind: kind ?? "coin", value: whole(val[field], `${key} value of ${symbol}`) };
+      });
+      if (!prizes.some((x) => x.kind === "coin" && x.weight > 0)) no.push(`${key} has no coins`);
+      if (!prizes.some((x) => x.kind === "blank" && x.weight > 0)) no.push(`${key} has no blank`);
+      tide = { ...trigger(key), waves: whole(p.waves, `${key}.waves`), prizes };
+      if (tide.waves > 20) no.push(`${key} with more than 20 waves is not supported`);
+      order.push({ kind: "tide", order: Number(f.order) || 0 });
+    } else no.push(`${String(f.type)} ${free || hold || tide ? "a second time " : ""}is not supported`);
   }
 
   for (const k of concepts) {
@@ -323,7 +379,7 @@ export function readSlotGame(config: unknown): SlotGame {
 
   if (no.length) throw new UnsupportedSlotGame([...new Set(no)].slice(0, 12));
   const sorted = order.sort((a, b) => a.order - b.order).map((o) => o.kind);
-  return { id, rows, symbols, bets, reels, lines, pays, wild, substitutes, maxWinX, features: sorted, free, hold };
+  return { id, rows, symbols, bets, reels, lines, pays, wild, substitutes, maxWinX, features: sorted, free, hold, tide };
 }
 
 // ── playing ──────────────────────────────────────────────────────────────────
@@ -386,6 +442,7 @@ export function playSlot(game: SlotGame, bet: number, draw: Draw): SlotRound {
   const base = spin(game, game.reels, level.multiplier, 1, "base", draw);
   let free: SlotRound["free"] = null;
   let hold: SlotRound["hold"] = null;
+  let tide: TideRound | null = null;
 
   for (const kind of game.features) {
     if (kind === "free" && game.free && cellsOf(base.grid, game.free.symbol).length >= game.free.min) {
@@ -421,18 +478,48 @@ export function playSlot(game: SlotGame, bet: number, draw: Draw): SlotRound {
       }
       hold = { start, respins, win: [start, ...respins].flat().reduce((a, p) => a + p.win, 0) };
     }
+    if (kind === "tide" && game.tide) {
+      const t = game.tide;
+      const seeds = cellsOf(base.grid, t.symbol);
+      if (seeds.length < t.min) continue;
+      const weights = (kinds: TidePrize["kind"][] | null) => t.prizes.map((p) => (!kinds || kinds.includes(p.kind) ? p.weight : 0));
+      const any = weights(null);
+      const anyTotal = any.reduce((a, b) => a + b, 0);
+      const coin = weights(["coin"]);
+      const coinTotal = coin.reduce((a, b) => a + b, 0);
+      let chest = 0;
+      let multiplier = 1;
+      let fixed = 0;
+      const land = (row: number, reel: number, i: number): TideItem[] => {
+        const p = t.prizes[i]!;
+        if (p.kind === "blank") return [];
+        const win = p.kind === "coin" ? p.value * level.multiplier : p.kind === "fixed" ? p.value * bet : 0;
+        if (p.kind === "coin") chest += win;
+        else if (p.kind === "fixed") fixed += win;
+        else multiplier += p.value;
+        return [{ row, reel, symbol: p.symbol, win, kind: p.kind }];
+      };
+      const start = seeds.flatMap((c) => land(c.row, c.reel, pick(coin, coinTotal, draw(`tide:start:${c.row}:${c.reel}`, coinTotal))));
+      const waves = Array.from({ length: t.waves }, (_, n) =>
+        base.grid.flatMap((line, row) => line.flatMap((_s, reel) => land(row, reel, pick(any, anyTotal, draw(`tide:${n}:${row}:${reel}`, anyTotal))))),
+      );
+      tide = { start, waves, chest, multiplier, fixed, win: chest * multiplier + fixed };
+    }
   }
-  const uncapped = base.win + (free?.win ?? 0) + (hold?.win ?? 0);
-  return { bet, base, free, hold, uncapped, total: Math.min(uncapped, game.maxWinX * bet) };
+  const uncapped = base.win + (free?.win ?? 0) + (hold?.win ?? 0) + (tide?.win ?? 0);
+  return { bet, base, free, hold, tide, uncapped, total: Math.min(uncapped, game.maxWinX * bet) };
 }
 
 // ── the exact return ─────────────────────────────────────────────────────────
 export interface SlotMath {
   /** Share of the bet paid back in the long run, before the maximum win trims the rarest rounds. */
   rtp: number;
-  parts: { lines: number; free: number; hold: number };
+  parts: { lines: number; free: number; hold: number; tide: number };
   freeChance: number;
   holdChance: number;
+  tideChance: number;
+  /** Chance per spin that at least one of each fixed prize of the rising tide washes in. */
+  tidePrizes: Record<string, number>;
 }
 
 /** Worked out from the reels and prizes themselves, never from a figure stated in the config. */
@@ -483,9 +570,11 @@ export function slotMath(game: SlotGame): SlotMath {
     return dist;
   };
 
-  const parts = { lines: lines(game.reels, 1), free: 0, hold: 0 };
+  const parts = { lines: lines(game.reels, 1), free: 0, hold: 0, tide: 0 };
   let freeChance = 0;
   let holdChance = 0;
+  let tideChance = 0;
+  const tidePrizes: Record<string, number> = {};
   if (game.free) {
     freeChance = counts(game.free.symbol).slice(game.free.min).reduce((a, b) => a + b, 0);
     parts.free = freeChance * game.free.spins * lines(game.free.reels, game.free.wildMultiplier);
@@ -518,5 +607,22 @@ export function slotMath(game: SlotGame): SlotMath {
       parts.hold += p * mean * (k + more[k]![h.respins]!);
     });
   }
-  return { rtp: parts.lines + parts.free + parts.hold, parts, freeChance, holdChance };
+  if (game.tide) {
+    const t = game.tide;
+    const n = t.waves * game.rows * game.reels.length; // cells drawn, each on its own
+    const total = t.prizes.reduce((a, p) => a + p.weight, 0);
+    const mean = (kind: TidePrize["kind"]) => t.prizes.reduce((a, p) => a + (p.kind === kind ? p.weight * p.value : 0), 0) / total;
+    const coins = t.prizes.reduce((a, p) => a + (p.kind === "coin" ? p.weight : 0), 0) / total;
+    const coin = (mean("coin") * bet.multiplier) / bet.credits; // per cell, times the bet
+    const pearl = mean("pearl");
+    counts(t.symbol).forEach((p, k) => {
+      if (k < t.min) return;
+      tideChance += p;
+      // E[(start + washed in) x (1 + pearls)] + fixed. A cell never holds both a coin and a pearl, so only pairs of
+      // different cells multiply: n(n - 1) of them.
+      parts.tide += p * (k * (coin / coins) * (1 + n * pearl) + n * coin + n * (n - 1) * coin * pearl + n * mean("fixed"));
+    });
+    for (const x of t.prizes) if (x.kind === "fixed" && x.weight > 0) tidePrizes[x.symbol] = tideChance * (1 - (1 - x.weight / total) ** n);
+  }
+  return { rtp: parts.lines + parts.free + parts.hold + parts.tide, parts, freeChance, holdChance, tideChance, tidePrizes };
 }

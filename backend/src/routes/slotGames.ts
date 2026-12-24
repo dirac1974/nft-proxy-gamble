@@ -18,6 +18,8 @@ const summary = (s: LoadedSlot) => ({
   names: s.names,
   /** Art by id, with the file type so a phone knows how to draw it. */
   art: Object.fromEntries([...s.art].map(([id, a]) => [id, a.type])),
+  anim: s.anim,
+  ambient: s.ambient,
 });
 
 export default function slotGameRoutes(library = loadSlotLibrary(config.NODE_ENV === "test" ? GAME_FOLDERS.slice(0, 1) : GAME_FOLDERS)): Router {

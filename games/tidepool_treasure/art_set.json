@@ -97,6 +97,73 @@
       "id": "background_free_games_16x9",
       "kind": "background",
       "file": "art/background_free_games_16x9.webp"
+    },
+    {
+      "id": "tide_chest",
+      "kind": "prize",
+      "file": "art/tide_chest.webp"
+    },
+    {
+      "id": "tide_pearl",
+      "kind": "prize",
+      "file": "art/tide_pearl.webp"
+    },
+    {
+      "id": "anim_sym_turtle",
+      "kind": "animation",
+      "file": "art/anim_sym_turtle.webp",
+      "frames": 16,
+      "ms": 1300
+    },
+    {
+      "id": "anim_sym_seahorse",
+      "kind": "animation",
+      "file": "art/anim_sym_seahorse.webp",
+      "frames": 16,
+      "ms": 1500
+    },
+    {
+      "id": "anim_sym_starfish",
+      "kind": "animation",
+      "file": "art/anim_sym_starfish.webp",
+      "frames": 16,
+      "ms": 1300
+    },
+    {
+      "id": "anim_sym_shell",
+      "kind": "animation",
+      "file": "art/anim_sym_shell.webp",
+      "frames": 16,
+      "ms": 1600
+    },
+    {
+      "id": "anim_sym_coral",
+      "kind": "animation",
+      "file": "art/anim_sym_coral.webp",
+      "frames": 16,
+      "ms": 1700
+    },
+    {
+      "id": "anim_sym_coin",
+      "kind": "animation",
+      "file": "art/anim_sym_coin.webp",
+      "frames": 16,
+      "ms": 1100
+    },
+    {
+      "id": "anim_sym_wild",
+      "kind": "animation",
+      "file": "art/anim_sym_wild.webp",
+      "frames": 16,
+      "ms": 1300
+    },
+    {
+      "id": "anim_sym_lighthouse",
+      "kind": "animation",
+      "file": "art/anim_sym_lighthouse.webp",
+      "frames": 16,
+      "ms": 1900
     }
-  ]
+  ],
+  "ambient": "bubbles"
 }
