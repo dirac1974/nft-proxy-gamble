@@ -12,6 +12,8 @@ interface LivingPictureProps {
   motes?: Motes;
   /** How many. */
   count?: number;
+  /** The slow zoom. Leave it off for a picture as large as the screen: every frame would redraw all of it. */
+  drift?: boolean;
   still: boolean;
   /** The picture, filling the box. */
   children: React.ReactNode;
@@ -24,7 +26,7 @@ const LOOPS = 1000;
  * A picture that breathes: a slow drift towards the viewer, and a few sparks, bubbles, stars or specks in front of it. One
  * clock drives all of it, and it stops while the picture is out of sight.
  */
-export function LivingPicture({ width, height, motes, count = 5, still, children }: LivingPictureProps) {
+export function LivingPicture({ width, height, motes, count = 5, drift = true, still, children }: LivingPictureProps) {
   const box = useRef<View>(null);
   const seen = useInSight(box);
   const covered = useCovered();
@@ -35,13 +37,14 @@ export function LivingPicture({ width, height, motes, count = 5, still, children
     t.value = withTiming(t.value + LOOPS, { duration: LOOPS * LOOP_MS, easing: Easing.linear });
     return () => cancelAnimation(t);
   }, [moving, t]);
-  const drift = useAnimatedStyle(() => {
+  const zoom = useAnimatedStyle(() => {
+    if (!drift) return {};
     const p = (1 - Math.cos(t.value * 2 * Math.PI)) / 2;
     return { transform: [{ scale: 1 + p * 0.07 }, { translateY: p * height * -0.012 }] };
   });
   return (
     <View ref={box} collapsable={false} style={[styles.box, { width, height }]} pointerEvents="none">
-      <Animated.View style={[StyleSheet.absoluteFill, drift]}>{children}</Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, zoom]}>{children}</Animated.View>
       {motes && moving ? Array.from({ length: count }, (_, i) => <Mote key={i} i={i} t={t} kind={motes} width={width} height={height} />) : null}
     </View>
   );
