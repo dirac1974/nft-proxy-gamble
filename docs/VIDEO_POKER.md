@@ -57,6 +57,7 @@ The server commits to the hash of its seed before the deal. From the two seeds f
 or 54 cards) and every other choice, one hash per label: `keccak256(serverSeed:clientSeed:0:label) mod n`. The labels are
 `hand<n>:<k>` for the k-th card drawn to hand n + 1, `times` and `times:size`. After the draw the app rebuilds every card, line, multiplier
 and pay on the device. Carry X multipliers come from the hand before and are taken as shown at the deal.
+A hand picked up again after the app was closed is shown as "not checked", because the device no longer has its own note of the bet.
 
 ## Code
 

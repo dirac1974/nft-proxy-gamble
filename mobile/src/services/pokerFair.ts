@@ -31,8 +31,15 @@ export interface PokerResult {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+// What this device asked for, by seed hash. A hand picked up again is described by the server, so it is compared with this.
+const asked = new Map<string, { bet: string; clientSeed: string }>();
+export const rememberBet = (serverSeedHash: string, bet: Play, clientSeed: string): void => void asked.set(serverSeedHash, { bet: playId(bet), clientSeed });
+/** False after the app was closed in between: then nothing here can say whether the bet and the seed are the ones sent. */
+export const betRemembered = (hand: PokerHand): boolean => asked.has(hand.serverSeedHash);
+
 /** `gameType` is the bet as the server recorded it. Carry X multipliers come from the hand before, so they are taken as shown. */
 export function verifyPoker(hand: PokerHand & { gameType?: string }, r: PokerResult): RoundCheck {
+  const mine = asked.get(hand.serverSeedHash);
   const seedHashMatches = hashServerSeed(r.serverSeed) === hand.serverSeedHash;
   const rules = rulesFor(hand.bet);
   if (!rules) return { seedHashMatches, outcomeMatches: false, payoutMatches: false };
@@ -44,6 +51,7 @@ export function verifyPoker(hand: PokerHand & { gameType?: string }, r: PokerRes
     seedHashMatches,
     outcomeMatches:
       (hand.gameType === undefined || hand.gameType === playId(hand.bet)) &&
+      (!mine || (mine.bet === playId(hand.bet) && mine.clientSeed === hand.clientSeed)) &&
       same(hand.dealtCards, deck.slice(0, 5)) && same(hand.times, times) && same(r.window, round.window) &&
       same(r.lines.map((l) => [l.cards, l.rank, l.next]), round.lines.map((l) => [l.cards, rules.game.rows[l.row]?.code ?? "LOSE", l.next])),
     payoutMatches: hand.stake === rules.stake && r.payout === round.total && same(r.lines.map((l) => [l.times, l.win]), round.lines.map((l) => [l.times, l.win])),

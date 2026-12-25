@@ -6,7 +6,7 @@ import type { BaccaratBet, BaccaratHand } from "./baccaratFair";
 import type { DerbyBet } from "./derbyFair";
 import { withClientSeed } from "./clientSeed";
 import { expecting, withCommitment } from "./commitment";
-import type { PokerHand, PokerResult } from "./pokerFair";
+import { rememberBet, type PokerHand, type PokerResult } from "./pokerFair";
 import type { Play } from "./videoPoker/engine";
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -116,8 +116,8 @@ export const gameApi = {
     return { ...rest, bet: { game, table, mode, lines, coins, coinValue } };
   },
 
-  startSession: (bet: Play, clientSeed?: string) =>
-    committed((expected) => withClientSeed("Video poker", clientSeed, (seed) =>
+  startSession: async (bet: Play, clientSeed?: string) => {
+    const s = await committed((expected) => withClientSeed("Video poker", clientSeed, (seed) =>
       request<{
         sessionId: string;
         gameType: string;
@@ -126,7 +126,10 @@ export const gameApi = {
         clientSeed: string;
         nextServerSeedHash?: string; // H-2 chain commitment for the next session
       }>("/game/start-session", { method: "POST", body: JSON.stringify({ ...bet, clientSeed: seed, ...expecting(expected) }) }),
-    )),
+    ));
+    rememberBet(s.serverSeedHash, bet, s.clientSeed); // the echo was compared with the seed sent
+    return s;
+  },
 
   deal: (sessionId: string) =>
     request<{ dealtCards: number[]; times: number[] }>("/game/deal", { method: "POST", body: JSON.stringify({ sessionId }) }),
@@ -134,6 +137,12 @@ export const gameApi = {
   draw: async (sessionId: string, holds: boolean[]): Promise<PokerResult & { newBalance: number }> => {
     const r = await request<SignedBalanceResponse & PokerResult>("/game/draw", { method: "POST", body: JSON.stringify({ sessionId, holds }) });
     return { holds, lines: r.lines, window: r.window, payout: r.payout, serverSeed: r.serverSeed, newBalance: extractVerifiedBalance(r) };
+  },
+
+  /** A finished hand once more, when the answer to the draw never came. */
+  settled: async (sessionId: string): Promise<PokerResult & { newBalance: number }> => {
+    const r = await request<SignedBalanceResponse & PokerResult>(`/game/settled/${sessionId}`);
+    return { holds: r.holds, lines: r.lines, window: r.window, payout: r.payout, serverSeed: r.serverSeed, newBalance: extractVerifiedBalance(r) };
   },
 };
 

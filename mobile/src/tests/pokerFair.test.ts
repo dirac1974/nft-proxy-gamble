@@ -1,5 +1,5 @@
 import vectors from "./pokerVectors.json";
-import { verifyPoker, type PokerHand, type PokerResult } from "@/services/pokerFair";
+import { betRemembered, rememberBet, verifyPoker, type PokerHand, type PokerResult } from "@/services/pokerFair";
 import { coinValuesFor, fitBet, returnOf, stakeOf, tableName } from "@/services/videoPoker/bets";
 import { GAMES } from "@/services/videoPoker/catalogue";
 import { MODES, readPlayId, rulesFor, winningCards, gameOf } from "@/services/videoPoker/engine";
@@ -17,6 +17,20 @@ describe("checking a video poker hand on this device", () => {
     expect(new Set(cases.map((c) => c.hand.bet.game)).size).toBe(GAMES.length);
     expect(new Set(cases.map((c) => c.hand.bet.mode)).size).toBe(MODES.length);
     for (const { hand, result } of cases) expect([hand.gameType, verifyPoker(hand, result)]).toEqual([hand.gameType, OK]);
+  });
+
+  it("compares a hand picked up again with what this device sent", () => {
+    const { hand, result } = cases[0]!;
+    const { gameType: _gameType, ...again } = hand; // the server's description, without the start
+    expect(betRemembered(again)).toBe(false);
+    const other = gameOf(hand.bet.game)!.tables.find((t) => t.id !== hand.bet.table)!;
+    rememberBet(hand.serverSeedHash, hand.bet, "another seed than the server says");
+    expect(verifyPoker(again, result).outcomeMatches).toBe(false);
+    rememberBet(hand.serverSeedHash, { ...hand.bet, table: other.id }, hand.clientSeed);
+    expect(verifyPoker(again, result).outcomeMatches).toBe(false);
+    rememberBet(hand.serverSeedHash, hand.bet, hand.clientSeed);
+    expect(betRemembered(again)).toBe(true);
+    expect(verifyPoker(again, result)).toEqual(OK);
   });
 
   it("notices anything that was changed", () => {

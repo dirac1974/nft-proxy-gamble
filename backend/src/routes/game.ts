@@ -252,6 +252,30 @@ const drawSchema = z.object({
   holds: z.array(z.boolean()).length(5),
 });
 
+/** The hand as the draw settles it: the same every time it is worked out. */
+function settle(session: { serverSeed: string; clientSeed: string }, rules: Rules, holds: boolean[], times: number[]) {
+  const deck = generateDeck(session.serverSeed, session.clientSeed, HAND, rules.game.deck);
+  const round = drawRound(rules, deck, holds, times, picker(session.serverSeed, session.clientSeed, HAND));
+  const lines = round.lines.map((l) => ({ cards: l.cards, rank: rules.game.rows[l.row]?.code ?? "LOSE", times: l.times, win: l.win, next: l.next }));
+  return { drawnCards: lines[0]!.cards, holds, rank: lines[0]!.rank, payout: round.total, lines, window: round.window, serverSeed: session.serverSeed };
+}
+
+// GET /game/settled/:sessionId: a finished hand once more, for a player whose answer to /draw was lost on the way.
+router.get("/settled/:sessionId", requireAuth, async (req, res, next) => {
+  try {
+    const userId = req.user!.userId;
+    const session = await prisma.gameSession.findUnique({ where: { id: String(req.params.sessionId) }, include: { user: { select: { coinBalance: true } } } });
+    if (!session || session.userId !== userId) throw new AppError(404, "Session not found");
+    const { rules } = rulesOf(session.gameType);
+    const hand = (session.hands as unknown as HandRecord[])[0];
+    // The seed is in the answer, so only a hand that has been drawn and paid may be asked for.
+    if (!hand || hand.rank === null || session.state === "AWAITING_DRAW") throw new AppError(409, "This hand is not finished");
+    res.json({ ...settle(session, rules, hand.holds, hand.times), ...signBalance(userId, session.user.coinBalance) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post("/draw", requireAuth, async (req, res, next) => {
   try {
     const { sessionId, holds } = drawSchema.parse(req.body);
@@ -266,11 +290,8 @@ router.post("/draw", requireAuth, async (req, res, next) => {
     const currentHand = hands[hands.length - 1];
     if (!currentHand) throw new AppError(500, "No active hand found");
 
-    const deck = generateDeck(session.serverSeed, session.clientSeed, HAND, rules.game.deck);
-    const round = drawRound(rules, deck, holds, currentHand.times, picker(session.serverSeed, session.clientSeed, HAND));
-    const lines = round.lines.map((l) => ({ cards: l.cards, rank: rules.game.rows[l.row]?.code ?? "LOSE", times: l.times, win: l.win, next: l.next }));
-    const payout = round.total;
-    const { cards: drawnCards, rank } = lines[0]!;
+    const answer = settle(session, rules, holds, currentHand.times);
+    const { lines, payout, rank } = answer;
 
     currentHand.holds = holds;
     currentHand.rank = rank;
@@ -328,16 +349,7 @@ router.post("/draw", requireAuth, async (req, res, next) => {
     // Non-blocking — analytics should never block game play
     queueAnalytics(userId, { type: "game_result", win: payout > 0 });
 
-    res.json({
-      drawnCards,
-      holds,
-      rank,
-      payout,
-      lines,
-      window: round.window,
-      serverSeed: session.serverSeed,
-      ...signBalance(userId, updatedUser.coinBalance),
-    });
+    res.json({ ...answer, ...signBalance(userId, updatedUser.coinBalance) });
   } catch (err) {
     next(err);
   }

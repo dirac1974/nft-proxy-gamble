@@ -69,7 +69,14 @@ export default function VideoPokerScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.isAuthenticated]);
 
-  const game = gameOf(chosen.game)!;
+  // The hand on the table decides, also when it is one from another tab that turned up in place of the one asked for.
+  useEffect(() => {
+    if (!hand) return;
+    const { table: _table, ...b } = hand.bet;
+    if (JSON.stringify(fitBet({ ...chosen, ...b })) !== JSON.stringify(chosen)) setPoker(b);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hand]);
+  const game = gameOf(hand && phase !== "idle" ? hand.bet.game : chosen.game)!;
   const inHand = phase === "dealt" || phase === "drawing";
   // A hand is shown by the table it was dealt under, whatever the house has changed since.
   const table = tableOf(game, hand && hand.bet.game === game.id ? hand.bet.table : (tables?.[game.id]?.table ?? game.start))!;
@@ -97,7 +104,8 @@ export default function VideoPokerScreen() {
     if (phase === "dealt") return void p.draw();
     if (phase === "drawn" && !p.done) return p.skip();
     if (p.busy || p.cooling) return;
-    void dealWith({ ...chosen, table: tables?.[game.id]?.table ?? table.id });
+    // The table on screen. If the house has changed it since, the server refuses and the new pays appear.
+    void dealWith({ ...chosen, table: table.id });
   };
   const betOne = () => {
     const coins = chosen.coins >= 5 ? 1 : chosen.coins + 1;
@@ -107,7 +115,7 @@ export default function VideoPokerScreen() {
   const betMax = () => {
     if (chosen.coins !== 5) void playBetBeep(5);
     change({ coins: 5 });
-    void dealWith({ ...fitBet({ ...chosen, coins: 5 }), table: tables?.[game.id]?.table ?? table.id });
+    void dealWith({ ...fitBet({ ...chosen, coins: 5 }), table: table.id });
   };
   const back = () => {
     haptic("light");
@@ -237,6 +245,8 @@ export default function VideoPokerScreen() {
     </View>
   );
 
+  const fairBadge = <FairnessBadge state={p.fairState} onPress={p.fair && p.done ? () => setFairOpen(true) : undefined} />;
+
   const paysGrid = (
     <PaytableGrid game={game} table={table} coins={bet.coins} coinValue={bet.coinValue} full={(single || wide) && mode.extra === 0 && paysW >= 340} columns={columns} hits={hits} blink={!reduceMotion && p.done} onPress={() => setPays(true)} rowHeight={paysRow} width={paysW} />
   );
@@ -290,6 +300,7 @@ export default function VideoPokerScreen() {
             <AppText style={styles.title} numberOfLines={1}>{title}</AppText>
             <AppText style={styles.subtitle} numberOfLines={1} testID="poker-subtitle">{subtitle}</AppText>
           </View>
+          {short && view === "play" && phase !== "idle" ? fairBadge : null}
           {p.isAuthenticated ? (
             <Pressable onPress={() => { haptic("light"); openBuy(); }} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Add coins" hitSlop={8} testID="add-coins">
               <Ionicons name="add" size={22} color={cab.yellow} />
@@ -333,7 +344,7 @@ export default function VideoPokerScreen() {
                   {holdRow}
                   {short ? null : (
                     <View style={styles.fair}>
-                      {phase === "idle" ? null : <FairnessBadge state={p.fairState} onPress={p.fair && p.done ? () => setFairOpen(true) : undefined} />}
+                      {phase === "idle" ? null : fairBadge}
                     </View>
                   )}
                 </View>
@@ -354,8 +365,8 @@ export default function VideoPokerScreen() {
       <PaysSheet visible={pays} onClose={() => setPays(false)} bet={bet} />
       <FairRoundSheet
         visible={fairOpen} onClose={() => setFairOpen(false)} fair={p.fair} nextHash={null} testID="fairness-sheet"
-        outcome={result ? `the five cards dealt and ${n === 1 ? "the cards drawn" : reel ? `the ${n} lines` : `all ${n} hands`}` : ""}
-        formula="Pack: keccak256 shuffle of serverSeed:clientSeed:0. Every other choice: keccak256(serverSeed:clientSeed:0:label)."
+        outcome={result ? `the five cards dealt and ${n === 1 ? "the cards drawn" : reel ? `the ${n} lines` : `all ${n} hands`}${carry ? ", with the multipliers shown at the deal" : ""}` : ""}
+        formula={`Pack: keccak256 shuffle of serverSeed:clientSeed:0. Every other choice: keccak256(serverSeed:clientSeed:0:label).${carry ? " Carry X multipliers come from your hand before this one. This check uses them as they were shown and does not look back at that hand." : ""}`}
       />
       <WinOverlay visible={!!p.overlay} tier={p.overlay?.tier ?? "big"} title={p.overlay?.title ?? ""} amount={p.overlay?.amount ?? 0} onDismiss={p.dismissOverlay} silent />
     </View>

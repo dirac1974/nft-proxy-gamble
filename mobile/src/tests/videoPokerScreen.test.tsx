@@ -10,7 +10,7 @@ jest.mock("expo-blur", () => ({ BlurView: () => null }));
 jest.mock("@/services/soundService", () => ({ preloadGroup: jest.fn(() => Promise.resolve()), playSound: jest.fn(() => Promise.resolve()), playBetBeep: jest.fn(() => Promise.resolve()) }));
 jest.mock("@/services/api", () => ({
   balanceApi: { get: jest.fn(() => Promise.resolve(5000)) },
-  gameApi: { tables: jest.fn(), carry: jest.fn(), open: jest.fn(), startSession: jest.fn(), deal: jest.fn(), draw: jest.fn() },
+  gameApi: { tables: jest.fn(), carry: jest.fn(), open: jest.fn(), startSession: jest.fn(), deal: jest.fn(), draw: jest.fn(), settled: jest.fn() },
   adminApi: { isAdmin: jest.fn(), poker: jest.fn(), setPoker: jest.fn(), setPokerReturn: jest.fn() },
 }));
 const auth = { isAuthenticated: true, address: "0xabc" };
@@ -128,6 +128,58 @@ describe("video poker", () => {
     expect(ui.getByTestId("meter-credit")).toHaveTextContent("5,000");
   });
 
+  it("bets under the pays on screen, never under others that have come in since", async () => {
+    const v = pick("hands", 1, (x) => x.gameType.startsWith("vp:jacks-or-better:9-6"));
+    serve(v);
+    const ui = await show(VideoPokerScreen);
+    fireEvent.press(ui.getByTestId("poker-game-jacks-or-better"));
+    fireEvent.press(ui.getByTestId("deal-button"));
+    await wait(900);
+    fireEvent.press(ui.getByTestId("draw-button"));
+    await wait(8000);
+    // The result stays up while the house changes the table.
+    act(() => { clients.at(-1)!.setQueryData(["poker-tables"], { ...start(), "jacks-or-better": { table: "6-5", open: true } }); });
+    expect(ui.getByTestId("poker-subtitle")).toHaveTextContent(/9\/6/);
+    api.startSession.mockRejectedValueOnce(Object.assign(new Error("changed"), { status: 409, code: "PAY_TABLE_CHANGED" }));
+    api.tables.mockResolvedValue({ ...start(), "jacks-or-better": { table: "6-5", open: true } });
+    fireEvent.press(ui.getByTestId("deal-button"));
+    await wait(100);
+    expect(api.startSession.mock.calls.at(-1)![0].table).toBe("9-6");
+    expect(ui.getByTestId("poker-subtitle")).toHaveTextContent(/6\/5/);
+  });
+
+  it("shows the hand as it was drawn when only the answer was lost", async () => {
+    const v = pick("hands", 3), bet = serve(v);
+    const ui = await show(VideoPokerScreen);
+    fireEvent.press(ui.getByTestId(`poker-game-${bet.game}`));
+    fireEvent.press(ui.getByTestId("deal-button"));
+    await wait(900);
+    v.holds.forEach((h, i) => { if (h) fireEvent.press(ui.getByTestId(`hold-${i}`)); });
+    api.draw.mockRejectedValueOnce(new Error("Network request failed"));
+    fireEvent.press(ui.getByTestId("draw-button"));
+    await wait(100);
+    api.draw.mockRejectedValueOnce(Object.assign(new Error("resolved"), { status: 409 }));
+    api.settled.mockResolvedValueOnce({ serverSeed: v.serverSeed, holds: v.holds, lines: v.lines, window: v.window, payout: v.payout, newBalance: 7777 });
+    fireEvent.press(ui.getByTestId("draw-button"));
+    await wait(8000);
+    expect(ui.queryByText(/already finished/)).toBeNull();
+    expect(ui.getByTestId("meter-win")).toHaveTextContent(String(v.payout));
+    expect(ui.getByTestId("meter-credit")).toHaveTextContent("7,777");
+  });
+
+  it("plays a waiting hand by its own game, not by the one just chosen", async () => {
+    const other = (vectors as Vector[]).find((x) => /^vp:deuces-wild:[^:]+:hands/.test(x.gameType))!, old = readPlayId(other.gameType)!;
+    serve(pick("hands", 1, (x) => x.gameType.startsWith("vp:jacks-or-better")));
+    const ui = await show(VideoPokerScreen);
+    fireEvent.press(ui.getByTestId("poker-game-jacks-or-better"));
+    api.deal.mockRejectedValue(new Error("Network request failed"));
+    api.open.mockResolvedValue({ sessionId: "s0", bet: old, stake: stakeOf(old), serverSeedHash: other.serverSeedHash, clientSeed: other.clientSeed, dealtCards: other.dealt, times: other.times });
+    fireEvent.press(ui.getByTestId("deal-button"));
+    await wait(900);
+    expect(ui.getByText("Four deuces", { exact: false })).toBeTruthy();
+    expect(useGameStore.getState().poker.game).toBe("deuces-wild");
+  });
+
   it("picks up a hand whose answer was lost, and one left from before", async () => {
     const v = pick("hands", 3), bet = serve(v);
     const waiting = { sessionId: "s1", bet, stake: stakeOf(bet), serverSeedHash: v.serverSeedHash, clientSeed: v.clientSeed, dealtCards: v.dealt, times: v.times };
@@ -148,6 +200,7 @@ describe("video poker", () => {
     fireEvent.press(ui.getByTestId("draw-button"));
     await wait(100);
     api.draw.mockRejectedValueOnce(Object.assign(new Error("resolved"), { status: 409 }));
+    api.settled.mockRejectedValueOnce(new Error("Network request failed"));
     fireEvent.press(ui.getByTestId("draw-button"));
     await wait(100);
     expect(ui.getByText(/already finished/)).toBeTruthy();

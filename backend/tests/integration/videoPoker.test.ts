@@ -92,6 +92,23 @@ describe("playing", () => {
     await draw(p, start.sessionId);
     expect((await p.get("/game/open")).body).toEqual({ hand: null });
   });
+
+  it("repeats the answer of a finished hand to its player only, and pays nothing again", async () => {
+    const { start } = await deal(player, { game: "double-joker", mode: "reel", lines: 9 });
+    const early = await player.get(`/game/settled/${start.sessionId}`);
+    expect(early.status).toBe(409);
+    expect(JSON.stringify(early.body)).not.toContain("serverSeed");
+    const first = (await draw(player, start.sessionId)).body as Body;
+    const after = await balance(player);
+    const again = await player.get(`/game/settled/${start.sessionId}`);
+    expect(again.status).toBe(200);
+    for (const k of ["holds", "rank", "payout", "lines", "window", "serverSeed", "drawnCards"]) expect([k, again.body[k]]).toEqual([k, first[k]]);
+    expect(await balance(player)).toBe(after);
+    expect((await admin.get(`/game/settled/${start.sessionId}`)).status).toBe(404);
+    // A session that was started but not dealt has a seed worth hiding too.
+    const fresh = await player.post("/game/start-session", { coins: 1 });
+    expect((await player.get(`/game/settled/${fresh.body.sessionId}`)).status).toBe(409);
+  });
 });
 
 describe("Carry X", () => {

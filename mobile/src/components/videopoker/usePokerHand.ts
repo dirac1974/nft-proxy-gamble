@@ -7,7 +7,7 @@ import { MIN_CYCLE_MS, RESTRICTED_PLAY } from "@/config/compliance";
 import { motion } from "@/theme";
 import { balanceApi, gameApi } from "@/services/api";
 import { commitmentFor, fairStatus } from "@/services/commitment";
-import { verifyPoker, type PokerHand, type PokerResult } from "@/services/pokerFair";
+import { betRemembered, verifyPoker, type PokerHand, type PokerResult } from "@/services/pokerFair";
 import { stakeOf } from "@/services/videoPoker/bets";
 import { gameOf, type Play } from "@/services/videoPoker/engine";
 import { playSound } from "@/services/soundService";
@@ -112,7 +112,7 @@ export function usePokerHand() {
       // The deal may have gone through although its answer was lost: ask before saying it failed.
       const waiting = sent && !status ? await gameApi.open().catch(() => null) : null;
       if (!mounted.current) return "failed";
-      if (waiting) { resume(waiting); return "dealt"; }
+      if (waiting) { resume(waiting); void qc.invalidateQueries({ queryKey: ["balance"] }); return "dealt"; }
       setPhase("idle"); setCredit(null);
       settled.current = true;
       if (code === "PAY_TABLE_CHANGED") warn("The house changed this game's pay table. The new pays are shown now. Deal again if you like them.");
@@ -163,6 +163,8 @@ export function usePokerHand() {
     later(steps * each, end);
   }, [clear, later, qc, reduceMotion]);
 
+  /** Draws whose answer never came. */
+  const tried = useRef<string[]>([]);
   const latest = useRef<(PokerResult & { newBalance: number }) | null>(null);
   const draw = useCallback(async () => {
     if (working.current || !hand || phase !== "dealt") return;
@@ -170,14 +172,24 @@ export function usePokerHand() {
     settled.current = false;
     setPhase("drawing");
     try {
-      const r = await gameApi.draw(hand.sessionId, [...holds]);
+      // Refused because it is already settled: the answer to an earlier try was lost. Show that hand as it was drawn.
+      const mine = `${hand.sessionId}:${holds.join()}`;
+      const r = await gameApi.draw(hand.sessionId, [...holds]).catch(async (e: unknown) => {
+        if (!refusal(e).status) tried.current.push(mine);
+        if (refusal(e).status !== 409) throw e;
+        const s = await gameApi.settled(hand.sessionId).catch(() => { throw e; });
+        // Drawn with other cards than this device ever sent: from another tab. Not a hand to show as one's own.
+        if (!tried.current.includes(`${hand.sessionId}:${s.holds.join()}`)) throw e;
+        return s;
+      });
       if (!mounted.current) return;
+      setHolds(r.holds);
       latest.current = r;
       setCredit(r.newBalance - r.payout);
       setResult(r);
       setPhase("drawn");
       if (hand.bet.mode === "carry") qc.setQueryData(carryKey(hand.bet), r.lines.map((l) => l.next));
-      const drawn = holds.filter((h) => !h).length;
+      const drawn = r.holds.filter((h) => !h).length;
       const reel = hand.bet.mode === "reel";
       if (reduceMotion) { if (drawn) void playSound("vp_draw"); return finish(hand, r, true); }
       const beat = (i: number) => (reel ? REEL_FIRST_MS + i * REEL_STEP_MS : i * cabTiming.drawStep);
@@ -213,6 +225,7 @@ export function usePokerHand() {
         setPhase("idle"); setHand(null); setCredit(null);
         warn("That hand was already finished. Your balance is up to date.");
         void qc.invalidateQueries({ queryKey: ["balance"] });
+        void qc.invalidateQueries({ queryKey: ["poker-carry"] });
       } else {
         setPhase("dealt"); // the hand waits: draw again
         if (!intercept(e)) warn("Can't reach the table. Your hand is safe: draw again in a moment.", "danger");
@@ -239,7 +252,7 @@ export function usePokerHand() {
   }, [clear, done, phase, qc]);
 
   const fair = useMemo<FairRound | null>(
-    () => (hand && result ? { check: verifyPoker(hand, result), commitment: commitmentFor(hand.serverSeedHash), serverSeed: result.serverSeed, serverSeedHash: hand.serverSeedHash, clientSeed: hand.clientSeed, nonce: 0 } : null),
+    () => (hand && result ? { check: verifyPoker(hand, result), commitment: betRemembered(hand) ? commitmentFor(hand.serverSeedHash) : "unchecked", serverSeed: result.serverSeed, serverSeedHash: hand.serverSeedHash, clientSeed: hand.clientSeed, nonce: 0 } : null),
     [hand, result],
   );
 
