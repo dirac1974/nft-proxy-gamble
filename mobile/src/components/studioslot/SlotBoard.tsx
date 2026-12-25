@@ -25,6 +25,8 @@ export interface Board {
   plan: SpinPlan;
   wins: LineWin[];
   held: HeldPrize[] | null;
+  /** A respin: the open cells run until their reel is among the `stopped` ones. */
+  respin?: { turn: number; stopped: number } | null;
   tide: TideState | null;
   /** A symbol to celebrate: it has just started a feature. */
   lit: string | null;
@@ -78,7 +80,7 @@ export function SlotBoard({ slot, game, board, cell, still, arming, frame, backg
       <View style={[styles.frame, { borderColor: frame, backgroundColor: background }]}>
         <View style={[styles.board, { width: cell * cols, height: cell * game.rows }]} testID="studio-board">
           {Array.from({ length: cols }, (_, reel) => (
-            <Reel key={reel} slot={slot} game={game} reel={reel} id={board.id} symbols={board.grid.map((r) => r[reel]!)} stopAt={board.plan.stops[reel]!} tenseFrom={board.plan.tense[reel] ? board.plan.stops[reel - 1]! : null} snap={board.snap} arming={arming} cell={cell} still={still} special={special} dim={board.tide ? "drowned" : lit.size > 0 || board.held ? "dim" : null} />
+            <Reel key={reel} slot={slot} game={game} reel={reel} id={board.id} symbols={board.grid.map((r) => r[reel]!)} stopAt={board.plan.stops[reel]!} tenseFrom={board.plan.tense[reel] ? board.plan.stops[reel - 1]! : null} snap={board.snap} arming={arming} cell={cell} still={still} special={special} dim={board.tide || board.held ? "drowned" : lit.size > 0 ? "dim" : null} />
           ))}
           {board.plan.tense.map((t, reel) => (t && !board.snap ? <Tension key={`${board.id}:${reel}`} from={board.plan.stops[reel - 1]!} to={board.plan.stops[reel]!} left={reel * cell} width={cell} color={frame} /> : null))}
           {board.plan.chasing.length && !board.snap ? <Suspense key={board.id} slot={slot} board={board} cell={cell} color={frame} /> : null}
@@ -100,6 +102,13 @@ export function SlotBoard({ slot, game, board, cell, still, arming, frame, backg
               <AppText style={styles.tagText}>{formatCoins(one.win)}</AppText>
             </Animated.View>
           ) : null}
+          {board.respin && game.hold
+            ? board.grid.flatMap((line, row) =>
+                line.map((_, reel) =>
+                  reel < board.respin!.stopped || board.held?.some((p) => p.row === row && p.reel === reel) ? null : <OpenCell key={`${row}:${reel}`} slot={slot} symbol={game.hold!.symbol} cell={cell} left={reel * cell} top={row * cell} from={((row * 3 + reel * 5) % 7) / 7} />,
+                ),
+              )
+            : null}
           {board.held?.map((p) => (
             <Animated.View key={`${p.row}:${p.reel}`} entering={still ? undefined : ZoomIn.springify().damping(11)} style={[styles.cell, styles.over, { width: cell, height: cell, left: p.reel * cell, top: p.row * cell }]}>
               <PrizeToken slot={slot} symbol={p.symbol} win={p.win} jackpot={jackpots.has(p.symbol)} size={cell * 0.92} />
@@ -236,6 +245,27 @@ function Spark({ t, angle, far, color }: { t: SharedValue<number>; angle: number
   return <Animated.View style={[styles.spark, { backgroundColor: color }, style]} />;
 }
 
+/** An open cell in a respin: prizes fly past, with gaps between them. */
+function OpenCell({ slot, symbol, cell, left, top, from }: { slot: Props["slot"]; symbol: string; cell: number; left: number; top: number; from: number }) {
+  const t = useSharedValue(from);
+  useEffect(() => {
+    t.value = withRepeat(withTiming(from + 1, { duration: 190, easing: Easing.linear }), -1);
+  }, [t, from]);
+  // Two cells make a round, a prize and a gap.
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: ((t.value % 1) * 2 - 2) * cell }] }));
+  return (
+    <View style={[styles.over, styles.open, { width: cell, height: cell, left, top }]} pointerEvents="none">
+      <Animated.View style={style}>
+        {[0, 1].map((i) => (
+          <View key={i} style={[styles.cell, { width: cell, height: cell, marginBottom: cell }]}>
+            <PassingSymbol slot={slot} symbol={symbol} size={cell * 0.88} />
+          </View>
+        ))}
+      </Animated.View>
+    </View>
+  );
+}
+
 /** The column that can still complete a feature. */
 function Tension({ from, to, left, width, color }: { from: number; to: number; left: number; width: number; color: string }) {
   const on = useSharedValue(0);
@@ -353,6 +383,7 @@ const styles = StyleSheet.create({
   reel: { overflow: "hidden", borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: palette.hairlineStrong },
   cell: { alignItems: "center", justifyContent: "center" },
   over: { position: "absolute" },
+  open: { overflow: "hidden" },
   dim: { opacity: 0.3 },
   drowned: { opacity: 0.1 },
   halo: { ...StyleSheet.absoluteFillObject, margin: 1, borderWidth: 3, backgroundColor: "rgba(255,226,140,0.22)" },

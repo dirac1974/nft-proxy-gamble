@@ -224,7 +224,7 @@ function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) 
         if (kind === "hold" && r.hold) {
           const { start, respins, win: paid } = r.hold;
           const full = game.hold!.respins;
-          const left = (n: number) => setCounting({ counter: n === 1 ? "1 respin left" : `${n} respins left` });
+          const left = (n: number) => setCounting({ counter: n === 1 ? "1 respin left" : n === 0 ? "Last respin" : `${n} respins left` });
           await announce("hold", game.hold!.symbol, { title: "Lock and respin", sub: `Every new prize sets the respins back to ${full}`, button: "Start" });
           setBoard((b) => ({ ...b, held: start }));
           shown += start.reduce((a, p) => a + p.win, 0);
@@ -232,16 +232,30 @@ function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) 
           left(full);
           await pause(1000);
           let n: number = full;
-          for (const landed of respins) {
-            n = landed.length ? full : n - 1;
-            await pause(still ? 250 : 650);
-            if (landed.length) {
-              setBoard((b) => ({ ...b, held: [...(b.held ?? []), ...landed] }));
-              shown += landed.reduce((a, p) => a + p.win, 0);
+          let rung = 0; // each prize rings higher than the last
+          for (const [turn, landed] of respins.entries()) {
+            // The open cells spin and stop reel by reel; the last respin takes a little longer.
+            const slow = n === 1;
+            left(n - 1);
+            for (let reel = 0; reel < game.reels.length; reel++) {
+              if (!still) setBoard((b) => ({ ...b, respin: { turn, stopped: reel } }));
+              await pause(still ? 50 : reel ? (slow ? 170 : 110) : slow ? 900 : 600);
+              const down = landed.filter((p) => p.reel === reel);
+              if (!down.length) continue;
+              setBoard((b) => ({ ...b, held: [...(b.held ?? []), ...down] }));
+              shown += down.reduce((a, p) => a + p.win, 0);
               count(shown, 300);
-              sound("slot_coin");
+              const top = down.find((p) => prizes.some((x) => x.symbol === p.symbol));
+              sound(top ? "slot_win_medium" : "slot_coin", top ? 1 : chimeRate(++rung));
+              haptic(top ? "heavy" : "medium");
+              setHit(top?.symbol ?? null);
+              await pause(top ? 900 : 220);
             }
+            setBoard((b) => ({ ...b, respin: null }));
+            setHit(null);
+            n = landed.length ? full : n - 1;
             left(n);
+            await pause(still ? 100 : 280);
           }
           await pause(500);
           await sumUp("Lock and respin paid", paid, null);
@@ -302,7 +316,7 @@ function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) 
         if (classifyWin(r.total - r.bet, r.bet) === "big") await pause(countMs(r.total, r.bet));
       }
     },
-    [celebrate, count, game, pause, showCard, showSpin, slot, sound, still],
+    [celebrate, count, game, pause, prizes, showCard, showSpin, slot, sound, still],
   );
 
   const start = useCallback(async () => {
