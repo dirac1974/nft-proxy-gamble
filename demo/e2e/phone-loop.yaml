@@ -99,7 +99,8 @@ appId: com.example.aurumdemo
     commands:
       - launchApp
       - extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
-      - scrollUntilVisible: { element: { id: "tile-video-poker" }, centerElement: true, timeout: 90000 }
+      # The first tile is on screen at once. Centring it would scroll it out at the top.
+      - scrollUntilVisible: { element: { id: "tile-video-poker" }, timeout: 90000 }
       - tapOn: { id: "tile-video-poker" }
       - extendedWaitUntil: { visible: { id: "poker-lines-10" }, timeout: 30000 }
       - tapOn: { id: "poker-lines-10" }
