@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
@@ -21,6 +21,7 @@ import { SYMBOL_FILL } from "./ReelFrame";
 import { MovingSymbolArt } from "./SymbolArt";
 import { LanternToken, ScrollPaper, TierPlaqueArt } from "./Ornaments";
 import {
+  CYCLE_MS,
   OPTION_NAMES,
   REELS,
   ROWS,
@@ -56,10 +57,13 @@ export function WinLayer({ cell, cellH: cellHProp, gap, grid, highlight, mode, m
     cancelAnimation(pulse);
     pulse.value = 0;
     if (active && !reduceMotion) {
-      pulse.value = withRepeat(withTiming(1, { duration: 300, easing: Easing.inOut(Easing.quad) }), -1, true);
+      // Each time a win is shown its symbols jump once, then play their pictures once, all together.
+      pulse.value = withRepeat(withSequence(withTiming(1, { duration: 170, easing: Easing.out(Easing.back(2)) }), withTiming(0.35, { duration: 330 }), withTiming(0.35, { duration: CYCLE_MS - 500 })), -1);
     }
   }, [active, reduceMotion, pulse, highlight]);
-  const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.07 * pulse.value }] }));
+  const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.12 * pulse.value }] }));
+  const run = useRef({ highlight, n: 0 });
+  if (run.current.highlight !== highlight) run.current = { highlight, n: run.current.n + 1 };
 
   if (mode === "none" || !highlight || !grid) return null;
   const cells: React.ReactNode[] = [];
@@ -77,7 +81,7 @@ export function WinLayer({ cell, cellH: cellHProp, gap, grid, highlight, mode, m
       } else if (sym) {
         cells.push(
           <Animated.View key={key} style={[styles.abs, box, styles.winCell, pulseStyle]} pointerEvents="none">
-            <MovingSymbolArt symbol={sym} size={Math.round(Math.min(cell, cellH) * SYMBOL_FILL)} still={reduceMotion} />
+            <MovingSymbolArt symbol={sym} size={Math.round(Math.min(cell, cellH) * SYMBOL_FILL)} still={reduceMotion} ms={CYCLE_MS} run={run.current.n} />
             <View style={styles.winFrame} />
             {multiplier && multiplier > 1 && sym === "WILD" ? (
               <View style={styles.medallion} accessibilityLabel={`Multiplier ${multiplier}`}>
@@ -93,6 +97,27 @@ export function WinLayer({ cell, cellH: cellHProp, gap, grid, highlight, mode, m
     <View style={StyleSheet.absoluteFill} pointerEvents="none" testID={`slot-winlayer-${mode}`}>
       {cells}
     </View>
+  );
+}
+
+// ── scatters that have landed keep moving while the last one can still come ──
+export function ScatterWait({ cell, cellH, gap, grid, reels }: { cell: number; cellH: number; gap: number; grid: Grid; reels: number }) {
+  return (
+    <Animated.View entering={FadeIn.duration(140)} exiting={FadeOut.duration(180)} style={StyleSheet.absoluteFill} pointerEvents="none" testID="slot-suspense">
+      <View style={[styles.abs, styles.shade, { left: 0, top: 0, width: reels * (cell + gap) - gap, height: ROWS * cellH }]} />
+      {grid.flatMap((line, row) =>
+        line.slice(0, reels).flatMap((s, reel) =>
+          s === "SCAT"
+            ? [
+                <View key={posKey(reel, row)} style={[styles.abs, styles.winCell, { left: reel * (cell + gap), top: row * cellH, width: cell, height: cellH }]}>
+                  <MovingSymbolArt symbol={s} size={Math.round(Math.min(cell, cellH) * SYMBOL_FILL)} still={false} />
+                  <View style={styles.winFrame} />
+                </View>,
+              ]
+            : [],
+        ),
+      )}
+    </Animated.View>
   );
 }
 
@@ -342,6 +367,7 @@ export function FreeGamesOutro({ total, net, played, capped, onDone }: { total: 
 const styles = StyleSheet.create({
   abs: { position: "absolute" },
   center: { alignItems: "center", justifyContent: "center" },
+  shade: { backgroundColor: "rgba(4,6,16,0.55)" },
   dimCell: { backgroundColor: "rgba(4,5,16,0.45)" }, // non-winners stay ~55% visible
   ldwCell: { borderWidth: 1, borderColor: "rgba(248,227,163,0.55)", borderRadius: 4 },
   winCell: { alignItems: "center", justifyContent: "center" },

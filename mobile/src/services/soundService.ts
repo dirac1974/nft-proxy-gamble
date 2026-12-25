@@ -203,24 +203,29 @@ function pickInstance(entry: Entry): Audio.Sound {
   return s;
 }
 
-function start(key: SfxKey, entry: Entry): void {
+/** Keys that have been played at another pitch, and so have to be told their pitch every time. */
+const tuned = new Set<SfxKey>();
+
+function start(key: SfxKey, entry: Entry, rate = 1): void {
   if (!soundOn()) return;
   const sound = pickInstance(entry);
   active.delete(sound); // retriggering a busy pool member restarts it
   if (!claimSlot(priorityOf(key))) return;
   active.set(sound, { key, priority: priorityOf(key), startedAt: now(), seq: ++seq });
-  sound.replayAsync({ volume: volumeOf(key) * sfxGain() }).catch(() => release(sound));
+  if (rate !== 1) tuned.add(key);
+  sound.replayAsync({ volume: volumeOf(key) * sfxGain(), ...(tuned.has(key) ? { rate, shouldCorrectPitch: false } : null) }).catch(() => release(sound));
 }
 
-export async function playSound(key: SoundKey): Promise<void> {
+/** `rate` above 1 plays it higher and faster. */
+export async function playSound(key: SoundKey, rate = 1): Promise<void> {
   if (!soundOn()) return;
   const resolved: SfxKey = key in LEGACY ? LEGACY[key as LegacySoundKey] : (key as SfxKey);
   const entry = loaded.get(resolved);
   // Fire-and-forget: callers never wait on audio latency.
-  if (entry) return start(resolved, entry);
+  if (entry) return start(resolved, entry, rate);
   const requested = now();
   void load(resolved).then((e) => {
-    if (e && now() - requested <= LATE_PLAY_MS) start(resolved, e);
+    if (e && now() - requested <= LATE_PLAY_MS) start(resolved, e, rate);
   });
 }
 
@@ -269,11 +274,15 @@ function loopState(key: SfxKey): LoopState {
 }
 
 /** Start a seamless loop (e.g. reel spin, free-games music) with an 80 ms fade-in. */
-export async function playLoop(key: SfxKey, volume = 0.7): Promise<void> {
+export async function playLoop(key: SfxKey, volume = 0.7, rate = 1): Promise<void> {
   if (!soundOn()) return;
   const st = loopState(key);
   st.volume = volume;
-  if (st.want && st.playing) return;
+  const tune = (s: Audio.Sound) => {
+    if (rate !== 1) tuned.add(key);
+    return tuned.has(key) ? s.setRateAsync(rate, false) : null;
+  };
+  if (st.want && st.playing) return void (await tune(st.sound!)?.catch(() => null)); // it goes on, higher or lower
   st.want = true;
   const gen = ++st.gen;
   const live = (): boolean => st.want && st.gen === gen && soundOn();
@@ -284,6 +293,7 @@ export async function playLoop(key: SfxKey, volume = 0.7): Promise<void> {
   try {
     await sound.setVolumeAsync(0);
     await sound.setPositionAsync(0);
+    await tune(sound);
     if (!live()) return;
     await sound.playAsync();
     if (!live()) {

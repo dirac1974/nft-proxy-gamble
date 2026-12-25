@@ -29,16 +29,21 @@ Art ids the screen uses: `sym_<symbol id in lower case>`, `prize_token`, `jackpo
 `lobby_tile` is the game's square picture in the lobby; without one, the lobby shows the first symbol over the background.
 PNG, WebP and SVG work. A symbol with no picture is shown by name, so a game can be tried before it has art.
 
-Two optional extras make a game livelier:
+Three optional extras make a game livelier:
 
 - **Moving symbols.** An asset `anim_sym_<symbol>` is one picture with all frames side by side, each as large as the still
   symbol. It also needs `frames` (2 to 40) and `ms`, the time for one loop (100 to 20000). It plays while the symbol is part
-  of a win. Without one, the symbol still beats and glows. Keep the whole strip under 4096 pixels wide, or some phones
+  of a win, once each time that win is shown, and while a feature is one reel away. Without one, the symbol still beats and glows. Keep the whole strip under 4096 pixels wide, or some phones
   cannot show it.
-- **`"ambient": "bubbles"`** at the top level of `art_set.json` lets bubbles and light drift over the background.
+- **Symbols in flight.** An asset `blur_sym_<symbol>` is the symbol smeared up and down. The reels show it at full speed; 128
+  pixels is large enough. Without one, the still picture flies past.
+- **`"ambient"`** at the top level of `art_set.json` puts something in the air: `"bubbles"` (with rays of light), `"embers"` or
+  `"fireflies"`.
 
 The screen itself sets how a game moves, so every game gets the same treatment (`mobile/src/components/studioslot/timing.ts`):
-reels stop from left to right, and a reel slows down with a glow only while it can still complete a feature. A return of the
+all reels run at the same speed and stop from left to right. While a reel can still complete a feature it surges, glows and
+crawls into place, the symbols already there keep moving, and each further reel waits a little longer. A reel that cannot
+complete a feature never does this. Wins are shown together, then line by line, each for as long as its symbols move. A return of the
 bet or less is shown quietly, without a win sound. The next spin starts at the earliest 2.5 seconds after the last. With
 reduced motion, nothing spins or flies.
 

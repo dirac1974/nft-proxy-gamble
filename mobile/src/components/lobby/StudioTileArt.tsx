@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { LivingPicture } from "@/components/art/LivingPicture";
+import { airOf } from "@/components/studioslot/Ambient";
 import { Art, SlotSymbol } from "@/components/studioslot/SlotArt";
 import type { SlotSummary } from "@/services/slotGames";
 import { useStill } from "./GameArt";
@@ -12,7 +13,7 @@ export function StudioTileArt({ slot, width, height }: { slot: SlotSummary; widt
   const size = Math.min(width, height) * 0.8;
   const own = !!slot.art.lobby_tile;
   return (
-    <LivingPicture width={width} height={height} motes={slot.ambient === "bubbles" ? "bubbles" : "dust"} still={useStill()}>
+    <LivingPicture width={width} height={height} motes={airOf(slot) ?? "dust"} still={useStill()}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: slot.palette.background }]}>
         {own || scenery ? <Art slot={slot} asset={own ? "lobby_tile" : scenery!} width={width} height={height} cover /> : null}
       </View>

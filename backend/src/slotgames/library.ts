@@ -63,7 +63,7 @@ export function loadSlotFolder(dir: string): LoadedSlot {
   if (setFile) {
     const set = readJson(setFile);
     palette = Object.fromEntries(Object.entries((set.palette ?? {}) as object).filter((e): e is [string, string] => typeof e[1] === "string" && /^#[0-9a-f]{6}$/i.test(e[1])));
-    if (set.ambient === "bubbles") ambient = set.ambient;
+    if (["bubbles", "embers", "fireflies"].includes(set.ambient as string)) ambient = set.ambient as string;
     const between = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
     for (const a of (set.assets ?? []) as { id?: string; file?: string; external?: { file?: string }; extras?: { motif?: unknown }; frames?: unknown; ms?: unknown }[]) {
       // `external` is the finished painting, `file` the drawn version it replaces.

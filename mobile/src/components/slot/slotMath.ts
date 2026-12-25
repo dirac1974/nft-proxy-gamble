@@ -142,6 +142,16 @@ export function scattersOnReel(grid: Grid, reel: number): number {
   return grid.reduce((n, row) => n + (row[reel] === "SCAT" ? 1 : 0), 0);
 }
 
+/** Reels that wait for the third scatter: from the anticipated one until it lands. A fourth or fifth is not waited for. */
+export function waitingReels(grid: Grid, from: number | null): boolean[] {
+  let seen = 0;
+  return Array.from({ length: REELS }, (_, reel) => {
+    const waits = from !== null && reel >= from && seen < 3;
+    seen += scattersOnReel(grid, reel);
+    return waits;
+  });
+}
+
 /**
  * First reel that gets anticipation: when ≥2 scatters are already visible on the
  * stopped reels to its left. Outcome-driven, derived from the real grid.
@@ -162,28 +172,27 @@ export function anticipationFromReel(grid: Grid): number | null {
 export const SPIN_SPEED = 30; // symbols per second
 export const OVERSHOOT_PX = 8;
 export const OVERSHOOT_MS = 90;
-export const ANTICIPATION_MS = 600; // TOTAL extra
+export const ANTICIPATION_MS = 1000; // extra for each reel that waits, one after another
 export const LAND_MS = 260; // decel leg before the overshoot settle
 
 export interface ScheduleOpts {
   turbo: boolean;
   reduceMotion: boolean;
-  anticipationFrom: number | null;
+  /** See waitingReels. */
+  waiting?: boolean[];
   /** ms already elapsed since the reels started when the schedule is applied. */
   elapsed?: number;
 }
 
 /** Absolute ms (from spin start) at which each reel is fully stopped. */
-export function stopSchedule({ turbo, reduceMotion, anticipationFrom, elapsed = 0 }: ScheduleOpts): number[] {
+export function stopSchedule({ turbo, reduceMotion, waiting = [], elapsed = 0 }: ScheduleOpts): number[] {
   if (reduceMotion) return Array.from({ length: REELS }, () => Math.max(elapsed, 300));
   const base = turbo ? 250 : 600;
   const step = turbo ? 80 : 200;
   // Response arrived late: keep the stagger, start it a beat after the response.
   const offset = Math.max(0, elapsed + (turbo ? 120 : 250) - base);
-  return Array.from({ length: REELS }, (_, i) => {
-    const extra = anticipationFrom !== null && i >= anticipationFrom ? ANTICIPATION_MS : 0;
-    return base + step * i + offset + extra;
-  });
+  let extra = 0;
+  return Array.from({ length: REELS }, (_, i) => base + step * i + offset + (extra += waiting[i] ? ANTICIPATION_MS : 0));
 }
 
 /**
@@ -299,7 +308,7 @@ export interface CycleEntry {
   positions: Pos[];
 }
 
-export const CYCLE_MS = 1200;
+export const CYCLE_MS = 1500;
 export const MAX_CYCLE = 6;
 
 /** Per-symbol cycle order: payout desc, then symbol rank; scatter joins as a normal entry. Max 6. */

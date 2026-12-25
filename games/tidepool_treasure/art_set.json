@@ -168,6 +168,66 @@
       "file": "art/anim_sym_lighthouse.webp",
       "frames": 16,
       "ms": 1900
+    },
+    {
+      "id": "blur_sym_a",
+      "kind": "symbol",
+      "file": "art/blur_sym_a.webp"
+    },
+    {
+      "id": "blur_sym_coin",
+      "kind": "symbol",
+      "file": "art/blur_sym_coin.webp"
+    },
+    {
+      "id": "blur_sym_coral",
+      "kind": "symbol",
+      "file": "art/blur_sym_coral.webp"
+    },
+    {
+      "id": "blur_sym_j",
+      "kind": "symbol",
+      "file": "art/blur_sym_j.webp"
+    },
+    {
+      "id": "blur_sym_k",
+      "kind": "symbol",
+      "file": "art/blur_sym_k.webp"
+    },
+    {
+      "id": "blur_sym_lighthouse",
+      "kind": "symbol",
+      "file": "art/blur_sym_lighthouse.webp"
+    },
+    {
+      "id": "blur_sym_q",
+      "kind": "symbol",
+      "file": "art/blur_sym_q.webp"
+    },
+    {
+      "id": "blur_sym_seahorse",
+      "kind": "symbol",
+      "file": "art/blur_sym_seahorse.webp"
+    },
+    {
+      "id": "blur_sym_shell",
+      "kind": "symbol",
+      "file": "art/blur_sym_shell.webp"
+    },
+    {
+      "id": "blur_sym_starfish",
+      "kind": "symbol",
+      "file": "art/blur_sym_starfish.webp"
+    },
+    {
+      "id": "blur_sym_turtle",
+      "kind": "symbol",
+      "file": "art/blur_sym_turtle.webp"
+    },
+    {
+      "id": "blur_sym_wild",
+      "kind": "symbol",
+      "file": "art/blur_sym_wild.webp"
     }
   ],
   "ambient": "bubbles"

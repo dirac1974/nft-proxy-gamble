@@ -23,6 +23,7 @@ import { balanceApi } from "@/services/api";
 import { FALLBACK_PAYTABLE, slotApi, type SlotSession, type SlotSpin, type SlotSpinResult } from "@/services/slotApi";
 import { isSlotVerified, verifySlotRound, type MultiplierSet, type SlotClaim } from "@/services/slotFair";
 import { preloadGroup, duckLoops, playLoop, playSound, playVoice, stopLoop, stopSound, type SfxKey } from "@/services/soundService";
+import { chimeRate } from "@/components/studioslot/timing";
 import { MIN_CYCLE_MS, RESTRICTED_PLAY } from "@/config/compliance";
 import { formatCoins } from "@/config/brand";
 import { HangingLantern, LanternToken, TitleWordmark } from "@/components/slot/Ornaments";
@@ -39,12 +40,14 @@ import {
   FreeGamesIntro,
   FreeGamesOutro,
   RetriggerBanner,
+  ScatterWait,
   WinLayer,
   type WinMode,
 } from "@/components/slot/Overlays";
 import { SlotFairSheet, SlotRulesSheet, rtpRange, type SlotFairRound } from "@/components/slot/SlotSheets";
 import {
   CYCLE_MS,
+  OVERSHOOT_MS,
   OPTION_NAMES,
   REELS,
   STRIPS,
@@ -58,6 +61,7 @@ import {
   scattersOnReel,
   spinSummary,
   stopSchedule,
+  waitingReels,
   totalBet,
   winCycle,
   winSoundKey,
@@ -179,6 +183,7 @@ export default function SlotScreen() {
   const [banner, setBanner] = useState<Banner>(IDLE_BANNER);
   const [highlight, setHighlight] = useState<Set<string> | null>(null);
   const [winMode, setWinMode] = useState<WinMode>("none");
+  const [wait, setWait] = useState<{ grid: Grid; reels: number } | null>(null); // scatters down, one still to come
   const [antOn, setAntOn] = useState<boolean[]>(() => Array(REELS).fill(false));
   const [bigWin, setBigWin] = useState<{ target: number; wager: number } | null>(null);
   const [offer, setOffer] = useState<{ sessionId: string; scatters: number; options: FeatureOption[]; base: SlotSpinResult } | null>(null);
@@ -310,6 +315,7 @@ export default function SlotScreen() {
     setHighlight(null);
     setWinMode("none");
     setAntOn(Array(REELS).fill(false));
+    setWait(null);
   }, [clearTimers, count]);
 
   const announce = useCallback((g: Grid, spin: SlotSpin, ret: number, w: number) => {
@@ -322,7 +328,9 @@ export default function SlotScreen() {
       const elapsed = Date.now() - startedAt;
       // RESTRICTED_PLAY: no anticipation teaser (no slow-down, glow or roll).
       const ant = reduceMotion || RESTRICTED_PLAY ? null : spin.anticipation?.fromReel ?? anticipationFromReel(spin.grid);
-      const sched = stopSchedule({ turbo: fast, reduceMotion, anticipationFrom: ant, elapsed });
+      const waiting = waitingReels(spin.grid, ant);
+      const lastWait = waiting.lastIndexOf(true);
+      const sched = stopSchedule({ turbo: fast, reduceMotion, waiting, elapsed });
       let scatters = 0;
       sched.forEach((t, i) => {
         const ms = t - elapsed;
@@ -339,25 +347,27 @@ export default function SlotScreen() {
           if (sc > 0) {
             const before = scatters;
             scatters += sc;
-            if (scatters <= 2) void playSound("slot_scatter_chime");
+            if (scatters <= 2) void playSound("slot_scatter_chime", chimeRate(scatters));
             else if (before < 3) void playSound("slot_gong"); // stinger only on a real 3rd scatter
           }
-          if (ant !== null && i === ant - 1) {
-            setAntOn(Array.from({ length: REELS }, (_, r) => r >= ant));
-            void playLoop("slot_anticipation", 0.7); // rolls until the last reel lands
-          } else if (ant !== null && i >= ant) {
-            setAntOn((a) => a.map((on, r) => (r === i ? false : on)));
+          if (waiting[i + 1]) {
+            setAntOn(waiting.map((_, r) => r === i + 1));
+            // One roll for as long as a reel waits, higher with every one of them.
+            void playLoop("slot_anticipation", 0.7, 1 + 0.12 * (i + 1 - ant!));
+            later(OVERSHOOT_MS, () => setWait({ grid: spin.grid, reels: i + 1 }));
+          } else if (i === lastWait) {
+            setAntOn(Array(REELS).fill(false));
+            setWait(null);
+            void stopLoop("slot_anticipation");
           }
-          if (last) {
-            void stopLoop("slot_spin_loop");
-            if (ant !== null) void stopLoop("slot_anticipation");
-          }
+          if (last) void stopLoop("slot_spin_loop");
         });
       });
       later(sched[REELS - 1]! - elapsed + 140, () => {
         stopsRef.current = [...spin.stops];
         setGrid(spin.grid);
         setAntOn(Array(REELS).fill(false));
+        setWait(null);
         onDone();
       });
     },
@@ -508,7 +518,7 @@ export default function SlotScreen() {
           setHighlight(scat);
           setWinMode("celebrate");
           haptic("heavy");
-          later(500, () => {
+          later(reduceMotion ? 500 : CYCLE_MS, () => {
             // Gong stinger already fired at the 3rd-scatter impact. No duckLoops here: no
             // loop is running and the duck was never released (FG music stayed at 0.4x).
             void playSound("slot_fg_intro");
@@ -701,6 +711,7 @@ export default function SlotScreen() {
     setHighlight(null);
     setWinMode("none");
     setAntOn(Array(REELS).fill(false));
+    setWait(null);
     const total = run.spins.reduce((a, s) => a + s.wins.reduce((b, x) => b + x.payout, 0) + s.scatter.payout, 0);
     setRun({ ...run, index: run.spins.length, current: run.spins.length, total: run.spins.length, win: total });
     count.set(total);
@@ -814,6 +825,7 @@ export default function SlotScreen() {
                         {antOn.map((on, i) => (
                           <AnticipationGlow key={i} left={geo.reelX(i)} cell={geo.cell} height={geo.innerH} on={on} reduceMotion={reduceMotion} />
                         ))}
+                        {wait ? <ScatterWait cell={geo.cell} cellH={geo.cellH} gap={geo.D} grid={wait.grid} reels={wait.reels} /> : null}
                         <WinLayer
                           cell={geo.cell}
                           cellH={geo.cellH}

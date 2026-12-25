@@ -116,12 +116,12 @@ export interface CardState {
 }
 
 /** Announces a feature and sums it up. The game goes on by itself after a while. */
-export function FeatureCard({ card, onNext, still }: { card: CardState; onNext: () => void; still: boolean }) {
+export function FeatureCard({ card, colors, onNext, still }: { card: CardState; colors: [string, string]; onNext: () => void; still: boolean }) {
   const shown = useCountUp(card.amount ?? null, still ? 0 : 1600, true);
   return (
-    <Animated.View entering={still ? undefined : FadeIn.duration(220)} exiting={still ? undefined : FadeOut.duration(220)} style={styles.veil} testID="studio-card">
+    <Animated.View entering={still ? undefined : FadeIn.duration(220)} exiting={still ? undefined : FadeOut.duration(220)} style={styles.veil} pointerEvents="box-none" testID="studio-card">
       <Animated.View entering={still ? undefined : ZoomIn.springify().damping(13)} style={styles.card} accessibilityRole="alert">
-        <LinearGradient colors={["#123A52", "#071826"]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={colors} style={StyleSheet.absoluteFill} />
         <AppText style={styles.cardTitle} align="center" numberOfLines={2} adjustsFontSizeToFit>
           {card.title}
         </AppText>

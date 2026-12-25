@@ -34,13 +34,19 @@ export const SlotSymbol = memo(function SlotSymbol({ slot, symbol, size }: { slo
   );
 });
 
+/** A symbol flying past: its picture smeared by the speed, where the game has one. */
+export const PassingSymbol = memo(function PassingSymbol({ slot, symbol, size }: { slot: Slot; symbol: string; size: number }) {
+  const asset = `blur_sym_${symbol.toLowerCase()}`;
+  return slot.art[asset] ? <Art slot={slot} asset={asset} width={size} height={size} /> : <View style={styles.passing}><SlotSymbol slot={slot} symbol={symbol} size={size} /></View>;
+});
+
 /** A symbol playing its strip of frames, where the game has one. */
-export const MovingSymbol = memo(function MovingSymbol({ slot, symbol, size, still }: { slot: Slot & Pick<SlotSummary, "anim">; symbol: string; size: number; still: boolean }) {
+export const MovingSymbol = memo(function MovingSymbol({ slot, symbol, size, still, ms, run }: { slot: Slot & Pick<SlotSummary, "anim">; symbol: string; size: number; still: boolean; ms?: number; run?: number }) {
   const asset = `anim_sym_${symbol.toLowerCase()}`;
   const strip = slot.anim[asset];
   if (!strip || still) return <SlotSymbol slot={slot} symbol={symbol} size={size} />;
   return (
-    <FrameStrip frames={strip.frames} ms={strip.ms} width={size} height={size}>
+    <FrameStrip frames={strip.frames} ms={ms ?? strip.ms} run={run} width={size} height={size}>
       <Art slot={slot} asset={asset} width={size * strip.frames} height={size} />
     </FrameStrip>
   );
@@ -61,6 +67,7 @@ export const PrizeToken = memo(function PrizeToken({ slot, symbol, win, jackpot,
 });
 
 const styles = StyleSheet.create({
+  passing: { opacity: 0.78 },
   plain: { backgroundColor: palette.surfaceHi, borderWidth: 1, borderColor: palette.hairlineStrong, alignItems: "center", justifyContent: "center", padding: 4 },
   plainText: { fontFamily: fonts.bold, color: palette.text, textAlign: "center" },
   coin: { flex: 1, backgroundColor: palette.gold, borderWidth: 2, borderColor: palette.goldDeep },

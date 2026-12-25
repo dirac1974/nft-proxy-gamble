@@ -16,6 +16,7 @@ import {
   reelWindow,
   spinSummary,
   stopSchedule,
+  waitingReels,
   totalBet,
   winCycle,
   winSoundKey,
@@ -108,24 +109,29 @@ describe("reel landing math", () => {
 
 describe("stop schedule", () => {
   it("normal 600+200i, turbo 250+80i", () => {
-    expect(stopSchedule({ turbo: false, reduceMotion: false, anticipationFrom: null })).toEqual([600, 800, 1000, 1200, 1400]);
-    expect(stopSchedule({ turbo: true, reduceMotion: false, anticipationFrom: null })).toEqual([250, 330, 410, 490, 570]);
+    expect(stopSchedule({ turbo: false, reduceMotion: false })).toEqual([600, 800, 1000, 1200, 1400]);
+    expect(stopSchedule({ turbo: true, reduceMotion: false })).toEqual([250, 330, 410, 490, 570]);
   });
 
-  it("anticipation adds 600ms TOTAL only from the anticipated reel on", () => {
-    const s = stopSchedule({ turbo: false, reduceMotion: false, anticipationFrom: 3 });
-    expect(s).toEqual([600, 800, 1000, 1200 + ANTICIPATION_MS, 1400 + ANTICIPATION_MS]);
-    expect(s[4]! - 1400).toBe(600);
+  it("each waiting reel takes its own extra time, one after another", () => {
+    const s = stopSchedule({ turbo: false, reduceMotion: false, waiting: [false, false, false, true, true] });
+    expect(s).toEqual([600, 800, 1000, 1200 + ANTICIPATION_MS, 1400 + 2 * ANTICIPATION_MS]);
+  });
+
+  it("nothing waits any more once the third scatter is there", () => {
+    const g = normalizeGrid([["SCAT", "A", "K"], ["SCAT", "Q", "J"], ["A", "SCAT", "Q"], ["A", "K", "Q"], ["SCAT", "K", "Q"]]);
+    expect(waitingReels(g, anticipationFromReel(g))).toEqual([false, false, true, false, false]);
+    expect(waitingReels(g, null)).not.toContain(true);
   });
 
   it("late response keeps the stagger after the response", () => {
-    const s = stopSchedule({ turbo: false, reduceMotion: false, anticipationFrom: null, elapsed: 900 });
+    const s = stopSchedule({ turbo: false, reduceMotion: false, elapsed: 900 });
     expect(s[0]).toBe(1150);
     expect(s[1]! - s[0]!).toBe(200);
   });
 
   it("reduceMotion cuts all reels together", () => {
-    const s = stopSchedule({ turbo: false, reduceMotion: true, anticipationFrom: 2 });
+    const s = stopSchedule({ turbo: false, reduceMotion: true, waiting: [false, false, true, true, true] });
     expect(new Set(s).size).toBe(1);
   });
 

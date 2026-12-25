@@ -4,7 +4,7 @@ import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, wi
 import { useCovered, useInSight } from "./moving";
 
 /** What moves in the air in front of a picture. */
-export type Motes = "embers" | "bubbles" | "stars" | "dust";
+export type Motes = "embers" | "bubbles" | "stars" | "dust" | "fireflies";
 
 interface LivingPictureProps {
   width: number;
@@ -55,11 +55,13 @@ const LOOK = {
   embers: { size: 3, ms: 5200, color: "#FFC15A", halo: "rgba(255,138,42,0.3)" },
   bubbles: { size: 8, ms: 7000, color: "rgba(220,250,255,0.16)", halo: null },
   stars: { size: 2.4, ms: 2600, color: "#FFF6D8", halo: "rgba(191,212,255,0.28)" },
+  fireflies: { size: 3.4, ms: 6000, color: "#F2FFA8", halo: "rgba(196,255,92,0.3)" },
   dust: { size: 2.6, ms: 6500, color: "#FFE2A6", halo: null },
 } as const;
 
 function Mote({ i, t, kind, width, height }: { i: number; t: SharedValue<number>; kind: Motes; width: number; height: number }) {
   const look = LOOK[kind];
+  const floats = kind === "dust" || kind === "fireflies"; // the others rise, or stay
   const size = look.size * (0.7 + ((i * 7) % 5) / 6);
   // Spread by fixed fractions: random ones would jump on every render.
   const x = ((i * 61 + 13) % 100) / 100;
@@ -69,12 +71,12 @@ function Mote({ i, t, kind, width, height }: { i: number; t: SharedValue<number>
   const style = useAnimatedStyle(() => {
     const p = (t.value * pace + start) % 1;
     if (kind === "stars") return { opacity: Math.sin(p * Math.PI) * 0.95, transform: [{ scale: 0.6 + Math.sin(p * Math.PI) * 0.7 }] };
-    const fade = Math.min(1, p * 5, (1 - p) * 2.5) * (kind === "dust" ? 0.5 : 0.85);
+    const fade = Math.min(1, p * 5, (1 - p) * 2.5) * (kind === "dust" ? 0.5 : kind === "fireflies" ? 0.55 + Math.sin(p * 22 + i) * 0.45 : 0.85);
     return {
       opacity: fade,
       transform: [
-        { translateY: kind === "dust" ? -p * height * 0.18 : -p * height * 0.95 },
-        { translateX: (kind === "dust" ? p * width * 0.2 : 0) + Math.sin(p * 9 + i) * 7 },
+        { translateY: floats ? -p * height * 0.18 : -p * height * 0.95 },
+        { translateX: (floats ? p * width * 0.2 : 0) + Math.sin(p * 9 + i) * 7 },
       ],
     };
   });

@@ -9,7 +9,7 @@ import { SlotSymbol, symbolName } from "@/components/studioslot/SlotArt";
 import { FRAME, SlotBoard, type Board } from "@/components/studioslot/SlotBoard";
 import { FeatureBar, FeatureCard, PrizeRow, topPrizes, type CardState, type FeatureState } from "@/components/studioslot/Stage";
 import { WAVE } from "@/components/studioslot/TideLayer";
-import { FEEL, bigWinTitle, countMs, planSpin, spinSound, type SpinPlan } from "@/components/studioslot/timing";
+import { FEEL, bigWinTitle, chimeRate, countMs, planSpin, showMs, spinSound, type SpinPlan } from "@/components/studioslot/timing";
 import { useCountUp } from "@/components/studioslot/useCountUp";
 import { FairRoundSheet, NetLine, PayRow } from "@/components/table/TableParts";
 import { useOneShotTable } from "@/components/table/useOneShotTable";
@@ -21,7 +21,7 @@ import type { FeatureKind, SlotRound, SlotSpin, TideItem } from "@/services/slot
 import { artUrl, getSlot, slotApiFor, verifySlot, type SlotBet, type SlotDetail, type SlotResult, type SlotSession } from "@/services/slotGames";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
-import { palette, radius, spacing } from "@/theme";
+import { palette, spacing } from "@/theme";
 
 /** One screen for every slot that is a folder on the server. */
 export default function StudioSlotScreen() {
@@ -48,7 +48,7 @@ interface Banner {
 }
 const IDLE: Banner = { message: "Good luck", sub: null, tone: "idle" };
 const SCENES: Record<FeatureKind, string> = { free: "free_games", hold: "hold_and_spin", tide: "rising_tide" };
-const REST: SpinPlan = { stops: [], tense: [], end: 0 };
+const REST: SpinPlan = { stops: [], tense: [], hits: [], chasing: [], end: 0 };
 
 function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) {
   const { game } = slot;
@@ -119,8 +119,8 @@ function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) 
     void stopAllLoops();
     wake.current?.();
   }, []);
-  const sound = useCallback((key: SfxKey) => {
-    if (!skipping.current) void playSound(key);
+  const sound = useCallback((key: SfxKey, rate?: number) => {
+    if (!skipping.current) void playSound(key, rate);
   }, []);
   const count = useCallback((to: number, ms: number) => setWin({ to, ms: skipping.current || still ? 0 : ms }), [still]);
   const showCard = useCallback(
@@ -134,47 +134,67 @@ function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) 
     [pause, still],
   );
 
+  /** The symbols that have just started a feature. */
+  const celebrate = useCallback(
+    async (symbol: string) => {
+      setBoard((b) => ({ ...b, wins: [], lit: symbol }));
+      haptic("heavy");
+      sound("slot_gong");
+      await pause(still ? 300 : showMs(slot.anim, [symbol]));
+      setBoard((b) => ({ ...b, lit: null }));
+    },
+    [pause, slot, sound, still],
+  );
+
   const showSpin = useCallback(
-    async (spin: SlotSpin, stake: number, free: boolean) => {
+    async (spin: SlotSpin, stake: number, free: boolean, starts: string | null = null) => {
       const plan = planSpin(game, spin.grid, { free, still });
       const mine = round.current;
-      const at = (ms: number, key: SfxKey) => later(ms, () => round.current === mine && sound(key));
+      const at = (ms: number, act: () => void) => later(ms, () => round.current === mine && !skipping.current && act());
       setArming(false);
       setBoard((b) => ({ id: b.id + 1, grid: spin.grid, plan, wins: [], held: null, tide: null, lit: null, snap: skipping.current }));
       if (!skipping.current && !still) {
-        const starters = free ? [] : game.features.map((k) => game[k]?.symbol);
+        let row = 0;
         plan.stops.forEach((ms, reel) => {
-          at(ms, `slot_stop_${Math.min(5, reel + 1)}` as SfxKey);
-          if (spin.grid.some((row) => starters.includes(row[reel]))) at(ms + 60, "slot_scatter_chime");
-          if (plan.tense[reel]) at(plan.stops[reel - 1]! + 80, "slot_anticipation");
+          const n = plan.hits[reel]!;
+          at(ms, () => {
+            sound(`slot_stop_${Math.min(5, reel + 1)}` as SfxKey);
+            haptic(n ? "medium" : "light");
+          });
+          if (n) at(ms + 60, () => sound("slot_scatter_chime", chimeRate(n)));
+          // One roll under all tense reels, higher with every one of them.
+          if (plan.tense[reel]) {
+            const rate = 1 + 0.12 * row++;
+            at(plan.stops[reel - 1]! + 80, () => void playLoop("slot_anticipation", 0.7, rate));
+          }
         });
+        if (plan.chasing.length) at(plan.stops[plan.tense.lastIndexOf(true)]!, () => void stopLoop("slot_anticipation"));
       }
       await pause(plan.end);
       if (skipping.current) setBoard((b) => ({ ...b, snap: true }));
       if (!free) void stopLoop("slot_spin_loop");
+      if (starts) await celebrate(starts); // what everybody waited for comes before any line
       if (spin.wins.length) {
         setBoard((b) => ({ ...b, wins: spin.wins }));
         sound(spinSound(spin, stake));
       }
     },
-    [game, later, pause, sound, still],
+    [celebrate, game, later, pause, sound, still],
   );
 
   const present = useCallback(
     async (r: SlotRound) => {
       let shown = r.base.win;
-      await showSpin(r.base, r.bet, false);
+      const first = game.features.find((k) => r[k]);
+      await showSpin(r.base, r.bet, false, first ? game[first]!.symbol : null);
       count(shown, countMs(shown, r.bet));
       const best = [...r.base.wins].sort((a, b) => b.win - a.win)[0];
       if (best) setBanner({ message: `${best.count} × ${symbolName(slot, best.symbol)}`, sub: r.base.wins.length > 1 ? `${r.base.wins.length} winning lines` : `Line ${best.line.replace(/\D/g, "")}`, tone: r.base.win > r.bet ? "win" : "neutral" });
-      if (r.free || r.hold || r.tide) await pause(best ? 1300 : 350);
+      if (r.free || r.hold || r.tide) await pause(best ? 1500 : 200);
 
       const announce = async (kind: FeatureKind, symbol: string, c: CardState) => {
-        setBoard((b) => ({ ...b, wins: [], lit: symbol }));
-        haptic("heavy");
-        sound("slot_gong");
-        await pause(still ? 300 : 1100);
-        setBoard((b) => ({ ...b, lit: null }));
+        if (kind === first) setBoard((b) => ({ ...b, wins: [] }));
+        else await celebrate(symbol);
         setFeature(kind);
         setBanner({ message: c.title, sub: null, tone: "feature" });
         await showCard(c, 5000);
@@ -196,7 +216,7 @@ function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) 
             await showSpin(spin, r.bet, true);
             shown += spin.win;
             count(shown, 500);
-            await pause(spin.win ? 1000 : 260);
+            await pause(spin.win ? 1400 : 260);
           }
           void stopLoop("slot_fg_loop", 300);
           await sumUp(paid ? "Free games paid" : "Free games over", paid, paid ? null : "No win this time");
@@ -282,7 +302,7 @@ function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) 
         if (classifyWin(r.total - r.bet, r.bet) === "big") await pause(countMs(r.total, r.bet));
       }
     },
-    [count, game, pause, showCard, showSpin, slot, sound, still],
+    [celebrate, count, game, pause, showCard, showSpin, slot, sound, still],
   );
 
   const start = useCallback(async () => {
@@ -359,14 +379,29 @@ function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) 
   const barHeight = tight ? 28 : 46;
   const above = (tight ? 28 : 36) * prizeRows + (prizeRows === 2 ? 4 : 0) + barHeight + 6 * (prizeRows ? 2 : 1);
   const cell = Math.floor(Math.min((Math.min(size.width, 1060) - 2 * FRAME - 6) / game.reels.length, (size.height - above - 2 * FRAME - 10) / game.rows));
-  const shape = size.width > size.height ? "16x9" : "9x16";
+  const shape = width > height ? "16x9" : "9x16";
   const scene = [...(feature ? [`background_${SCENES[feature]}_${shape}`] : []), `background_${shape}`].find((a) => slot.art[a]);
   const frame = slot.palette.accent ?? palette.gold;
 
+  // A wide window has room for the result and the fairness check beside the buttons, which leaves the reels more height.
+  const oneRow = isDesktop && !sideways;
+  const result = (
+    <View style={styles.result} accessibilityLiveRegion="polite">
+      {last ? <NetLine {...last} testID="studio-net" /> : null}
+    </View>
+  );
+  const fairness = <FairnessBadge state={table.fairState} onPress={() => setSheet("fair")} testID="studio-fairness" />;
+
   return (
-    <Screen edges={["top", "bottom"]} maxWidth={1240} contentStyle={sideways ? { ...styles.content, ...styles.sideways } : styles.content} header={header}>
+    <Screen
+      edges={["top", "bottom"]}
+      maxWidth={1240}
+      contentStyle={sideways ? { ...styles.content, ...styles.sideways } : styles.content}
+      header={header}
+      backdrop={scene ? <Scenery slot={slot} asset={scene} width={width} height={height} still={still} /> : undefined}
+      overlay={card ? <FeatureCard card={card} colors={[slot.palette.surface ?? "#123A52", slot.palette.background ?? "#071826"]} onNext={next} still={still} /> : null}
+    >
       <View style={styles.stage} onLayout={(e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="studio-root">
-        {scene && size.width > 0 ? <Scenery slot={slot} asset={scene} width={size.width} height={size.height} still={still} /> : null}
         {cell > 0 ? (
           <>
             {prizeRows ? <PrizeRow prizes={prizes} bet={bet} rows={prizeRows} small={tight} hit={hit} still={still} /> : null}
@@ -374,22 +409,19 @@ function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) 
             <SlotBoard slot={slot} game={game} board={board} cell={cell} still={still} arming={arming} frame={frame} background={`${slot.palette.background ?? "#0A1020"}D0`} />
           </>
         ) : null}
-        {card ? <FeatureCard card={card} onNext={next} still={still} /> : null}
       </View>
 
       <View style={sideways ? styles.side : styles.below}>
         <WinBanner bet={bet} win={winShown} message={banner.message} sub={banner.sub} tone={banner.tone} />
-        <View style={styles.result} accessibilityLiveRegion="polite">
-          {last ? <NetLine {...last} testID="studio-net" /> : null}
-        </View>
-        <View style={[styles.controls, isDesktop && styles.controlsWide]}>
+        {oneRow ? null : result}
+        <View style={[styles.controls, oneRow && styles.controlsWide]}>
+          {oneRow ? <View style={styles.wing}>{fairness}</View> : null}
           <RoundToggle icon="play-skip-forward" label="Skip" active={false} disabled={!busy || arming} onPress={skip} testID="studio-skip" />
           <BetStepper levels={bets} level={bet} onChange={setBet} amount={(b) => b} disabled={busy} />
           <SpinButton size={sideways ? 76 : 92} label="Spin" disabled={busy || table.sessionState === "loading"} onPress={() => void start()} accessibilityLabel={`Spin for ${bet} coins`} />
+          {oneRow ? <View style={styles.wing}>{result}</View> : null}
         </View>
-        <View style={styles.foot}>
-          <FairnessBadge state={table.fairState} onPress={() => setSheet("fair")} testID="studio-fairness" />
-        </View>
+        {oneRow ? null : <View style={styles.foot}>{fairness}</View>}
       </View>
       <Toast message={table.toast?.message ?? null} tone={table.toast?.tone} onHide={table.hideToast} />
       {table.rgNotice}
@@ -483,10 +515,11 @@ const styles = StyleSheet.create({
   sideways: { flexDirection: "row", gap: spacing.md },
   side: { width: 330, justifyContent: "center", gap: spacing.sm },
   below: { gap: spacing.sm },
-  stage: { flex: 1, minHeight: 180, alignItems: "center", justifyContent: "center", gap: 6, borderRadius: radius.lg, overflow: "hidden" },
+  stage: { flex: 1, minHeight: 180, alignItems: "center", justifyContent: "center", gap: 6 },
   result: { minHeight: 48, alignItems: "center", justifyContent: "center" },
   controls: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   controlsWide: { justifyContent: "center", gap: spacing.xl },
+  wing: { flex: 1, alignItems: "center" },
   foot: { alignItems: "center" },
   rules: { maxHeight: 520 },
   pay: { flexDirection: "row", alignItems: "center", gap: spacing.sm },

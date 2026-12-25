@@ -46,12 +46,12 @@ export const SymbolArt = memo(function SymbolArt({ symbol, size }: { symbol: Slo
 });
 
 /** A winning symbol. The letters have no movement of their own. */
-export const MovingSymbolArt = memo(function MovingSymbolArt({ symbol, size, still }: { symbol: SlotSymbolId; size: number; still: boolean }) {
+export const MovingSymbolArt = memo(function MovingSymbolArt({ symbol, size, still, ms, run }: { symbol: SlotSymbolId; size: number; still: boolean; ms?: number; run?: number }) {
   const strip = MOVING[symbol];
   if (!strip || still) return <SymbolArt symbol={symbol} size={size} />;
   const box = Math.round(size * (strip.zoom ?? 1));
   return (
-    <FrameStrip frames={FRAMES} ms={strip.ms} width={box} height={box}>
+    <FrameStrip frames={FRAMES} ms={ms ?? strip.ms} run={run} width={box} height={box}>
       <Picture id={strip.picture} width={box * FRAMES} height={box} />
     </FrameStrip>
   );

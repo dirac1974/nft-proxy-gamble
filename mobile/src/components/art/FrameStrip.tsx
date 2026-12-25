@@ -11,17 +11,19 @@ interface FrameStripProps {
   height: number;
   /** Where to start, 0 to 1, so that neighbours do not move in step. */
   from?: number;
+  /** A new value starts it again from the first frame. */
+  run?: number;
   children: React.ReactNode;
 }
 
 /** Plays a picture strip by sliding it one frame at a time behind a window. */
-export function FrameStrip({ frames, ms, width, height, from = 0, children }: FrameStripProps) {
+export function FrameStrip({ frames, ms, width, height, from = 0, run, children }: FrameStripProps) {
   const t = useSharedValue(from * frames);
   useEffect(() => {
     const first = from * frames;
     t.value = first;
     t.value = withRepeat(withTiming(first + frames, { duration: ms, easing: Easing.linear }), -1);
-  }, [t, frames, ms, from]);
+  }, [t, frames, ms, from, run]);
   const step = useAnimatedStyle(() => ({ transform: [{ translateX: -(Math.floor(t.value) % frames) * width }] }));
   return (
     <View style={{ width, height, overflow: "hidden" }}>

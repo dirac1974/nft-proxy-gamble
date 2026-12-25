@@ -226,6 +226,8 @@ describe("game folders", () => {
     expect([...s.art.keys()]).toEqual(["anim_sym_a", "ok", "sym_turtle", "sym_shell", "sym_a"]);
     expect(s.anim).toEqual({ anim_sym_a: { frames: 8, ms: 900 } });
     expect(s.ambient).toBeNull();
+    write("a", { "art_set.json": { ambient: "fireflies" } });
+    expect(loadSlotFolder(path.join(dir, "a")).ambient).toBe("fireflies");
     expect(s.names).toEqual({ TURTLE: "sea_turtle" });
     expect(s.palette).toEqual({ accent: "#ffcf3f" });
   });

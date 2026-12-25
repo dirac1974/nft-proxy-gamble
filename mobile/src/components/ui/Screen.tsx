@@ -11,6 +11,10 @@ interface ScreenProps {
   children: React.ReactNode;
   /** What lies behind the screen: plain, a green or teal card table, or the night sky. */
   variant?: "default" | keyof typeof BACKDROP;
+  /** A picture of the game's own behind the whole screen, instead of a variant. Give it the window's size. */
+  backdrop?: React.ReactNode;
+  /** Drawn over everything, header included. */
+  overlay?: React.ReactNode;
   scroll?: boolean;
   edges?: Edge[];
   contentStyle?: ViewStyle;
@@ -24,6 +28,8 @@ interface ScreenProps {
 export function Screen({
   children,
   variant = "default",
+  backdrop,
+  overlay,
   scroll = false,
   edges = ["top"],
   contentStyle,
@@ -35,12 +41,12 @@ export function Screen({
   const { width, height } = useWindowDimensions();
   return (
     <View style={styles.root} testID={testID}>
-      {variant === "default" ? (
+      {variant === "default" && !backdrop ? (
         <LinearGradient colors={gradients.screen} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
       ) : (
         <>
           <View style={styles.behind} pointerEvents="none">
-            <Picture id={`${BACKDROP[variant]}_${width > height ? "wide" : "tall"}`} width={width} height={height} cover />
+            {backdrop ?? <Picture id={`${BACKDROP[variant as keyof typeof BACKDROP]}_${width > height ? "wide" : "tall"}`} width={width} height={height} cover />}
           </View>
           <LinearGradient colors={["rgba(0,0,0,0.5)", "rgba(0,0,0,0)"]} style={styles.vignetteTop} pointerEvents="none" />
           <LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.5)"]} style={styles.vignetteBottom} pointerEvents="none" />
@@ -61,6 +67,7 @@ export function Screen({
         )}
         {footer}
       </SafeAreaView>
+      {overlay}
     </View>
   );
 }
