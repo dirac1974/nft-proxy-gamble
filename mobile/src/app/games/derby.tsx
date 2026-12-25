@@ -8,7 +8,7 @@ import { RACE_MS, racePlan } from "@/components/derby/race";
 import { useLayout } from "@/components/layout/useLayout";
 import { IconAction } from "@/components/table/IconAction";
 import { FairRoundSheet, NetLine, PayRow, TitleLine, feltCaption } from "@/components/table/TableParts";
-import { useOneShotTable } from "@/components/table/useOneShotTable";
+import { useOneShotTable, usePlayWhenReady } from "@/components/table/useOneShotTable";
 import { WinOverlay } from "@/components/WinOverlay";
 import { formatCoins } from "@/config/brand";
 import { derbyApi, type OneShotResult } from "@/services/api";
@@ -124,9 +124,11 @@ export default function DerbyScreen() {
     void playVoice("vo_place_bets");
   }, []);
 
+  const starting = useRef<() => unknown>(() => {});
+  const playWhenReady = usePlayWhenReady(table.sessionState, !!session && !!nextCard, () => starting.current());
   const start = useCallback(async () => {
     if (phase !== "betting" || !total) return;
-    if (!session || !nextCard) return void table.startSession();
+    if (!session || !nextCard) { playWhenReady(); return void table.startSession(); }
     const startedAt = Date.now();
     const bets = Object.values(slip);
     cardRef.current = nextCard;
@@ -170,7 +172,8 @@ export default function DerbyScreen() {
     // The board lights up once the third horse is home.
     later(lead + RACE_MS * racePlan(r.finish, salt)[r.finish[2]! - 1]!.home, () => haptic("medium"));
     later(lead + RACE_MS, finish);
-  }, [phase, total, session, nextCard, slip, table, reduceMotion, later]);
+  }, [phase, total, session, nextCard, slip, table, reduceMotion, later, playWhenReady]);
+  starting.current = start;
 
   if (!table.isAuthenticated) {
     return (

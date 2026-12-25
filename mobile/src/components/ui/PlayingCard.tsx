@@ -75,7 +75,48 @@ function Corner({ rank, suit, ink, width, flip }: { rank: string; suit: SuitName
   );
 }
 
+const STAR = "M0,-15 L3.8,-5 L14.3,-4.6 L6.1,2 L8.9,12.1 L0,6.3 L-8.9,12.1 L-6.1,2 L-14.3,-4.6 L-3.8,-5 Z";
+/** Joker: a cap and bells over a star, one red and one black. */
+function JokerFront({ cardIndex, width }: { cardIndex: number; width: number }) {
+  const ink = cardIndex === 52 ? palette.ruby : palette.ink;
+  const word = (
+    <View style={[styles.corner, { top: width * 0.06, left: width * 0.05, width: width * 0.17 }]}>
+      {[..."JOKER"].map((c, i) => (
+        <AppText key={i} style={[styles.cornerRank, { color: ink, fontSize: width * 0.15, lineHeight: width * 0.165 }]}>{c}</AppText>
+      ))}
+    </View>
+  );
+  const small = width < 52;
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Svg width={width} height={width * CARD_RATIO} viewBox="0 0 100 140" style={StyleSheet.absoluteFill}>
+        <G transform={small ? "translate(50 74) scale(1.35)" : "translate(56 72)"}>
+          <Path d="M-24,14 C-34,-4 -30,-26 -14,-28 C-6,-27 -2,-20 0,-10 C2,-20 6,-27 14,-28 C30,-26 34,-4 24,14 Z" fill={ink} />
+          <Path d="M0,14 C-10,0 -8,-26 0,-38 C8,-26 10,0 0,14 Z" fill={palette.gold} />
+          <Path d="M-25,14 L25,14 L22,24 L-22,24 Z" fill={palette.goldDeep} />
+          {[[-14, -31], [0, -41], [14, -31]].map(([x, y]) => <Path key={x} d={`M${x! - 4},${y} a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0`} fill={palette.goldLight} stroke={palette.goldDeep} strokeWidth={1} />)}
+          <G transform="translate(0 44) scale(0.8)"><Path d={STAR} fill={palette.gold} stroke={palette.goldDeep} strokeWidth={1.2} /></G>
+        </G>
+      </Svg>
+      {small ? null : word}
+    </View>
+  );
+}
+
 function CardFront({ cardIndex, width }: { cardIndex: number; width: number }) {
+  return cardIndex >= 52 ? <JokerFront cardIndex={cardIndex} width={width} /> : <SuitFront cardIndex={cardIndex} width={width} />;
+}
+
+/** A card that never moves or answers to a tap: cheap enough to show dozens. Null shows the back. */
+export const CardFace = React.memo(function CardFace({ card, width, lit = false, dim = false }: { card: number | null; width: number; lit?: boolean; dim?: boolean }) {
+  return (
+    <View style={[styles.card, { width, height: width * CARD_RATIO, borderRadius: width * 0.08 }, lit && styles.highlight, dim && { opacity: 0.45 }]}>
+      {card === null ? <CardBack width={width} /> : <CardFront cardIndex={card} width={width} />}
+    </View>
+  );
+});
+
+function SuitFront({ cardIndex, width }: { cardIndex: number; width: number }) {
   const card = decodeCard(cardIndex);
   const suit = card.suitName as SuitName;
   const ink = card.isRed ? palette.ruby : palette.ink;

@@ -1,38 +1,11 @@
-export type HandRank =
-  | "ROYAL_FLUSH"
-  | "STRAIGHT_FLUSH"
-  | "FOUR_OF_A_KIND"
-  | "FULL_HOUSE"
-  | "FLUSH"
-  | "STRAIGHT"
-  | "THREE_OF_A_KIND"
-  | "TWO_PAIR"
-  | "JACKS_OR_BETTER"
-  | "LOSE";
-
+/** A video poker hand as stored with its session. The cards follow from the seeds, so only the player's part is kept. */
 export interface HandRecord {
   handNumber: number;
-  deck: number[];        // first 10 cards: [0-4] dealt, [5-9] draw pool
-  holds: boolean[];      // set at draw time; 5 booleans
-  rank: HandRank | null; // null until draw
-  payout: number;        // coins; 0 until draw
-}
-
-export interface DealResult {
-  sessionId: string;
-  handNumber: number;
-  dealtCards: number[];   // cards[0..4]
-  serverSeedHash: string;
-  clientSeed: string;
-}
-
-export interface DrawResult {
-  drawnCards: number[];   // final 5-card hand
-  holds: boolean[];
-  rank: HandRank;
+  deck: number[]; // the five dealt cards
+  times: number[]; // multiplier per line
+  holds: boolean[]; // set at draw time
+  rank: string | null; // pay row of the first line, "LOSE" for none; null until draw
   payout: number;
-  newBalance: number;
-  serverSeed: string;     // revealed so player can verify
 }
 
 export interface JwtPayload {

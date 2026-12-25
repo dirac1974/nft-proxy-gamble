@@ -28,11 +28,23 @@ clean slate. `npm start -- --lan` also lets a phone on your network connect.
 1. Create a demo wallet (a throwaway key made on your device), or connect MetaMask or another browser wallet.
 2. Pass three **simulated** licence checks: age, region, identity. Unlicensed regions are refused.
 3. Make a **simulated** purchase. 100 coins = 1.00 DEMO credit, always at par.
-4. Play video poker (three variants), blackjack, baccarat, European roulette, keno, keno x4, a 243-ways slot, a
+4. Play [video poker](docs/VIDEO_POKER.md) (23 games, up to 100 hands, reels and multipliers), blackjack, baccarat, European roulette, keno, keno x4, a 243-ways slot, a
    six-horse mechanical derby, or any slot you add as a folder.
 5. Cash out. The operator mints an ERC-1155 voucher. Its on-chain metadata holds your coins, the games and rounds played,
    coins staked and won, and the hash of your full play record.
 6. Verify the record, transfer the voucher, or redeem it for DEMO credits, which are worthless.
+
+## Operator settings
+
+An operator chooses the pay table, and so the return, of each video poker game inside the app. Sign in, copy your address
+from **Profile**, and in `demo/` run:
+
+```bash
+npm run admin -- 0xYourAddress      # add "off" to take it away again
+```
+
+**Profile** then shows **Video poker pay tables**. Only published pay tables can be chosen, a change holds from the next deal,
+and every change is kept with who made it. The app itself has no way to make anyone an operator.
 
 ## MetaMask and other wallets
 
@@ -63,7 +75,7 @@ The **Demo apps** GitHub Action builds an Android APK and an iOS *simulator* app
 physical iPhone needs an Apple developer account and signing, which this repo does not include.
 
 The same Action then installs each app on an Android emulator and an iPhone simulator and plays the loop against the real
-stack (`demo/e2e/phone-loop.yaml`): sign up, licence checks, buy, blackjack, both slots, cash out, verify. Its screenshots are in
+stack (`demo/e2e/phone-loop.yaml`): sign up, licence checks, buy, blackjack, both slots, video poker, cash out, verify. Its screenshots are in
 the `android-play` and `ios-play` artifacts.
 
 To use a real Android phone, install the APK, run `npm start -- --lan`, and enter the address it prints in the app.

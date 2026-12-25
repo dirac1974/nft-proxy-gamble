@@ -25,7 +25,7 @@ const post = (u: TestUser, path: string, body: Record<string, unknown> = {}) =>
 const get = (u: TestUser, path: string) => request(app).get(path).set("Authorization", `Bearer ${u.token}`);
 
 const NEW_ROUND_STARTS: [string, Record<string, unknown>][] = [
-  ["/game/start-session", { betAmount: 1 }],
+  ["/game/start-session", { coins: 1 }],
   ["/roulette/start-session", {}],
   ["/keno/start-session", { mode: "single" }],
   ["/slots/start-session", {}],
@@ -164,7 +164,7 @@ describe("loss limit enforcement", () => {
     }
     expect(bj).not.toBeNull();
     // Video poker: dealt hand awaiting draw.
-    const vp = await post(u, "/game/start-session", { betAmount: 1 });
+    const vp = await post(u, "/game/start-session", { coins: 1 });
     expect((await post(u, "/game/deal", { sessionId: vp.body.sessionId })).status).toBe(200);
 
     await post(u, "/rg/limits", { dailyLossLimitCoins: 1 });

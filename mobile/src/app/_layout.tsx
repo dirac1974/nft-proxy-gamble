@@ -100,6 +100,7 @@ export default function RootLayout() {
                   <Stack.Screen name="games/studio/[id]" options={{ animation: "slide_from_right" }} />
                   <Stack.Screen name="voucher/[tokenId]" />
                   <Stack.Screen name="server" />
+                  <Stack.Screen name="admin" options={{ animation: "slide_from_right" }} />
                 </Stack>
                 <GlobalSheets />
                 <FirstRunFlow />

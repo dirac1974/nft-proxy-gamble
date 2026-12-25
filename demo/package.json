@@ -9,6 +9,8 @@
     "start": "node start.mjs",
     "db": "node db.mjs",
     "slots": "node ../backend/node_modules/tsx/dist/cli.mjs ../backend/scripts/slots.ts",
+    "poker": "node ../backend/node_modules/tsx/dist/cli.mjs ../backend/scripts/poker.ts",
+    "admin": "node admin.mjs",
     "test:api": "node e2e/api-loop.mjs",
     "test:browser": "node e2e/browser-loop.mjs",
     "test:wallet": "node e2e/wallet-loop.mjs",

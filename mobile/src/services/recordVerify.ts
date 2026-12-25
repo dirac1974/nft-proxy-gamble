@@ -58,7 +58,7 @@ export interface RecordCheck {
 
 /** Names as the voucher contract writes them (contracts/src/VoucherRenderer.sol gameNames), in its order. */
 const GAME_NAMES: [RegExp, string][] = [
-  [/^(jacks-or-better|bonus-poker|deuces-wild)/, "Video poker"],
+  [/^vp:/, "Video poker"],
   [/^blackjack/, "Blackjack"],
   [/^roulette/, "Roulette"],
   [/^keno/, "Keno"],

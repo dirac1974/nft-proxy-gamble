@@ -11,8 +11,8 @@ const record = {
   totals: { rounds: 3, staked: 70, won: 40, net: -30 },
   games: [
     { gameType: "derby-6horse-1-0", rounds: 1, staked: 50, won: 40 },
-    { gameType: "bonus-poker-8-5", rounds: 1, staked: 10, won: 0 },
-    { gameType: "jacks-or-better-9-6", rounds: 1, staked: 10, won: 0 },
+    { gameType: "vp:bonus-poker:8-5:hands1:c5:v1", rounds: 1, staked: 10, won: 0 },
+    { gameType: "vp:jacks-or-better:9-6:carry3:c5:v1", rounds: 1, staked: 10, won: 0 },
   ],
 };
 // As the contract writes them.

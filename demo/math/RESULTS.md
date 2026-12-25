@@ -7,6 +7,10 @@ Rerun in full the same day after M1 to M6 were fixed; the figures below are from
 RTP is return per coin of the initial bet. Hit frequency counts any return above zero, including pushes. SD is per coin bet, per round. z = (simulated - exact) / SE.
 Rule used: |z| > 3 is a flag, > 4 a defect. One event passed 3 and was followed up with new samples; see "One flag, resolved".
 
+**Video poker since 2026-12-24.** The three poker games below were replaced by 23 games with 117 pay tables, whose code is new.
+Every return is now computed exactly and compared with published figures by the backend tests; see `docs/VIDEO_POKER.md`. The
+poker rows and sections here are the record of the older check, and `poker.mjs` is in the git history.
+
 ## Summary
 
 | Game | Exact RTP | Simulated RTP | SE | z | Rounds | Hit frequency | SD | Stated RTP | Verdict |
@@ -182,6 +186,6 @@ before cards are shown, and each session plays one round before its seed is reve
 - The quality of the operating system's random source, which creates the seeds.
 
 ## Run
-From `demo/math`, one at a time (each uses up to 5 worker threads): `node poker.mjs` (2 min), `node blackjack.mjs` (1.5 min),
+From `demo/math`, one at a time (each uses up to 5 worker threads): `node blackjack.mjs` (1.5 min),
 `node slot.mjs` (1.2 min), `node keno.mjs` (40 s), `node roulette.mjs` (20 s), `node tables.mjs` (2 min), `node slot-paths.mjs`, `node rng.mjs`.
 Extra poker seed sample: `REAL_LABEL=B REAL_SECONDS=300 node poker.mjs` (5 min).

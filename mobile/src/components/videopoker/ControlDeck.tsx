@@ -1,74 +1,52 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { spacing } from "@/theme";
 import { CabinetButton } from "./CabinetButton";
-import { MAX_BET } from "./pokerData";
 
 interface ControlDeckProps {
-  bet: number;
+  coins: number;
+  coinValue: number;
+  stake: number;
   mode: "deal" | "draw";
   busy: boolean;
-  betLocked: boolean;
+  /** The bet cannot change during a hand. */
+  locked: boolean;
+  /** The feature needs all five coins. */
+  fixedCoins: boolean;
   heldCount: number;
-  onSeePays: () => void;
+  lines: number;
+  lineWord: string;
+  onLines: () => void;
+  onCoinValue: () => void;
   onBetOne: () => void;
   onBetMax: () => void;
   onPrimary: () => void;
 }
 
-// Cabinet button deck: SEE PAYS · BET ONE · BET MAX · DEAL/DRAW.
-export function ControlDeck({ bet, mode, busy, betLocked, heldCount, onSeePays, onBetOne, onBetMax, onPrimary }: ControlDeckProps) {
-  const isDraw = mode === "draw";
-  const coins = `${bet} credit${bet === 1 ? "" : "s"}`;
-  const betDisabled = betLocked || busy;
+// Cabinet button deck: HANDS · COIN · BET ONE · BET MAX · DEAL/DRAW.
+export function ControlDeck({ coins, coinValue, stake, mode, busy, locked, fixedCoins, heldCount, lines, lineWord, onLines, onCoinValue, onBetOne, onBetMax, onPrimary }: ControlDeckProps) {
+  const draw = mode === "draw";
+  const off = locked || busy;
+  const small = useWindowDimensions().width < 380 ? 10.5 : 12;
   return (
     <View style={styles.row}>
+      <CabinetButton label={`${lineWord}\n${lines}`} onPress={onLines} tone="blue" disabled={off} fontSize={small} haptic="select" style={styles.side} testID="line-count" accessibilityLabel={`${lines} ${lineWord.toLowerCase()}. Change the number`} />
+      <CabinetButton label={`Coin\n${coinValue}`} onPress={onCoinValue} tone="blue" disabled={off} fontSize={small} haptic="select" style={styles.side} testID="coin-value" accessibilityLabel={`Coin value ${coinValue}. Change it`} />
+      <CabinetButton label={"Bet\none"} onPress={onBetOne} tone="red" disabled={off || fixedCoins} fontSize={small} haptic="select" style={styles.side} testID="bet-one" accessibilityLabel={`Bet one. Now ${coins} coins a hand`} />
+      <CabinetButton label={"Bet\nmax"} onPress={onBetMax} tone="red" disabled={off || fixedCoins} fontSize={small} haptic="medium" style={styles.side} testID="bet-max" accessibilityLabel="Bet max: five coins a hand, and deal" />
       <CabinetButton
-        label={"See\npays"}
-        onPress={onSeePays}
-        tone="blue"
-        disabled={busy}
-        style={styles.side}
-        testID="see-pays"
-        accessibilityLabel="See pays"
-      />
-      <CabinetButton
-        label={"Bet\none"}
-        onPress={onBetOne}
-        tone="red"
-        disabled={betDisabled}
-        haptic="select"
-        style={styles.side}
-        testID="bet-one"
-        accessibilityLabel={`Bet one. Current bet ${coins}`}
-      />
-      <CabinetButton
-        label={"Bet\nmax"}
-        onPress={onBetMax}
-        tone="red"
-        disabled={betDisabled}
-        haptic="medium"
-        style={styles.side}
-        testID="bet-max"
-        accessibilityLabel={`Bet max: bet ${MAX_BET} credits and deal`}
-      />
-      <CabinetButton
-        label={isDraw ? "Draw" : "Deal"}
+        label={draw ? "Draw" : "Deal"}
         onPress={onPrimary}
         tone="yellow"
         loading={busy}
         haptic="medium"
         fontSize={20}
         style={styles.main}
-        testID={isDraw ? "draw-button" : "deal-button"}
-        accessibilityLabel={isDraw ? `Draw, holding ${heldCount} cards` : `Deal, betting ${coins}`}
+        testID={draw ? "draw-button" : "deal-button"}
+        accessibilityLabel={draw ? `Draw, holding ${heldCount} cards` : `Deal, betting ${stake} coins`}
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: spacing.sm },
-  side: { flex: 1 },
-  main: { flex: 1.7 },
-});
+const styles = StyleSheet.create({ row: { flexDirection: "row", gap: spacing.xs }, side: { flex: 1 }, main: { flex: 1.7 } });

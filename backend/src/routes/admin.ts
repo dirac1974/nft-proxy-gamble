@@ -7,6 +7,9 @@ import { requireAuth } from "../middleware/auth.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { manualRefund } from "../services/mintWorker.js";
 import { getMinterChain } from "../services/mintOrchestrator.js";
+import { changePokerSettings, pokerSettings, tableNearest } from "../services/pokerSettings.js";
+import { GAMES } from "../videopoker/catalogue.js";
+import { gameOf, tableOf } from "../videopoker/engine.js";
 
 const router = Router();
 
@@ -180,6 +183,54 @@ router.post("/vouchers/:voucherId/refund", requireAdmin, async (req, res, next) 
     if (outcome === "NOT_REFUNDABLE") throw new AppError(409, "Voucher is not in a refundable state");
     if (outcome === "NOT_SAFE") throw new AppError(409, "A mint transaction for this voucher may still land; retry later");
     res.json({ voucherId, outcome });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---- Video poker pay tables ----
+// An operator picks one of the tables in videopoker/catalogue.ts for each game.
+// Pays cannot be typed in: every table on offer has an exact, tested return.
+
+// GET /admin/me: may this account open the admin area?
+router.get("/me", requireAuth, async (req, res, next) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.user!.userId }, select: { isAdmin: true } });
+    res.json({ isAdmin: user?.isAdmin === true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get("/video-poker", requireAdmin, async (_req, res, next) => {
+  try {
+    const rows = await prisma.adminAuditLog.findMany({ where: { action: "set-poker-table" }, orderBy: { createdAt: "desc" }, take: 60, include: { admin: { select: { walletAddress: true } } } });
+    res.json({ games: await pokerSettings(), history: rows.map((r) => ({ at: r.createdAt, by: r.admin.walletAddress.toLowerCase(), ...(r.detail as object) })) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const pokerChangeSchema = z.object({ table: z.string().max(40).optional(), open: z.boolean().optional() }).refine((c) => c.table !== undefined || c.open !== undefined, "Nothing to change");
+
+// PUT /admin/video-poker/:game { table?, open? }
+router.put("/video-poker/:game", requireAdmin, async (req, res, next) => {
+  try {
+    const change = pokerChangeSchema.parse(req.body);
+    const game = gameOf(req.params.game);
+    if (!game) throw new AppError(404, "No such video poker game");
+    if (change.table !== undefined && !tableOf(game, change.table)) throw new AppError(400, `${game.name} has no such pay table`);
+    res.json({ games: await changePokerSettings(req.user!.userId, [{ game: game.id, ...change }], req.ip) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /admin/video-poker/return { target: 0.97 }: give every game its best table that returns no more than the target.
+router.post("/video-poker/return", requireAdmin, async (req, res, next) => {
+  try {
+    const { target } = z.object({ target: z.number().min(0.9).max(1.02) }).parse(req.body);
+    res.json({ games: await changePokerSettings(req.user!.userId, GAMES.map((g) => ({ game: g.id, table: tableNearest(g, target) })), req.ip) });
   } catch (err) {
     next(err);
   }

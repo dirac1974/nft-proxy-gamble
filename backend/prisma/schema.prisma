@@ -112,6 +112,7 @@ model User {
   transactions                  Transaction[]
   analytics                     UserAnalytics?
   adminActions                  AdminAuditLog[]
+  pokerCarries                  PokerCarry[]
 }
 
 // Append-only audit trail of privileged admin actions (FABLE-2026-07 H-3).
@@ -150,6 +151,28 @@ model GameSession {
   transactions   Transaction[]
 
   @@index([userId, state])
+}
+
+// The pay table an operator chose for a video poker game. No row: the game's own
+// starting table (videopoker/catalogue.ts), open for play.
+model PokerSetting {
+  gameId    String   @id
+  tableId   String
+  open      Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
+// Carry X: the multipliers a player's last hands left for the next ones, one per
+// hand place. `key` is the game, the number of hands and the coin value, so a
+// multiplier earned with small coins is never used on large ones.
+model PokerCarry {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  key       String
+  times     Int[]
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, key])
 }
 
 // One row per finished game round, written in the same transaction that settles

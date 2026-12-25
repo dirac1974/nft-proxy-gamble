@@ -12,7 +12,7 @@ const purchase = { packId: "coins-500", idempotencyKey: "gate-test-key" };
 // Every request that starts a round, places an opening stake or buys coins.
 const PLAY_ROUTES: [string, object][] = [
   ["/demo/purchase", purchase],
-  ["/game/start-session", { betAmount: 1 }],
+  ["/game/start-session", { coins: 1 }],
   ["/game/deal", { sessionId: "x" }],
   ["/blackjack/start-session", {}],
   ["/blackjack/deal", { sessionId: "x", bet: 10 }],
@@ -146,11 +146,11 @@ describe.each(BLOCKS)("mid-hand: %s", (_name, block, status, code) => {
 
   it("lets a dealt video poker hand be drawn", async () => {
     const p = await signIn(app, { coinBalance: 1_000, ...LICENSED });
-    const { sessionId } = (await p.post("/game/start-session", { betAmount: 1 })).body;
+    const { sessionId } = (await p.post("/game/start-session", { coins: 1 })).body;
     await p.post("/game/deal", { sessionId });
     await block(p);
     expect((await p.post("/game/draw", { sessionId, holds: [false, false, false, false, false] })).status).toBe(200);
-    expect((await p.post("/game/start-session", { betAmount: 1 })).status).toBe(status);
+    expect((await p.post("/game/start-session", { coins: 1 })).status).toBe(status);
   });
 
   it("lets a triggered slot feature be played", async () => {

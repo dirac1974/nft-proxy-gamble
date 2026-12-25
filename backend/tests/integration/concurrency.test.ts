@@ -80,7 +80,7 @@ describe("video poker concurrency", () => {
   it(`${PARALLEL} parallel /game/deal on one session → exactly one debit (x${ROUNDS} rounds)`, async () => {
     for (let round = 0; round < ROUNDS; round++) {
       await setBalance(1_000);
-      const s = await request(app).post("/game/start-session").set(auth()).send({ betAmount: 5 });
+      const s = await request(app).post("/game/start-session").set(auth()).send({ coins: 5 });
       expect(s.status).toBe(201);
       const sessionId = s.body.sessionId as string;
 
@@ -99,7 +99,7 @@ describe("video poker concurrency", () => {
   it(`${PARALLEL} parallel /game/draw → exactly one payout (x${ROUNDS} rounds)`, async () => {
     for (let round = 0; round < ROUNDS; round++) {
       await setBalance(1_000);
-      const s = await request(app).post("/game/start-session").set(auth()).send({ betAmount: 5 });
+      const s = await request(app).post("/game/start-session").set(auth()).send({ coins: 5 });
       const sessionId = s.body.sessionId as string;
       expect((await request(app).post("/game/deal").set(auth()).send({ sessionId })).status).toBe(200);
 

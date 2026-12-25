@@ -15,7 +15,7 @@ const token = jwt.sign({ userId: "u1", walletAddress: "0x0" }, process.env.JWT_S
 const routes: [string, Record<string, unknown>][] = [
   ["/roulette/start-session", {}],
   ["/blackjack/start-session", {}],
-  ["/game/start-session", { betAmount: 1 }],
+  ["/game/start-session", { coins: 1 }],
 ];
 const bad = ["a:b", "x".repeat(65), "", "spa ce", "ünï", "a/b"];
 

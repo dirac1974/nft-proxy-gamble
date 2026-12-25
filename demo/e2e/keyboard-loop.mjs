@@ -76,6 +76,11 @@ try {
   await page.goto(BASE); await go("tile-derby"); await enabled("derby-bet-win-3"); await go("derby-bet-win-3"); await go("derby-start");
   await page.locator('[data-testid="derby-net"]:visible').waitFor({ timeout: 30_000 });
   console.log("ok   baccarat, derby");
+  await page.goto(BASE); await go("tile-video-poker"); await go("poker-lines-3"); await go("poker-game-bonus-poker"); await go("deal-button"); await go("hold-1", "Space");
+  await page.keyboard.press("3"); // keys 1 to 5 hold as well
+  await page.locator('[data-testid="draw-button"][aria-label="Draw, holding 2 cards"]:visible').waitFor({ timeout: 10_000 });
+  await go("draw-button"); await page.getByText("Fairness verified").last().waitFor({ timeout: 30_000 });
+  console.log("ok   video poker");
   await page.goto(BASE); await go("tab-wallet"); await go("cashout-button"); await go("cashout-confirm"); await go("cashout-view-wallet");
   await page.locator('[data-testid^="voucher-open-"]:visible').first().waitFor({ timeout: 45_000 });
   console.log("ok   cash out");

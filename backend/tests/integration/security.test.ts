@@ -62,7 +62,7 @@ describe("POST /game/draw — signed response", () => {
     const startRes = await request(app)
       .post("/game/start-session")
       .set("Authorization", `Bearer ${authToken}`)
-      .send({ betAmount: 1 });
+      .send({ coins: 1 });
     sessionId = (startRes.body as { sessionId: string }).sessionId;
     await request(app)
       .post("/game/deal")
@@ -124,7 +124,7 @@ describe("POST /game/cashout — rate limiting", () => {
     const startRes = await request(app)
       .post("/game/start-session")
       .set("Authorization", `Bearer ${authToken}`)
-      .send({ betAmount: 1 });
+      .send({ coins: 1 });
     const sid = (startRes.body as { sessionId: string }).sessionId;
 
     const res = await request(app)
@@ -164,7 +164,7 @@ describe("Auth security", () => {
   });
 
   it("returns 401 for missing auth header", async () => {
-    const res = await request(app).post("/game/start-session").send({ betAmount: 1 });
+    const res = await request(app).post("/game/start-session").send({ coins: 1 });
     expect(res.status).toBe(401);
   });
 });

@@ -9,9 +9,9 @@ beforeAll(() => setupTestDb());
 afterAll(() => teardownTestDb());
 
 const STARTS: [string, object][] = [
-  ["/game/start-session", { betAmount: 1 }],
-  ["/game/start-session", { betAmount: 1, variant: "bonus-poker" }],
-  ["/game/start-session", { betAmount: 1, variant: "deuces-wild" }],
+  ["/game/start-session", { coins: 1 }],
+  ["/game/start-session", { coins: 1, game: "bonus-poker" }],
+  ["/game/start-session", { coins: 1, game: "deuces-wild" }],
   ["/blackjack/start-session", {}],
   ["/roulette/start-session", {}],
   ["/keno/start-session", { mode: "single" }],

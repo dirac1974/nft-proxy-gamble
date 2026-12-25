@@ -34,12 +34,12 @@ async function ok(req: PromiseLike<{ status: number; body: any }>): Promise<any>
   return res.body;
 }
 
-async function videoPoker(p: TestPlayer, r: Rng, variant: string): Promise<Played> {
-  const stake = 1 + Math.floor(r() * 5);
-  const s = await ok(p.post("/game/start-session", { betAmount: stake, variant }));
+async function videoPoker(p: TestPlayer, r: Rng, bet: { game: string; mode?: string; lines?: number }): Promise<Played> {
+  const coins = bet.mode ? 5 : 1 + Math.floor(r() * 5);
+  const s = await ok(p.post("/game/start-session", { coins, ...bet }));
   await ok(p.post("/game/deal", { sessionId: s.sessionId }));
   const d = await ok(p.post("/game/draw", { sessionId: s.sessionId, holds: Array.from({ length: 5 }, () => r() < 0.5) }));
-  return { ...s, serverSeed: d.serverSeed, stake, payout: d.payout };
+  return { ...s, serverSeed: d.serverSeed, payout: d.payout };
 }
 
 async function blackjack(p: TestPlayer, r: Rng): Promise<Played> {
@@ -106,11 +106,13 @@ async function derby(p: TestPlayer, r: Rng): Promise<Played> {
   return { ...s, serverSeed: d.serverSeed, stake: bets[0].amount + bets[1].amount, payout: d.totalReturn };
 }
 
-/** Every game the API offers, including the video poker variants and quad keno. */
+/** Every game the API offers, including every way to play video poker and quad keno. */
 export const GAMES: Record<string, (p: TestPlayer, r: Rng) => Promise<Played>> = {
-  "jacks-or-better": (p, r) => videoPoker(p, r, "jacks-or-better"),
-  "bonus-poker": (p, r) => videoPoker(p, r, "bonus-poker"),
-  "deuces-wild": (p, r) => videoPoker(p, r, "deuces-wild"),
+  "jacks-or-better": (p, r) => videoPoker(p, r, { game: "jacks-or-better" }),
+  "deuces-wild": (p, r) => videoPoker(p, r, { game: "deuces-wild", lines: 3 }),
+  "double-joker": (p, r) => videoPoker(p, r, { game: "double-joker", mode: "reel", lines: 9 }),
+  "poker-times": (p, r) => videoPoker(p, r, { game: "bonus-poker", mode: "times", lines: 3 }),
+  "poker-carry": (p, r) => videoPoker(p, r, { game: "jacks-or-better", mode: "carry", lines: 3 }),
   blackjack,
   roulette,
   keno: (p, r) => keno(p, r, "single"),

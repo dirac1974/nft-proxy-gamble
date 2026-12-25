@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { usePictures } from "@/components/art/Picture";
 import { CARD_PICTURES } from "@/components/ui/PlayingCard";
@@ -7,7 +7,7 @@ import { CardFan } from "@/components/blackjack/CardFan";
 import { useLayout } from "@/components/layout/useLayout";
 import { IconAction } from "@/components/table/IconAction";
 import { FairRoundSheet, NetLine, PayRow, TitleLine, feltCaption } from "@/components/table/TableParts";
-import { useOneShotTable } from "@/components/table/useOneShotTable";
+import { useOneShotTable, usePlayWhenReady } from "@/components/table/useOneShotTable";
 import { WinOverlay } from "@/components/WinOverlay";
 import { formatCoins } from "@/config/brand";
 import { baccaratApi } from "@/services/api";
@@ -100,9 +100,11 @@ export default function BaccaratScreen() {
     [balance, stakes, table],
   );
 
+  const starting = useRef<() => unknown>(() => {});
+  const playWhenReady = usePlayWhenReady(table.sessionState, !!session, () => starting.current());
   const deal = useCallback(async () => {
     if (!canBet || !total) return;
-    if (!session) return void table.startSession();
+    if (!session) { playWhenReady(); return void table.startSession(); }
     const startedAt = Date.now();
     const bets = toBets(stakes);
     setPhase("dealing");
@@ -138,7 +140,8 @@ export default function BaccaratScreen() {
       if (hand.winner === "tie") void playVoice("vo_push");
       table.reveal(r, bets, `${WINNER[hand.winner]} ${Math.max(hand.playerTotal, hand.bankerTotal)}`);
     });
-  }, [canBet, total, session, stakes, table, later, reduceMotion]);
+  }, [canBet, total, session, stakes, table, later, reduceMotion, playWhenReady]);
+  starting.current = deal;
 
   if (!table.isAuthenticated) {
     return (

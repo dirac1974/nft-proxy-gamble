@@ -9,7 +9,7 @@
 //   --chain-port N --db-port N   (default: the first free port from 8545 and from 54329)
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import net from "node:net";
 import os from "node:os";
@@ -159,6 +159,7 @@ async function main() {
   const cfg = await (await waitForHttp(`${origin}/demo/config`)).json();
   if (cfg.demo !== true || cfg.chainId !== 31337) throw new Error("API did not come up in demo mode");
 
+  writeFileSync(path.join(here, ".data/running.json"), JSON.stringify({ port: PORT, databaseUrl })); // for "npm run admin"
   console.log(`\nAurum demo is ready: ${origin}\n  Simulated value only. No real money, no real chain. Ctrl+C to stop.`);
   if (flag("--lan")) {
     for (const a of Object.values(os.networkInterfaces()).flat()) if (a?.family === "IPv4" && !a.internal) console.log(`  Phone on the same network: http://${a.address}:${PORT}`);

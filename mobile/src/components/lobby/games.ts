@@ -11,12 +11,12 @@ export interface GameInfo {
   section: GameSection;
   isNew?: boolean;
   // Return-to-player, only where it follows from backend rules:
-  //  video poker — backend/src/services/videoPoker.ts 9/6 Jacks or Better, 800x royal at max bet (99.54%)
+  //  video poker — depends on the pay table the operator has chosen; the game menu shows each one
   //  blackjack   — backend/src/services/blackjack.ts header: "House edge ≈ 0.5%" (6 decks, 3:2)
   //  roulette    — backend/src/services/roulette.ts single zero, 37 pockets, 35:1 straight (36/37 = 97.3%)
   rtp: string;
   // Bet limits from backend route validation:
-  //  game.ts startSchema betAmount 1–5, blackjack.ts BJ_MIN_BET/BJ_MAX_BET 1–500,
+  //  videopoker/engine.ts MAX_STAKE 1000, blackjack.ts BJ_MIN_BET/BJ_MAX_BET 1–500,
   //  roulette.ts amount ≥ 1 with MAX_TOTAL_WAGER 1000 per spin
   betRange: string;
 }
@@ -36,11 +36,12 @@ export const GAMES: GameInfo[] = [
   {
     id: "video-poker",
     title: "Video Poker",
-    description: "Hold the best cards, draw the rest.",
+    description: "23 games, up to 100 hands, reels and multipliers.",
     route: "/games/video-poker",
     section: "machines",
-    rtp: "Pays back up to 99.7%",
-    betRange: "Bet 1–5 coins",
+    rtp: "Each game shows its return",
+    betRange: "Bet 1–1,000 coins",
+    isNew: true,
   },
   {
     id: "blackjack",

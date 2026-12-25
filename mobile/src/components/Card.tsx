@@ -1,6 +1,6 @@
 import React from "react";
 import { PlayingCard } from "@/components/ui";
-import { spokenCard } from "@/components/videopoker/pokerData";
+import { spokenCard } from "@/services/cards";
 
 interface CardProps {
   cardIndex: number;

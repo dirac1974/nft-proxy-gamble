@@ -69,8 +69,9 @@ describe("assertClientSeedEcho", () => {
   });
 });
 
+const POKER = { game: "jacks-or-better", table: "9-6", mode: "hands", lines: 1, coins: 5, coinValue: 1 } as const;
 const starters: [string, string, () => Promise<{ clientSeed: string }>, (seed: string) => Promise<{ clientSeed: string }>][] = [
-  ["video poker", "/game/start-session", () => gameApi.startSession(10), (s) => gameApi.startSession(10, "jacks-or-better", s)],
+  ["video poker", "/game/start-session", () => gameApi.startSession(POKER), (s) => gameApi.startSession(POKER, s)],
   ["roulette", "/roulette/start-session", () => rouletteApi.startSession(), (s) => rouletteApi.startSession(s)],
   ["blackjack", "/blackjack/start-session", () => blackjackApi.startSession(), (s) => blackjackApi.startSession(s)],
   ["keno", "/keno/start-session", () => kenoApi.startSession("single"), (s) => kenoApi.startSession("single", s)],

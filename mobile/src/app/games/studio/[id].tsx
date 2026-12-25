@@ -12,7 +12,7 @@ import { WAVE } from "@/components/studioslot/TideLayer";
 import { FEEL, bigWinTitle, chimeRate, countMs, planSpin, showMs, spinSound, type SpinPlan } from "@/components/studioslot/timing";
 import { useCountUp } from "@/components/studioslot/useCountUp";
 import { FairRoundSheet, NetLine, PayRow } from "@/components/table/TableParts";
-import { useOneShotTable } from "@/components/table/useOneShotTable";
+import { useOneShotTable, usePlayWhenReady } from "@/components/table/useOneShotTable";
 import { useLayout } from "@/components/layout/useLayout";
 import { WinOverlay, classifyWin } from "@/components/WinOverlay";
 import { formatCoins } from "@/config/brand";
@@ -319,6 +319,8 @@ function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) 
     [celebrate, count, game, pause, prizes, showCard, showSpin, slot, sound, still],
   );
 
+  const starting = useRef<() => unknown>(() => {});
+  const playWhenReady = usePlayWhenReady(table.sessionState, !!session && !stale, () => starting.current());
   const start = useCallback(async () => {
     if (busy) return;
     if (bet > table.balance) {
@@ -326,7 +328,7 @@ function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) 
       table.warn("Not enough coins for that bet.");
       return openBuy();
     }
-    if (!session || stale) return void table.startSession();
+    if (!session || stale) { playWhenReady(); return void table.startSession(); }
     const startedAt = Date.now();
     rules.current = session.configHash;
     skipping.current = false;
@@ -351,7 +353,8 @@ function StudioSlot({ slot, reload }: { slot: SlotDetail; reload: () => void }) 
     if (r.totalReturn === 0) setBanner({ message: "No win this time", sub: null, tone: "idle" });
     table.reveal(r, stake, slot.title);
     later(table.holdFor(startedAt, Math.max(0, startedAt + FEEL.minCycle - Date.now())), () => setBusy(false));
-  }, [busy, bet, table, openBuy, session, stale, present, later, slot.title, still]);
+  }, [busy, bet, table, openBuy, session, stale, present, later, slot.title, still, playWhenReady]);
+  starting.current = start;
 
   // Only a big win stops the game; anything smaller is celebrated on the reels.
   const big = table.overlay?.tier === "big" ? table.overlay : null;

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { router } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -16,6 +16,7 @@ import { useTabBarPad } from "@/components/layout/useLayout";
 import { DEMO_WALLET_WARNING, signOut } from "@/services/demoWallet";
 import { showInWallet, useBrowserWallets, walletErrorText } from "@/services/browserWallet";
 import { useDemoStore } from "@/stores/demoStore";
+import { adminApi } from "@/services/api";
 import { DEMO_NOTICE } from "@/config/brand";
 import { fonts, palette, spacing } from "@/theme";
 
@@ -63,6 +64,7 @@ export default function ProfileScreen() {
   const [copied, setCopied] = useState(false);
 
   const connected = isAuthenticated && !!address;
+  const { data: isAdmin } = useQuery({ queryKey: ["is-admin", address], queryFn: adminApi.isAdmin, enabled: connected });
   const shortAddress = address ? `${address.slice(0, 6)}…${address.slice(-4)}` : null;
   const initials = address ? address.slice(2, 4).toUpperCase() : "";
   const [c1, c2] = avatarColors(address ?? "0x00");
@@ -172,6 +174,12 @@ export default function ProfileScreen() {
             />
           </ListSection>
         )}
+
+        {isAdmin ? (
+          <ListSection title="Operator">
+            <ListRow icon="options" label="Video poker pay tables" detail="Choose each game's pay table and return" onPress={() => router.push("/admin" as never)} testID="profile-admin" />
+          </ListSection>
+        ) : null}
 
         <ListSection title="Play">
           <ListRow icon="volume-high" label="Sound" right={<GoldSwitch value={settings.soundOn} onChange={toggle("soundOn")} label="Sound" />} />

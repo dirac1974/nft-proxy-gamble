@@ -29,7 +29,7 @@ describe("POST /game/start-session", () => {
     const res = await request(app)
       .post("/game/start-session")
       .set("Authorization", `Bearer ${authToken}`)
-      .send({ betAmount: 1 });
+      .send({ coins: 1 });
 
     expect(res.status).toBe(201);
     expect(res.body.sessionId).toBeTruthy();
@@ -42,7 +42,7 @@ describe("POST /game/start-session", () => {
     const res = await request(app)
       .post("/game/start-session")
       .set("Authorization", `Bearer ${authToken}`)
-      .send({ betAmount: 5 });
+      .send({ coins: 5 });
     expect(res.status).toBe(402);
     // Restore balance
     await prisma.user.update({ where: { id: userId }, data: { coinBalance: 1000 } });
@@ -56,7 +56,7 @@ describe("full game flow: start → deal → draw", () => {
     const startRes = await request(app)
       .post("/game/start-session")
       .set("Authorization", `Bearer ${authToken}`)
-      .send({ betAmount: 2 });
+      .send({ coins: 2 });
     sessionId = (startRes.body as { sessionId: string }).sessionId;
 
     const balanceBefore = (
@@ -128,7 +128,7 @@ describe("POST /game/cashout", () => {
     const startRes = await request(app)
       .post("/game/start-session")
       .set("Authorization", `Bearer ${authToken}`)
-      .send({ betAmount: 1 });
+      .send({ coins: 1 });
     cashoutSessionId = (startRes.body as { sessionId: string }).sessionId;
   });
 

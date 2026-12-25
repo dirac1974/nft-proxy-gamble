@@ -69,7 +69,7 @@ export function hashRecord(canonical: string): string {
 // Which game a gameType belongs to, as the bit the voucher contract names it by
 // (contracts/src/VoucherRenderer.sol gameNames). Append only.
 const GAME_BITS: [RegExp, number][] = [
-  [/^(jacks-or-better|bonus-poker|deuces-wild)/, 0],
+  [/^vp:/, 0],
   [/^blackjack/, 1],
   [/^roulette/, 2],
   [/^keno/, 3],

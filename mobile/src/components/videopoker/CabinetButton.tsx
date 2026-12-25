@@ -68,7 +68,7 @@ export function CabinetButton({
         ) : (
           <AppText
             numberOfLines={2}
-            style={[styles.label, { fontSize, lineHeight: fontSize + 2, color: lit ? face.ink : disabled ? face.inkDark : face.inkIdle }]}
+            style={[styles.label, { fontSize, lineHeight: fontSize + 2, letterSpacing: fontSize < 11 ? 0.2 : 0.8, color: lit ? face.ink : disabled ? face.inkDark : face.inkIdle }]}
           >
             {label}
           </AppText>
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 4,
+    paddingHorizontal: 1,
     overflow: "hidden",
     borderBottomWidth: 2,
     borderBottomColor: "rgba(0,0,0,0.35)",
@@ -105,5 +105,5 @@ const styles = StyleSheet.create({
     height: "45%",
     backgroundColor: "rgba(255,255,255,0.16)",
   },
-  label: { fontFamily: fonts.heavy, letterSpacing: 0.8, textAlign: "center", textTransform: "uppercase" },
+  label: { fontFamily: fonts.heavy, textAlign: "center", textTransform: "uppercase" },
 });

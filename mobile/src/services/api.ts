@@ -6,6 +6,8 @@ import type { BaccaratBet, BaccaratHand } from "./baccaratFair";
 import type { DerbyBet } from "./derbyFair";
 import { withClientSeed } from "./clientSeed";
 import { expecting, withCommitment } from "./commitment";
+import type { PokerHand, PokerResult } from "./pokerFair";
+import type { Play } from "./videoPoker/engine";
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = useWalletStore.getState().jwtToken;
@@ -92,8 +94,6 @@ export const balanceApi = {
 };
 
 // Game
-export type PokerVariant = "jacks-or-better" | "bonus-poker" | "deuces-wild";
-
 /** Every start-session goes through the commitment check (provably fair). */
 export const committed = <T extends { serverSeedHash: string; nextServerSeedHash?: string | null }>(
   start: (expected: string | undefined) => Promise<T>,
@@ -101,46 +101,52 @@ export const committed = <T extends { serverSeedHash: string; nextServerSeedHash
   withCommitment(useWalletStore.getState().userId ?? "anonymous", authApi.commitment, start);
 
 export const gameApi = {
-  startSession: (betAmount: number, variant: PokerVariant = "jacks-or-better", clientSeed?: string) =>
+  /** The pay table each game uses now, and whether it is open. */
+  tables: async () => (await request<{ games: Record<string, PokerChoice> }>("/game/poker")).games,
+
+  /** Carry X: multipliers waiting for the next hand of this game. */
+  carry: async (bet: Pick<Play, "game" | "lines" | "coinValue">) =>
+    (await request<{ times: number[] }>(`/game/carry?game=${bet.game}&lines=${bet.lines}&coinValue=${bet.coinValue}`)).times,
+
+  /** A hand that was dealt but never drawn, to finish it. */
+  open: async (): Promise<PokerHand | null> => {
+    const { hand } = await request<{ hand: (Play & Omit<PokerHand, "bet">) | null }>("/game/open");
+    if (!hand) return null;
+    const { game, table, mode, lines, coins, coinValue, ...rest } = hand;
+    return { ...rest, bet: { game, table, mode, lines, coins, coinValue } };
+  },
+
+  startSession: (bet: Play, clientSeed?: string) =>
     committed((expected) => withClientSeed("Video poker", clientSeed, (seed) =>
       request<{
         sessionId: string;
         gameType: string;
+        stake: number;
         serverSeedHash: string;
         clientSeed: string;
         nextServerSeedHash?: string; // H-2 chain commitment for the next session
-      }>(
-        "/game/start-session",
-        { method: "POST", body: JSON.stringify({ betAmount, variant, clientSeed: seed, ...expecting(expected) }) },
-      ),
+      }>("/game/start-session", { method: "POST", body: JSON.stringify({ ...bet, clientSeed: seed, ...expecting(expected) }) }),
     )),
 
   deal: (sessionId: string) =>
-    request<{ dealtCards: number[] }>("/game/deal", {
-      method: "POST",
-      body: JSON.stringify({ sessionId }),
-    }),
+    request<{ dealtCards: number[]; times: number[] }>("/game/deal", { method: "POST", body: JSON.stringify({ sessionId }) }),
 
-  draw: async (
-    sessionId: string,
-    holds: boolean[],
-  ): Promise<{
-    drawnCards: number[];
-    rank: string;
-    payout: number;
-    serverSeed: string;
-    newBalance: number;
-  }> => {
-    const resp = await request<
-      SignedBalanceResponse & { drawnCards: number[]; rank: string; payout: number; serverSeed: string }
-    >("/game/draw", {
-      method: "POST",
-      body: JSON.stringify({ sessionId, holds }),
-    });
-    const newBalance = extractVerifiedBalance(resp);
-    return { drawnCards: resp.drawnCards, rank: resp.rank, payout: resp.payout, serverSeed: resp.serverSeed, newBalance };
+  draw: async (sessionId: string, holds: boolean[]): Promise<PokerResult & { newBalance: number }> => {
+    const r = await request<SignedBalanceResponse & PokerResult>("/game/draw", { method: "POST", body: JSON.stringify({ sessionId, holds }) });
+    return { holds, lines: r.lines, window: r.window, payout: r.payout, serverSeed: r.serverSeed, newBalance: extractVerifiedBalance(r) };
   },
+};
 
+// Operator controls. The server checks the account's administrator flag on every call.
+export interface PokerChoice { table: string; open: boolean }
+export interface PokerChange { at: string; by: string; game: string; from: PokerChoice; to: PokerChoice }
+export const adminApi = {
+  isAdmin: async () => (await request<{ isAdmin: boolean }>("/admin/me")).isAdmin,
+  poker: () => request<{ games: Record<string, PokerChoice>; history: PokerChange[] }>("/admin/video-poker"),
+  setPoker: (game: string, change: Partial<PokerChoice>) =>
+    request<{ games: Record<string, PokerChoice> }>(`/admin/video-poker/${game}`, { method: "PUT", body: JSON.stringify(change) }),
+  setPokerReturn: (target: number) =>
+    request<{ games: Record<string, PokerChoice> }>("/admin/video-poker/return", { method: "POST", body: JSON.stringify({ target }) }),
 };
 
 // Wallet — session-less cashout (POST /wallet/cashout). Same server gates as

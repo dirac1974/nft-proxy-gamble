@@ -3,7 +3,7 @@ import { generateShoe, hashServerSeed } from "@/services/provablyFair";
 import { replayBlackjack, verifyBlackjackRound, type ReplayAction } from "@/services/blackjackReplay";
 import { deriveMultiplier, deriveStops, isSlotVerified, spinPay, verifySlotRound, type FairSpinInput } from "@/services/slotFair";
 import { FEATURE_OPTIONS, gridFromStops } from "@/components/slot/slotMath";
-import { kenoPaysMatch, pokerPaysMatch, roulettePaysMatch } from "@/services/payouts";
+import { kenoPaysMatch, roulettePaysMatch } from "@/services/payouts";
 import { payFor } from "@/components/keno/kenoModel";
 import { spots } from "@/components/roulette/rouletteModel";
 
@@ -225,12 +225,5 @@ describe("payouts recomputed for the other games", () => {
     ];
     expect(kenoPaysMatch(drawn, cards, { totalReturn: 1_000_000, results: [{ payout: 500_000 }, { payout: 500_000 }] })).toBe(true);
     expect(kenoPaysMatch(drawn, cards, { totalReturn: 500_000, results: [{ payout: 500_000 }, { payout: 0 }] })).toBe(false);
-  });
-
-  it("video poker, including the max-bet royal", () => {
-    const royal = [8, 9, 10, 11, 12];
-    expect(pokerPaysMatch(royal, "jacks-or-better", 5, { payout: 4000, rank: "ROYAL_FLUSH" })).toBe(true);
-    expect(pokerPaysMatch(royal, "jacks-or-better", 4, { payout: 1000, rank: "ROYAL_FLUSH" })).toBe(true);
-    expect(pokerPaysMatch(royal, "jacks-or-better", 5, { payout: 1250, rank: "ROYAL_FLUSH" })).toBe(false);
   });
 });

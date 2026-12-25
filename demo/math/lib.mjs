@@ -13,7 +13,6 @@ export const WORKERS = Math.min(5, Number(process.env.MATH_WORKERS ?? 5));
 
 const SOURCES = {
   vp: "backend/src/services/videoPoker.ts",
-  pv: "backend/src/services/pokerVariants.ts",
   bj: "backend/src/services/blackjack.ts",
   rl: "backend/src/services/roulette.ts",
   kn: "backend/src/services/keno.ts",
@@ -27,8 +26,6 @@ const SOURCES = {
   cBc: "mobile/src/services/baccaratFair.ts",
   cDb: "mobile/src/services/derbyFair.ts",
   cReplay: "mobile/src/services/blackjackReplay.ts",
-  cHand: "mobile/src/components/videopoker/handEval.ts",
-  cPoker: "mobile/src/components/videopoker/pokerData.ts",
   cSlotMath: "mobile/src/components/slot/slotMath.ts",
   cKenoModel: "mobile/src/components/keno/kenoModel.ts",
   cBj: "mobile/src/components/blackjack/bjLogic.ts",

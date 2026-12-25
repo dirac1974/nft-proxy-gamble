@@ -59,8 +59,8 @@ const BJ_DONE = (s) => s.serverSeed !== undefined;
 
 const GAMES = {
   "video-poker": async (p) => {
-    const variant = ["jacks-or-better", "bonus-poker", "deuces-wild"][Math.floor(Math.random() * 3)];
-    const { sessionId } = await start(p, "/game/start-session", { betAmount: 5, variant });
+    const bets = [{ game: "jacks-or-better" }, { game: "deuces-wild", lines: 10 }, { game: "double-joker", mode: "reel", lines: 9 }, { game: "bonus-poker", mode: "times", lines: 3 }, { game: "jacks-or-better", mode: "carry", lines: 3 }];
+    const { sessionId } = await start(p, "/game/start-session", { coins: 5, ...bets[Math.floor(Math.random() * bets.length)] });
     await p.post("/game/deal", { sessionId });
     await p.post("/game/draw", { sessionId, holds: [true, true, false, false, false] });
   },

@@ -23,6 +23,22 @@ export interface FairRound {
 }
 export const roundOk = (c: RoundCheck) => c.seedHashMatches && c.outcomeMatches && c.payoutMatches;
 
+/**
+ * A tap that comes before the next round is committed still counts: it plays as
+ * soon as the round is ready. Returns the function that remembers the tap.
+ */
+export function usePlayWhenReady(state: "idle" | "loading" | "ready" | "error", ready: boolean, play: () => unknown): () => void {
+  const [waiting, setWaiting] = useState(false);
+  const latest = useRef(play);
+  latest.current = play;
+  useEffect(() => {
+    if (!waiting) return;
+    if (ready) { setWaiting(false); void latest.current(); }
+    else if (state === "error") setWaiting(false);
+  }, [waiting, ready, state]);
+  return useCallback(() => setWaiting(true), []);
+}
+
 export function tableError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err ?? "");
   if (/insufficient/i.test(msg)) return "Not enough coins for that bet. Top up to keep playing.";

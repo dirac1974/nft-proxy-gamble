@@ -122,13 +122,25 @@ class Person {
     await this.see("studio-rules");
     await this.shot("studio-rules");
     await this.open_("tile-video-poker");
-    await this.tap("deal-button");
-    await this.see("draw-button");
-    await this.tap("hold-0");
-    await this.shot("video-poker");
-    await this.tap("draw-button");
-    await this.see("deal-button");
-    await this.shot("video-poker-result");
+    await this.shot("video-poker-menu");
+    // One of each way to play. The device's own check of the hand must pass every time.
+    for (const [mode, lines, game] of [["hands", 1, "jacks-or-better"], ["hands", 25, "deuces-wild"], ["reel", 20, "double-joker"], ["times", 5, "triple-double-bonus"], ["carry", 10, "bonus-poker"]]) {
+      await this.tap(`poker-mode-${mode}`);
+      await this.tap(`poker-lines-${lines}`);
+      await this.tap(`poker-game-${game}`);
+      await this.tap("deal-button");
+      await this.see("draw-button");
+      await this.tap("card-0"); await this.tap("card-3");
+      await this.shot(`poker-${mode}-${lines}`);
+      await this.tap("draw-button");
+      await this.page.locator('[data-testid="line-count"]:not([aria-disabled="true"]):visible').waitFor();
+      await this.page.getByText("Fairness verified").last().waitFor();
+      await this.closeBigWin();
+      await this.noOverflow();
+      await this.shot(`poker-${mode}-${lines}-result`);
+      await this.tap("game-back");
+      await this.see("poker-menu");
+    }
     await this.open_("tile-blackjack");
     await this.tap("chip-25");
     await this.tap("bj-deal");

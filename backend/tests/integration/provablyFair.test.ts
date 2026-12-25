@@ -31,7 +31,7 @@ async function startSession(): Promise<{ sessionId: string; serverSeedHash: stri
   const res = await request(app)
     .post("/game/start-session")
     .set("Authorization", `Bearer ${token}`)
-    .send({ betAmount: 1 });
+    .send({ coins: 1 });
   return res.body;
 }
 

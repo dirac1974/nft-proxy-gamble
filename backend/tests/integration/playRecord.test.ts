@@ -145,7 +145,7 @@ describe("play record", () => {
 
   it("a hand in progress at cash-out is left for the next record, with its full stake", async () => {
     const p = await signIn(app, { coinBalance: 1_000, ...LICENSED });
-    const s = (await p.post("/game/start-session", { betAmount: 5 })).body;
+    const s = (await p.post("/game/start-session", { coins: 5 })).body;
     await p.post("/game/deal", { sessionId: s.sessionId });
     const a = await recordOf(await cashOut(p, 100));
     expect(a.record.rounds).toEqual([]);
@@ -159,7 +159,7 @@ describe("play record", () => {
 
   it("a session with an unfinished hand cannot be closed by its own cash-out", async () => {
     const p = await signIn(app, { coinBalance: 1_000, ...LICENSED });
-    const s = (await p.post("/game/start-session", { betAmount: 5 })).body;
+    const s = (await p.post("/game/start-session", { coins: 5 })).body;
     await p.post("/game/deal", { sessionId: s.sessionId });
     // Put the session back to ACTIVE, the state blackjack hands are played in.
     await prisma.gameSession.update({ where: { id: s.sessionId }, data: { state: "ACTIVE" } });

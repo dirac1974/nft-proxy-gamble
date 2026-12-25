@@ -80,15 +80,38 @@ appId: com.example.aurumdemo
       - extendedWaitUntil: { visible: ".*Fairness verified.*", timeout: 60000 }
 - takeScreenshot: 05-slot
 
-- launchApp
-- extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
-- scrollUntilVisible: { element: { id: "tile-studio-tidepool_treasure" }, centerElement: true, timeout: 90000 }
-- takeScreenshot: 05b-studio-lobby
-- tapOn: { id: "tile-studio-tidepool_treasure" }
-- extendedWaitUntil: { visible: { id: "slot-spin", enabled: true }, timeout: 30000 }
-- tapOn: { id: "slot-spin" }
-- extendedWaitUntil: { visible: { id: "studio-net" }, timeout: 90000 }
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp
+      - extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
+      - scrollUntilVisible: { element: { id: "tile-studio-tidepool_treasure" }, centerElement: true, timeout: 90000 }
+      - takeScreenshot: 05b-studio-lobby
+      - tapOn: { id: "tile-studio-tidepool_treasure" }
+      - extendedWaitUntil: { visible: { id: "slot-spin", enabled: true }, timeout: 30000 }
+      - tapOn: { id: "slot-spin" }
+      - extendedWaitUntil: { visible: { id: "studio-net" }, timeout: 90000 }
 - takeScreenshot: 05c-studio-slot
+
+# Ten hands of video poker. A phone keeps the result, and its own check of it, on screen until the next deal.
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp
+      - extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
+      - scrollUntilVisible: { element: { id: "tile-video-poker" }, centerElement: true, timeout: 90000 }
+      - tapOn: { id: "tile-video-poker" }
+      - extendedWaitUntil: { visible: { id: "poker-lines-10" }, timeout: 30000 }
+      - tapOn: { id: "poker-lines-10" }
+      - tapOn: { id: "poker-game-jacks-or-better" }
+      - extendedWaitUntil: { visible: { id: "deal-button", enabled: true }, timeout: 30000 }
+      - tapOn: { id: "deal-button" }
+      - extendedWaitUntil: { visible: { id: "draw-button", enabled: true }, timeout: 30000 }
+      - tapOn: { id: "hold-1" }
+      - takeScreenshot: 05d-video-poker
+      - tapOn: { id: "draw-button" }
+      - extendedWaitUntil: { visible: ".*Fairness verified.*", timeout: 60000 }
+- takeScreenshot: 05e-video-poker-result
 
 - launchApp
 - extendedWaitUntil: { visible: { id: "tab-wallet" }, timeout: 60000 }
