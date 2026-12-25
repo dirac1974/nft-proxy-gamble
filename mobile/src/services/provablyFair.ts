@@ -9,11 +9,12 @@ const toUtf8Bytes = (s: string) => toBytes(s);
 // Matches backend/src/services/videoPoker.ts:generateDeck exactly.
 // Used to let players independently verify their hand was dealt honestly.
 
-export function generateDeck(serverSeed: string, clientSeed: string, handNumber: number): number[] {
-  const deck: number[] = Array.from({ length: 52 }, (_, i) => i);
+/** `size` is 53 or 54 with jokers. */
+export function generateDeck(serverSeed: string, clientSeed: string, handNumber: number, size = 52): number[] {
+  const deck: number[] = Array.from({ length: size }, (_, i) => i);
   let hash = keccak256(toUtf8Bytes(`${serverSeed}:${clientSeed}:${handNumber}`));
 
-  for (let i = 51; i > 0; i--) {
+  for (let i = size - 1; i > 0; i--) {
     hash = keccak256(hash as Hex);
     const j = Number(BigInt(hash) % BigInt(i + 1));
     const tmp = deck[i];
@@ -28,61 +29,19 @@ export function hashServerSeed(serverSeed: string): string {
   return keccak256(toUtf8Bytes(serverSeed));
 }
 
-export interface VerificationResult {
-  seedHashMatches: boolean;
-  deckMatches: boolean;
-  expectedDealt: number[];   // first 5 cards of the generated deck
-  expectedDraw: number[];    // cards 5–9 (draw pool)
-}
-
-// Verify a completed hand:
-// 1. serverSeedHash (shown before deal) matches keccak256(serverSeed) (revealed after draw)
-// 2. The deck generated from serverSeed + clientSeed + handNumber matches the dealtCards + drawnCards
-export function verifyHand(
-  serverSeed: string,
-  serverSeedHash: string,
-  clientSeed: string,
-  handNumber: number,
-  dealtCards: number[],     // cards shown at deal (positions 0–4)
-  drawnCards: number[],     // final hand after draw (server-filled non-held positions)
-  holds: boolean[],
-): VerificationResult {
-  const computedHash = hashServerSeed(serverSeed);
-  const seedHashMatches = computedHash === serverSeedHash;
-
-  const deck = generateDeck(serverSeed, clientSeed, handNumber);
-  const expectedDealt = deck.slice(0, 5);
-  const expectedDraw = deck.slice(5, 10);
-
-  // Reconstruct expected final hand: held cards stay, non-held come from draw pool
-  let drawIdx = 0;
-  const expectedFinalHand: number[] = [];
-  for (let i = 0; i < 5; i++) {
-    if (holds[i]) {
-      expectedFinalHand.push(expectedDealt[i]!);
-    } else {
-      expectedFinalHand.push(expectedDraw[drawIdx++]!);
-    }
-  }
-
-  const deckMatches =
-    dealtCards.length === 5 &&
-    drawnCards.length === 5 &&
-    dealtCards.every((c, i) => c === expectedDealt[i]) &&
-    drawnCards.every((c, i) => c === expectedFinalHand[i]);
-
-  return { seedHashMatches, deckMatches, expectedDealt, expectedDraw };
-}
-
 // ---------------------------------------------------------------------------
 // Roulette provably-fair verification.
 // Mirrors backend/src/services/roulette.ts:spinNumber exactly:
 //   winningNumber = HMAC_SHA256(serverSeed, `${clientSeed}:${nonce}`) mod 37
 // ---------------------------------------------------------------------------
 
+/** HMAC-SHA256(key, message) as a whole number, modulo n. */
+export function hmacMod(key: string, message: string, n: number): number {
+  return Number(BigInt("0x" + bytesToHex(hmac(sha256, utf8ToBytes(key), utf8ToBytes(message)))) % BigInt(n));
+}
+
 export function rouletteSpinNumber(serverSeed: string, clientSeed: string, nonce: number): number {
-  const mac = hmac(sha256, utf8ToBytes(serverSeed), utf8ToBytes(`${clientSeed}:${nonce}`));
-  return Number(BigInt("0x" + bytesToHex(mac)) % 37n);
+  return hmacMod(serverSeed, `${clientSeed}:${nonce}`, 37);
 }
 
 export interface RouletteVerificationResult {

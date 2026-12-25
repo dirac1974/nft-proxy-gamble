@@ -1,0 +1,26 @@
+{
+  "name": "@nft-proxy-gamble/demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One-command local stack for the simulated-value demo",
+  "scripts": {
+    "setup": "node setup.mjs",
+    "start": "node start.mjs",
+    "db": "node db.mjs",
+    "slots": "node ../backend/node_modules/tsx/dist/cli.mjs ../backend/scripts/slots.ts",
+    "poker": "node ../backend/node_modules/tsx/dist/cli.mjs ../backend/scripts/poker.ts",
+    "admin": "node admin.mjs",
+    "test:api": "node e2e/api-loop.mjs",
+    "test:browser": "node e2e/browser-loop.mjs",
+    "test:wallet": "node e2e/wallet-loop.mjs",
+    "test:metamask": "node e2e/metamask-loop.mjs",
+    "test:keyboard": "node e2e/keyboard-loop.mjs"
+  },
+  "dependencies": {
+    "embedded-postgres": "16.16.0-beta.19"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

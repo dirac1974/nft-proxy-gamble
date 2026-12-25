@@ -1,215 +1,180 @@
-import React, { useEffect, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { router } from "expo-router";
+import React, { useCallback, useEffect } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useFocusEffect, router } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
-import { colors, radius, spacing, typography, shadows } from "@/theme";
-import { BalanceDisplay } from "@/components/BalanceDisplay";
-import { GlassCard } from "@/components/GlassCard";
-import { ConnectWalletSheet } from "@/components/ConnectWalletSheet";
-import { NetworkBanner } from "@/components/NetworkBanner";
-import { IAPSheet } from "@/components/IAPSheet";
+import { AppText } from "@/components/ui";
+import { ScrollerContext, useScroller } from "@/components/art/moving";
+import { LobbyTopBar } from "@/components/lobby/LobbyTopBar";
+import { FeaturedGameBanner } from "@/components/lobby/FeaturedGameBanner";
+import { GameTile } from "@/components/lobby/GameTile";
+import { GAMES, type GameInfo } from "@/components/lobby/games";
+import { StudioTileArt } from "@/components/lobby/StudioTileArt";
+import { listSlots, type SlotSummary } from "@/services/slotGames";
+import { useCompliance } from "@/components/demo/ComplianceSheet";
+import { useLayout, useTabBarPad } from "@/components/layout/useLayout";
 import { useWalletStore } from "@/stores/walletStore";
-import { useWalletConnect } from "@/hooks/useWalletConnect";
 import { useGameStore } from "@/stores/gameStore";
+import { useUiStore } from "@/stores/uiStore";
 import { balanceApi } from "@/services/api";
-import { initIAP, teardownIAP } from "@/services/iapService";
+import { BRAND, DEMO_NOTICE } from "@/config/brand";
+import { palette, radius, spacing } from "@/theme";
+
+const FEATURED = GAMES.find((g) => g.id === "slot")!;
+const SECTIONS = [
+  { id: "machines", title: "Machines" },
+  { id: "tables", title: "Table games" },
+] as const;
+
+/** A slot folder on the server, as a lobby tile. */
+const slotTile = (s: SlotSummary): GameInfo => ({
+  id: `studio-${s.id}`,
+  title: s.title,
+  description: `${s.lines} lines${s.features.length ? ` with ${s.features.map((f) => ({ free: "free games", hold: "lock and respin", tide: "a rising tide of coins" })[f]).join(" and ")}` : ""}.`,
+  route: { pathname: "/games/studio/[id]", params: { id: s.id } },
+  section: "machines",
+  rtp: `Pays back ${(s.rtp * 100).toFixed(1)}%`,
+  betRange: `Bet ${s.minBet}–${s.maxBet} coins`,
+  isNew: true,
+});
 
 export default function LobbyScreen() {
-  const { isAuthenticated } = useWalletStore();
-  const { disconnect, shortAddress } = useWalletConnect();
+  const isAuthenticated = useWalletStore((s) => s.isAuthenticated);
+  const coinBalance = useGameStore((s) => s.coinBalance);
   const setBalance = useGameStore((s) => s.setBalance);
-  const [iapVisible, setIapVisible] = useState(false);
+  const openBuy = useUiStore((s) => s.openBuy);
+  const openConnect = useUiStore((s) => s.openConnect);
+  const openCompliance = useUiStore((s) => s.openCompliance);
+  const tabPad = useTabBarPad();
+  const { scroller, moved } = useScroller(tabPad);
+  const { isDesktop, contentWidth } = useLayout();
+  const columns = contentWidth >= 1040 ? 3 : contentWidth >= 640 ? 2 : 1;
+  const compliance = useCompliance().data;
+  const blocked = isAuthenticated && !!compliance && !(compliance.age && compliance.regionLicensed);
 
-  const { data: balanceData } = useQuery({
+  const { data: balanceData, refetch: refetchBalance } = useQuery({
     queryKey: ["balance"],
     queryFn: balanceApi.get,
     enabled: isAuthenticated,
     refetchInterval: 15_000,
   });
 
+  // The built-in games must show even when this list cannot be read.
+  const { data: slots = [] } = useQuery({ queryKey: ["slot-games"], queryFn: listSlots, staleTime: 60_000 });
+
   useEffect(() => {
     if (typeof balanceData === "number") setBalance(balanceData);
   }, [balanceData, setBalance]);
 
-  // Init IAP when user is authenticated; tear down on unmount
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    void initIAP();
-    return () => { teardownIAP(); };
-  }, [isAuthenticated]);
+  // Refresh the balance whenever this tab comes into view.
+  useFocusEffect(
+    useCallback(() => {
+      if (isAuthenticated) void refetchBalance();
+    }, [isAuthenticated, refetchBalance]),
+  );
+
+  const openGame = useCallback(
+    (game: GameInfo) => {
+      if (!isAuthenticated) return openConnect();
+      if (blocked) return openCompliance();
+      router.push(game.route);
+    },
+    [isAuthenticated, blocked, openConnect, openCompliance],
+  );
 
   return (
-    <>
-      <NetworkBanner />
-      <IAPSheet visible={iapVisible} onClose={() => setIapVisible(false)} />
+    <View style={styles.root}>
+      {!isDesktop && (
+        <SafeAreaView edges={["top"]} style={styles.top}>
+          <LobbyTopBar isAuthenticated={isAuthenticated} balance={coinBalance} onAddCoins={openBuy} onConnect={openConnect} />
+        </SafeAreaView>
+      )}
       <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
+        style={styles.flex}
+        contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop, { paddingBottom: tabPad + spacing.lg }]}
         showsVerticalScrollIndicator={false}
+        onScroll={moved}
+        onContentSizeChange={moved}
+        scrollEventThrottle={200}
+        testID="lobby-scroll"
       >
-        {/* Hero */}
-        <View style={styles.hero}>
-          <Text style={styles.heroTitle}>NFT PROXY</Text>
-          <Text style={styles.heroSubtitle}>GAMBLE</Text>
-          <Text style={styles.heroTagline}>Play → Win → Own</Text>
+        <ScrollerContext.Provider value={scroller}>
+        <View style={styles.headline}>
+          {isDesktop && (
+            <AppText variant="title" accessibilityRole="header">
+              Lobby
+            </AppText>
+          )}
+          <AppText variant="bodySmall">{BRAND.tagline}</AppText>
+          <AppText variant="caption" testID="lobby-notice">
+            {DEMO_NOTICE}
+          </AppText>
         </View>
 
-        {/* Wallet / Balance */}
-        {isAuthenticated ? (
-          <View style={styles.section}>
-            <BalanceDisplay />
-            <Text style={styles.walletAddress}>{shortAddress}</Text>
-            <Pressable
-              onPress={() => setIapVisible(true)}
-              style={styles.buyCoinsButton}
-              accessibilityRole="button"
-              accessibilityLabel="Buy coins"
-            >
-              <Text style={styles.buyCoinsText}>+ Buy Coins</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <ConnectWalletSheet />
-        )}
-
-        {/* Game selector */}
-        <Text style={styles.sectionHeader}>GAMES</Text>
-
-        <Pressable
-          onPress={() => router.push("/(tabs)/play")}
-          accessibilityRole="button"
-          accessibilityLabel="Play Video Poker — 9/6 Jacks or Better"
-          style={({ pressed }) => [
-            styles.gameCard,
-            pressed && styles.gameCardPressed,
-          ]}
-        >
-          <View style={styles.gameCardInner}>
-            <Text style={styles.gameEmoji}>🃏</Text>
-            <View style={styles.gameInfo}>
-              <Text style={styles.gameTitle}>Video Poker</Text>
-              <Text style={styles.gameSubtitle}>9/6 Jacks or Better</Text>
-              <View style={styles.gameBadgeRow}>
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>RTP 99.54%</Text>
-                </View>
-                <View style={[styles.badge, styles.badgePurple]}>
-                  <Text style={styles.badgeText}>1–5 coins/hand</Text>
-                </View>
-              </View>
+        {blocked && (
+          <Pressable onPress={openCompliance} style={styles.gate} accessibilityRole="button" testID="lobby-compliance">
+            <Ionicons name="shield-outline" size={22} color={palette.gold} />
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong">Complete the simulated licence checks</AppText>
+              <AppText variant="bodySmall">Age and a licensed region are needed before you can buy or play.</AppText>
             </View>
-            <Text style={styles.chevron}>›</Text>
-          </View>
-        </Pressable>
-
-        {/* Paytable teaser */}
-        <GlassCard style={styles.paytableCard}>
-          <Text style={styles.paytableTitle}>PAYTABLE HIGHLIGHTS</Text>
-          {PAYTABLE_ROWS.map(({ hand, mult }) => (
-            <View key={hand} style={styles.paytableRow}>
-              <Text style={styles.paytableHand}>{hand}</Text>
-              <Text style={styles.paytableMult}>{mult}×</Text>
-            </View>
-          ))}
-        </GlassCard>
-
-        {/* Disconnect */}
-        {isAuthenticated && (
-          <Pressable
-            onPress={disconnect}
-            style={styles.disconnectButton}
-            accessibilityRole="button"
-            accessibilityLabel="Disconnect wallet and clear session"
-          >
-            <Text style={styles.disconnectText}>Disconnect Wallet</Text>
+            <Ionicons name="chevron-forward" size={18} color={palette.gold} />
           </Pressable>
         )}
+
+        <FeaturedGameBanner game={FEATURED} onPress={() => openGame(FEATURED)} />
+
+        {SECTIONS.map(({ id, title }) => (
+          <View key={id} style={styles.section}>
+            <AppText variant="overline" style={styles.sectionTitle} accessibilityRole="header">
+              {title}
+            </AppText>
+            <View style={styles.grid}>
+              {GAMES.filter((g) => g.section === id && g.id !== FEATURED.id).map((game) => (
+                <View key={game.id} style={columns === 1 ? styles.cellFull : { width: columns === 2 ? "49.3%" : "32.4%" }}>
+                  <GameTile game={game} tall={columns > 1} onPress={() => openGame(game)} />
+                </View>
+              ))}
+              {(id === "machines" ? slots : []).map((s) => (
+                <View key={s.id} style={columns === 1 ? styles.cellFull : { width: columns === 2 ? "49.3%" : "32.4%" }}>
+                  <GameTile game={slotTile(s)} tall={columns > 1} onPress={() => openGame(slotTile(s))} art={(w, h) => <StudioTileArt slot={s} width={w} height={h} />} />
+                </View>
+              ))}
+            </View>
+          </View>
+        ))}
+
+        {!isAuthenticated && (
+          <AppText variant="caption" align="center">
+            Browse freely. Connect a wallet when you're ready to play.
+          </AppText>
+        )}
+        </ScrollerContext.Provider>
       </ScrollView>
-    </>
+    </View>
   );
 }
 
-const PAYTABLE_ROWS = [
-  { hand: "Royal Flush", mult: 800 },
-  { hand: "Straight Flush", mult: 50 },
-  { hand: "Four of a Kind", mult: 25 },
-  { hand: "Full House", mult: 9 },
-  { hand: "Flush", mult: 6 },
-  { hand: "Jacks or Better", mult: 1 },
-];
-
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
-
-  hero: { alignItems: "center", paddingVertical: spacing.xl },
-  heroTitle: { fontSize: 42, fontWeight: "900", color: colors.neonGreen, letterSpacing: 4 },
-  heroSubtitle: { fontSize: 42, fontWeight: "900", color: colors.textPrimary, letterSpacing: 4 },
-  heroTagline: { ...typography.bodySmall, letterSpacing: 2, marginTop: spacing.sm },
-
-  section: { gap: spacing.sm, alignItems: "center" },
-  walletAddress: { ...typography.mono, color: colors.textMuted },
-  buyCoinsButton: {
-    borderWidth: 1,
-    borderColor: colors.neonGreen,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs,
-  },
-  buyCoinsText: { ...typography.bodySmall, color: colors.neonGreen, fontWeight: "700" },
-
-  sectionHeader: {
-    ...typography.caption,
-    letterSpacing: 3,
-    color: colors.textMuted,
-  },
-
-  gameCard: {
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: "hidden",
-  },
-  gameCardPressed: { opacity: 0.8 },
-  gameCardInner: {
+  root: { flex: 1, backgroundColor: palette.bg },
+  top: { backgroundColor: palette.bg, zIndex: 2 },
+  flex: { flex: 1 },
+  content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.lg, width: "100%", maxWidth: 1240, alignSelf: "center" },
+  contentDesktop: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg },
+  headline: { gap: spacing.xs },
+  gate: {
     flexDirection: "row",
     alignItems: "center",
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  gameEmoji: { fontSize: 40 },
-  gameInfo: { flex: 1, gap: spacing.xs },
-  gameTitle: { ...typography.heading3 },
-  gameSubtitle: { ...typography.bodySmall },
-  gameBadgeRow: { flexDirection: "row", gap: spacing.xs, marginTop: spacing.xs },
-  badge: {
-    backgroundColor: `${colors.neonGreen}22`,
-    borderRadius: radius.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    gap: spacing.s12,
+    padding: spacing.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: `${colors.neonGreen}44`,
+    borderColor: "rgba(233,196,106,0.5)",
+    backgroundColor: "rgba(233,196,106,0.08)",
   },
-  badgePurple: {
-    backgroundColor: `${colors.purple}33`,
-    borderColor: `${colors.purple}66`,
-  },
-  badgeText: { ...typography.caption, color: colors.neonGreen, fontWeight: "600" },
-  chevron: { fontSize: 24, color: colors.textMuted },
-
-  paytableCard: { gap: spacing.xs },
-  paytableTitle: { ...typography.caption, letterSpacing: 2, marginBottom: spacing.xs },
-  paytableRow: { flexDirection: "row", justifyContent: "space-between" },
-  paytableHand: { ...typography.bodySmall },
-  paytableMult: { ...typography.bodySmall, color: colors.neonGreen, fontWeight: "700" },
-
-  disconnectButton: { alignItems: "center", paddingVertical: spacing.sm },
-  disconnectText: { ...typography.bodySmall, color: colors.lose },
+  section: { gap: spacing.s12 },
+  sectionTitle: { marginLeft: spacing.xs },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: "1.4%", rowGap: spacing.s12 },
+  cellFull: { width: "100%" },
 });

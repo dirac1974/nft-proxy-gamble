@@ -2,7 +2,7 @@ import request from "supertest";
 import { Wallet } from "ethers";
 import { keccak256, toUtf8Bytes } from "ethers";
 import { createApp } from "../../src/app.js";
-import { prisma, setupTestDb, teardownTestDb } from "./setup.js";
+import { LICENSED, prisma, setupTestDb, teardownTestDb } from "./setup.js";
 
 // FABLE-2026-07 H-2 end-to-end: the per-user server-seed chain must be
 // continuous (each session's commitment was published by the previous session)
@@ -22,7 +22,7 @@ beforeAll(async () => {
   token = authRes.body.token;
   userId = authRes.body.userId;
   chainHashAtAuth = authRes.body.serverSeedChainHash;
-  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 1000, ageConfirmed: true } });
+  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 1000, ...LICENSED } });
 });
 
 afterAll(() => teardownTestDb());
@@ -31,7 +31,7 @@ async function startSession(): Promise<{ sessionId: string; serverSeedHash: stri
   const res = await request(app)
     .post("/game/start-session")
     .set("Authorization", `Bearer ${token}`)
-    .send({ betAmount: 1 });
+    .send({ coins: 1 });
   return res.body;
 }
 

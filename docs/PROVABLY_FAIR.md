@@ -63,6 +63,35 @@ with `nonce = 0`. Recompute it from the revealed `serverSeed` and your
 must hash to the committed `serverSeedHash`. The app does this on-device
 (`verifyRouletteSpin`) and refuses to trust a spin that fails.
 
+## Verifying a baccarat hand
+
+The shoe is 416 cards in order, card `c` being `c mod 52`. Card `i` of the hand (0 to 5) swaps position `i` with position
+
+```
+i + HMAC_SHA256(serverSeed, `${clientSeed}:${nonce}:baccarat:${i}`)  mod (416 - i)
+```
+
+and is read from position `i`. Cards go player, banker, player, banker, then any third cards. The app replays the hand and
+recomputes the payout (`mobile/src/services/baccaratFair.ts`).
+
+## Verifying a derby race
+
+The race card uses only values you hold before betting, so the odds cannot depend on your bets:
+
+```
+card(i, n) = HMAC_SHA256(serverSeedHash, `${clientSeed}:${nonce}:derby-card:${i}`)  mod n
+```
+
+`card(0, 5)` picks the field. A Fisher-Yates shuffle then runs from the last lane down with `card(1, 6)`, `card(2, 5)` and so on.
+The finish uses the secret seed. For each place, the horse is the one whose weight interval holds
+
+```
+HMAC_SHA256(serverSeed, `${clientSeed}:${nonce}:derby-finish:${place}`)  mod (weight still running)
+```
+
+The app works out the card itself before you bet and replays the race afterwards (`mobile/src/services/derbyFair.ts`). Server and
+app are tested against one shared file, `mobile/src/tests/tableVectors.json`.
+
 ## Verifying a blackjack round
 
 The whole shoe is a committed permutation. Rebuild it from the revealed seeds:

@@ -1,0 +1,138 @@
+# The installed phone app against the real local stack. The same flow drives the Android emulator and the iOS simulator:
+#   maestro test demo/e2e/phone-loop.yaml
+appId: com.example.aurumdemo
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil: { visible: { id: "age-yes" }, timeout: 120000 }
+- takeScreenshot: 01-age
+- tapOn: { id: "age-yes" }
+- tapOn: { id: "onboarding-skip" }
+- tapOn: { id: "topbar-connect" }
+- tapOn: { id: "create-demo-wallet" }
+- extendedWaitUntil: { visible: { id: "lobby-compliance" }, timeout: 60000 }
+- takeScreenshot: 02-lobby
+
+# An unlicensed region is refused, a licensed one passes.
+- tapOn: { id: "lobby-compliance" }
+- tapOn: { id: "compliance-age" }
+- scrollUntilVisible: { element: { id: "compliance-region-DEMO-X" } }
+- tapOn: { id: "compliance-region-DEMO-X" }
+- scrollUntilVisible: { element: { id: "compliance-region-blocked" } }
+- takeScreenshot: 03-unlicensed-region
+- tapOn: { id: "compliance-region-DEMO-A" }
+- scrollUntilVisible: { element: { id: "compliance-identity" }, direction: UP }
+- tapOn: { id: "compliance-identity" }
+- scrollUntilVisible: { element: { id: "compliance-done" } }
+- tapOn: { id: "compliance-done" }
+
+- tapOn: { id: "buy-coins-button" }
+- scrollUntilVisible: { element: { id: "coin-pack-5000" } }
+- tapOn: { id: "coin-pack-5000" }
+- extendedWaitUntil: { visible: ".*5,000.*", timeout: 60000 }
+
+# Centred, because the tab bar covers the bottom of the lobby. The time is long because Maestro waits for the screen to come
+# to rest after each swipe, and the lobby pictures move.
+- scrollUntilVisible: { element: { id: "tile-blackjack" }, centerElement: true, timeout: 90000 }
+- tapOn: { id: "tile-blackjack" }
+- tapOn: { id: "chip-25" }
+- tapOn: { id: "bj-deal" }
+# A hand may offer insurance, may give the player a turn, or may settle at once on a blackjack.
+- extendedWaitUntil: { visible: { id: "bj-insurance-no|bj-stand|bj-result-0" }, timeout: 30000 }
+- tapOn: { id: "bj-insurance-no", optional: true }
+- tapOn: { id: "bj-stand", enabled: true, optional: true }
+- extendedWaitUntil: { visible: { id: "bj-result-0" }, timeout: 30000 }
+- takeScreenshot: 04-blackjack
+
+- launchApp
+- extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
+# The last tile cannot be centred: find it, then go to the end of the list so the tab bar does not cover it.
+- scrollUntilVisible: { element: { id: "tile-baccarat" }, timeout: 90000 }
+- scroll
+- tapOn: { id: "tile-baccarat" }
+- extendedWaitUntil: { visible: { id: "baccarat-bet-banker" }, timeout: 30000 }
+- tapOn: { id: "baccarat-bet-banker" }
+- tapOn: { id: "baccarat-deal" }
+- extendedWaitUntil: { visible: { id: "baccarat-net" }, timeout: 30000 }
+- takeScreenshot: 04b-baccarat
+
+- launchApp
+- extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
+- scrollUntilVisible: { element: { id: "tile-derby" }, centerElement: true, timeout: 90000 }
+- tapOn: { id: "tile-derby" }
+- extendedWaitUntil: { visible: { id: "derby-bet-win-2", enabled: true }, timeout: 30000 }
+- tapOn: { id: "derby-bet-win-2" }
+- tapOn: { id: "derby-start" }
+- extendedWaitUntil: { visible: { id: "derby-result" }, timeout: 60000 }
+- takeScreenshot: 04c-derby
+
+# About 1 spin in 139 wins free games, which wait for the player. The server settles them when the slot is opened again, so
+# spin once more in that case.
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp # signed in and funded after a restart
+      - extendedWaitUntil: { visible: { id: "featured-slot" }, timeout: 60000 }
+      - tapOn: { id: "featured-slot" }
+      - extendedWaitUntil: { visible: { id: "slot-spin" }, timeout: 30000 }
+      - tapOn: { id: "slot-spin" }
+      - extendedWaitUntil: { visible: ".*Fairness verified.*", timeout: 60000 }
+- takeScreenshot: 05-slot
+
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp
+      - extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
+      - scrollUntilVisible: { element: { id: "tile-studio-tidepool_treasure" }, centerElement: true, timeout: 90000 }
+      - takeScreenshot: 05b-studio-lobby
+      - tapOn: { id: "tile-studio-tidepool_treasure" }
+      - extendedWaitUntil: { visible: { id: "slot-spin", enabled: true }, timeout: 30000 }
+      - tapOn: { id: "slot-spin" }
+      - extendedWaitUntil: { visible: { id: "studio-net" }, timeout: 90000 }
+- takeScreenshot: 05c-studio-slot
+
+# Ten hands of video poker. A phone keeps the result, and its own check of it, on screen until the next deal.
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp
+      - extendedWaitUntil: { visible: { id: "lobby-scroll" }, timeout: 60000 }
+      # The first tile is on screen at once. Centring it would scroll it out at the top.
+      - scrollUntilVisible: { element: { id: "tile-video-poker" }, timeout: 90000 }
+      - tapOn: { id: "tile-video-poker" }
+      - extendedWaitUntil: { visible: { id: "poker-lines-10" }, timeout: 30000 }
+      - tapOn: { id: "poker-lines-10" }
+      - tapOn: { id: "poker-game-jacks-or-better" }
+      - extendedWaitUntil: { visible: { id: "deal-button", enabled: true }, timeout: 30000 }
+      - tapOn: { id: "deal-button" }
+      - extendedWaitUntil: { visible: { id: "draw-button", enabled: true }, timeout: 30000 }
+      - tapOn: { id: "hold-1" }
+      - takeScreenshot: 05d-video-poker
+      - tapOn: { id: "draw-button" }
+      - extendedWaitUntil: { visible: ".*Fairness verified.*", timeout: 60000 }
+- takeScreenshot: 05e-video-poker-result
+
+- launchApp
+- extendedWaitUntil: { visible: { id: "tab-wallet" }, timeout: 60000 }
+- tapOn: { id: "tab-wallet" }
+- tapOn: { id: "cashout-button" }
+- scrollUntilVisible: { element: { id: "cashout-confirm" } }
+- takeScreenshot: 06-cash-out
+- tapOn: { id: "cashout-confirm" }
+- extendedWaitUntil: { visible: { id: "cashout-view-wallet" }, timeout: 60000 }
+- tapOn: { id: "cashout-view-wallet" }
+- extendedWaitUntil: { visible: { id: "voucher-open-.*" }, timeout: 60000 }
+- takeScreenshot: 07-wallet
+- tapOn: { id: "voucher-open-.*" }
+# The card and the record load after the page opens and push the button down.
+- extendedWaitUntil: { visible: { id: "voucher-chain-status-.*" }, timeout: 60000 }
+- takeScreenshot: 07b-voucher
+- retry:
+    maxRetries: 2
+    commands:
+      - scrollUntilVisible: { element: { id: "verify-record" }, timeout: 60000 }
+      - tapOn: { id: "verify-record" }
+      - scrollUntilVisible: { element: { id: "verify-result-ok" }, timeout: 60000 }
+- takeScreenshot: 08-voucher-verified

@@ -1,5 +1,6 @@
-version: "3.9"
-
+# Database for running the backend on its own. The chain is a local Hardhat node
+# (contracts/), which the backend only accepts on loopback, so the backend itself
+# runs on the host and not in a container.
 services:
   db:
     image: postgres:16-alpine
@@ -9,7 +10,7 @@ services:
       POSTGRES_PASSWORD: nftp_dev
       POSTGRES_DB: nft_proxy_gamble
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -17,20 +18,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-
-  backend:
-    build: .
-    restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgresql://nftp:nftp_dev@db:5432/nft_proxy_gamble
-      PORT: 3000
-    ports:
-      - "3000:3000"
-    env_file:
-      - .env
 
 volumes:
   pgdata:

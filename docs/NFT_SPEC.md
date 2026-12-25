@@ -1,55 +1,35 @@
-# NFT Voucher Specification (ERC-1155)
+# Voucher and play-record spec (demo)
 
-## Token Details
-- **Standard**: ERC-1155 (semi-fungible for future batch same-value vouchers)
-- **Name**: NFT Proxy Voucher
-- **Symbol**: NPV
-- **Contract**: To be deployed (see Phase 1)
-- **Chain**: Polygon (Amoy testnet first, then mainnet)
-- **Total Supply**: Unlimited (mint on demand per cashout)
+The voucher is a transparent record of a cash-out from a gambling product. It is not a way to present the cash-out as something else.
 
-## On-Chain Storage (Critical for Security)
-```solidity
-mapping(uint256 => uint256) public coinBalance;  // Immutable coin value
-mapping(uint256 => string) public gameType;     // "jacks-or-better-9-6"
-mapping(uint256 => uint256) public mintedAt;    // timestamp
-mapping(uint256 => address) public minter;    // backend address for audit
-```
+| | |
+|---|---|
+| Standard | ERC-1155, one unit per token id |
+| Contract | `contracts/src/DemoPlayVoucher.sol` |
+| Chain | Local Hardhat chain, id 31337 only. The contract reverts on any other chain. |
+| Paid in | `DemoCredit` (DEMO), worthless by design |
 
-## Metadata (Off-Chain for Flexibility)
-TokenURI returns:
-```json
-{
-  "name": "NFT Proxy Voucher #42 - 1,250 Coins",
-  "description": "Redeemable for 12.50 USDC via NFT Proxy Gamble banker contract. Issued from 9/6 Jacks or Better session on 2026-05-22.",
-  "image": "https://api.nftproxygamble.com/vouchers/42.png",  // Dynamic or static voucher art
-  "attributes": [
-    {"trait_type": "Coin Balance", "value": 1250},
-    {"trait_type": "USDC Value", "value": "12.50"},
-    {"trait_type": "Game", "value": "9/6 Jacks or Better"},
-    {"trait_type": "Session ID", "value": "sess_abc123"},
-    {"trait_type": "Minted", "value": "2026-05-22T12:00:00Z"}
-  ]
-}
-```
+## On-chain metadata
+`uri(tokenId)` returns the full JSON and image from the contract itself, so there is no metadata server to trust or lose. Attributes: coins,
+DEMO value, game, games played, rounds played, coins staked, coins won, status, mint time and record hash. They stay readable after
+redemption for audit.
 
-## Redemption Flow
-1. User calls `redeem(tokenId)` from their wallet (signs tx).
-2. Contract checks:
-   - Caller is owner of tokenId
-   - Not already redeemed (burned)
-   - Contract has sufficient USDC balance
-3. Burns the token (ERC-1155 burn)
-4. Transfers `coinBalance[tokenId] * 0.01` USDC to caller
-5. Emits `VoucherRedeemed(tokenId, to, amountUSDC)`
+The four play attributes come from one 32-byte word given to `mint` and readable through `playSummaryOf(tokenId)`: rounds (32 bits),
+coins staked (96), coins won (96), and one bit per game (32), high bits first. `VoucherRenderer.unpackPlay` decodes it. The word is
+zero when nothing was played since the last voucher. The app's Verify button checks these totals against the full record as well as
+checking the record's hash.
 
-## P2P & Trading
-- Standard `safeTransferFrom` / `safeBatchTransferFrom` works out of the box.
-- Users can send to friends, list on OpenSea (with care - value is in redemption, not speculative), or use in future in-app P2P marketplace.
+## Play record
+Built in the same database transaction as the cash-out. It covers everything since the player's previous voucher and links to it through
+`previousRecordHash`, so the records form a chain with no gaps.
 
-## Future Enhancements
-- Soulbound option (non-transferable until redeemed) via flag.
-- Multiple voucher types (different games have different art).
-- On-chain royalty for secondary sales (optional).
+- Contents: totals, purchases, per-game figures, and each settled round with stake, payout, server-seed hash and client seed.
+- Canonical form: JSON with sorted keys, no whitespace, integers only, UTC ISO dates.
+- `recordHash = keccak256(utf8(canonical))`, passed to `mint` and readable through `recordHashOf(tokenId)`.
+- No wallet address or user id inside. The record is public to anyone who knows the token id, and token ids are sequential, so a
+  live product would need a privacy review of this choice.
 
-Claude: Ensure metadata service (simple Express endpoint or Cloudflare Worker) serves fresh JSON based on on-chain data + DB.
+To verify: fetch `GET /vouchers/:tokenId/record`, hash `canonical`, and compare with the chain. The app's **Verify record** button does this on the device.
+
+**What this proves:** the operator has not altered the record since minting. **What it does not prove:** that the record was complete when minted.
+A regulator would still need access to the operator's ledger.

@@ -1,46 +1,44 @@
-import { hmac } from "@noble/hashes/hmac";
-import { sha256 } from "@noble/hashes/sha256";
-import { bytesToHex, hexToBytes } from "@noble/hashes/utils";
+import { ed25519 } from "@noble/curves/ed25519";
+import { hexToBytes } from "@noble/hashes/utils";
+import { useDemoStore } from "@/stores/demoStore";
 import { useWalletStore } from "@/stores/walletStore";
 
-// The public balance verification key is embedded in the app at build time.
-// It is derived server-side as: HMAC-SHA256(JWT_SECRET, "nfpg_balance_v1")
-// The secret never leaves the server — only the derived key is public.
-function getVerifyKey(): Uint8Array | null {
-  const keyHex = process.env.EXPO_PUBLIC_BALANCE_VERIFY_KEY;
-  if (!keyHex || keyHex.length !== 64) return null;
-  try {
-    return hexToBytes(keyHex);
-  } catch {
-    return null;
-  }
-}
+// Balances are signed server-side with Ed25519; the public key comes from GET /demo/config.
+// No key, no balance: verification fails closed.
+
+const HEX64 = /^[0-9a-fA-F]{64}$/;
+const HEX128 = /^[0-9a-fA-F]{128}$/;
+const MAX_AGE_SEC = 60;
 
 export interface SignedBalanceResponse {
   coinBalance: number;
   balanceSig: string;
   sigTimestamp: number;
+  sigAlg?: string;
 }
 
-export function verifyAndExtractBalance(
-  response: SignedBalanceResponse,
-): number | null {
-  const key = getVerifyKey();
-  if (!key) {
-    // Verification key not configured (dev without env var) — skip verification
-    if (process.env.NODE_ENV !== "production") return response.coinBalance;
-    return null; // production: require key
-  }
+export function balancePayload(userId: string, coinBalance: number, sigTimestamp: number): string {
+  return `${userId}:${coinBalance}:${sigTimestamp}`;
+}
 
-  const now = Math.floor(Date.now() / 1000);
-  if (now - response.sigTimestamp > 60) return null; // expired
+export function verifyAndExtractBalance(response: SignedBalanceResponse): number | null {
+  const pub = useDemoStore.getState().config?.balancePublicKey;
+  if (!pub || !HEX64.test(pub)) return null;
+  if (typeof response.sigTimestamp !== "number" || typeof response.balanceSig !== "string") return null;
+  if (response.sigAlg !== undefined && response.sigAlg !== "ed25519") return null;
+  if (!HEX128.test(response.balanceSig)) return null;
+  if (Math.floor(Date.now() / 1000) - response.sigTimestamp > MAX_AGE_SEC) return null;
 
   const userId = useWalletStore.getState().userId;
   if (!userId) return null;
 
-  const payload = `${userId}:${response.coinBalance}:${response.sigTimestamp}`;
-  const expected = bytesToHex(hmac(sha256, key, new TextEncoder().encode(payload)));
-
-  if (expected !== response.balanceSig) return null;
-  return response.coinBalance;
+  const payload = new TextEncoder().encode(balancePayload(userId, response.coinBalance, response.sigTimestamp));
+  try {
+    const ok = ed25519.verify(hexToBytes(response.balanceSig.toLowerCase()), payload, hexToBytes(pub.toLowerCase()), {
+      zip215: false,
+    });
+    return ok ? response.coinBalance : null;
+  } catch {
+    return null;
+  }
 }

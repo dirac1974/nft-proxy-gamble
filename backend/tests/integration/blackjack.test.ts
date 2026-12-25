@@ -1,7 +1,7 @@
 import request from "supertest";
 import { Wallet } from "ethers";
 import { createApp } from "../../src/app.js";
-import { prisma, setupTestDb, teardownTestDb } from "./setup.js";
+import { LICENSED, prisma, setupTestDb, teardownTestDb } from "./setup.js";
 import { generateShoe } from "../../src/services/blackjack.js";
 
 const app = createApp();
@@ -42,7 +42,7 @@ interface RoundResp {
 beforeAll(async () => {
   await setupTestDb();
   await auth();
-  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 5000, ageConfirmed: true } });
+  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 5000, ...LICENSED } });
 });
 
 afterAll(() => teardownTestDb());
@@ -84,9 +84,11 @@ describe("POST /blackjack/deal", () => {
       expect(resp.dealerHoleHidden).toBe(true);
       expect(resp.dealer.length).toBe(1);
       expect(resp.serverSeed).toBeUndefined(); // never leaked mid-round
+      expect(resp.coinBalance).toBe(before - 25);
+    } else {
+      // A blackjack settles the hand at once: lost, returned, or paid 3 to 2.
+      expect([before - 25, before, before + 37]).toContain(resp.coinBalance);
     }
-    // Bet was debited (win/settle may re-credit, but balance moved off `before`).
-    expect(resp.coinBalance).toBeLessThanOrEqual(before);
   });
 
   it("rejects a second deal on the same session (one round per session)", async () => {
@@ -141,6 +143,7 @@ describe("red team", () => {
     const nonceRes = await request(app).get(`/auth/nonce?address=${other.address}`);
     const sig = await other.signMessage((nonceRes.body as { nonce: string }).nonce);
     const otherToken = (await request(app).post("/auth/verify").send({ address: other.address, signature: sig })).body.token;
+    await prisma.user.update({ where: { walletAddress: other.address.toLowerCase() }, data: LICENSED });
 
     const res = await request(app)
       .post("/blackjack/deal")

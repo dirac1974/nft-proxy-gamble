@@ -1,75 +1,55 @@
-const API_HOST = process.env.API_HOST ?? "api.nftproxygamble.com";
-const PRIMARY_PIN = process.env.CERT_PIN_PRIMARY ?? "PLACEHOLDER_PRIMARY_SPKI_SHA256_BASE64";
-const BACKUP_PIN = process.env.CERT_PIN_BACKUP ?? "PLACEHOLDER_BACKUP_SPKI_SHA256_BASE64";
-
-// Cert pinning is only enabled in production EAS builds where real pins are configured.
-// In dev (Expo Go / local), pins are placeholders — pinning is skipped at OS level when
-// the pin value is "PLACEHOLDER_*" because they won't match any real cert fingerprint.
-// This is intentional: dev builds should not be blocked by pinning.
-const PINNING_ENABLED =
-  !PRIMARY_PIN.startsWith("PLACEHOLDER") && !BACKUP_PIN.startsWith("PLACEHOLDER");
+// A demonstration with simulated value. There are no store, payment or wallet-provider settings here.
 
 /** @type {import('@expo/config').ExpoConfig} */
 module.exports = {
   expo: {
-    name: "NFT Proxy Gamble",
-    slug: "nft-proxy-gamble",
-    version: "0.1.0",
+    name: "Aurum Demo",
+    slug: "aurum-demo",
+    version: "0.3.0",
     orientation: "portrait",
     icon: "./assets/icon.png",
-    userInterfaceStyle: "dark",
-    scheme: "nftproxygamble",
+    userInterfaceStyle: "dark", // Android needs expo-system-ui for this, and withDarkFromStart for its navigation bar
+    scheme: "aurumdemo",
     splash: {
       image: "./assets/splash.png",
       resizeMode: "contain",
-      backgroundColor: "#1a0033",
+      backgroundColor: "#07090F",
     },
     assetBundlePatterns: ["**/*"],
     ios: {
-      supportsTablet: false,
-      bundleIdentifier: "com.nftproxygamble.app",
+      supportsTablet: true,
+      requireFullScreen: true,
+      bundleIdentifier: "com.example.aurumdemo",
       infoPlist: {
-        NSCameraUsageDescription: "Used for QR code scanning to connect wallet.",
         ITSAppUsesNonExemptEncryption: false,
-        ...(PINNING_ENABLED
-          ? {
-              NSAppTransportSecurity: {
-                NSPinnedDomains: {
-                  [API_HOST]: {
-                    NSIncludesSubdomains: true,
-                    NSPinnedLeafIdentities: [
-                      { "SPKI-SHA256-BASE64": PRIMARY_PIN },
-                      { "SPKI-SHA256-BASE64": BACKUP_PIN },
-                    ],
-                  },
-                },
-              },
-            }
-          : {}),
+        // Plain HTTP to the demo server on this machine or LAN only; no NSAllowsArbitraryLoads.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
+        NSLocalNetworkUsageDescription: "Connects to the demo server running on your own network.",
       },
     },
     android: {
       adaptiveIcon: {
         foregroundImage: "./assets/adaptive-icon.png",
-        backgroundColor: "#1a0033",
+        backgroundColor: "#07090F",
       },
-      package: "com.nftproxygamble.app",
+      package: "com.example.aurumdemo",
+      // The template adds these; the demo needs none of them.
+      blockedPermissions: [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+      ],
     },
     web: {
       bundler: "metro",
+      output: "single",
       favicon: "./assets/favicon.png",
+      name: "Aurum Demo",
+      backgroundColor: "#07090F",
+      themeColor: "#07090F",
     },
-    plugins: [
-      "expo-router",
-      "expo-secure-store",
-      "expo-iap",
-      "./plugins/withNdkVersion",
-      ...(PINNING_ENABLED ? ["./plugins/withAndroidCertPinning"] : []),
-    ],
-    extra: {
-      apiUrl: process.env.EXPO_PUBLIC_API_URL,
-      contractAddress: process.env.EXPO_PUBLIC_CONTRACT_ADDRESS,
-    },
+    plugins: ["expo-router", "expo-secure-store", "./plugins/withLocalCleartext", "./plugins/withDarkFromStart"],
     experiments: {
       typedRoutes: true,
     },

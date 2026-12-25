@@ -1,7 +1,7 @@
 import request from "supertest";
 import { Wallet } from "ethers";
 import { createApp } from "../../src/app";
-import { prisma, setupTestDb, teardownTestDb } from "./setup";
+import { LICENSED, prisma, setupTestDb, teardownTestDb } from "./setup";
 
 // Env vars set by tests/setup.ts before this module loads.
 
@@ -18,9 +18,8 @@ beforeAll(async () => {
   const authRes = await request(app).post("/auth/verify").send({ address: testWallet.address, signature });
   authToken = (authRes.body as { token: string }).token;
   userId = (authRes.body as { userId: string }).userId;
-  // Seed balance + age confirmation (cashout is gated on ageConfirmed; a real
-  // user reaches these flows only after accepting the 18+ modal → /auth/confirm-age).
-  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 1000, ageConfirmed: true } });
+  // Seed balance + the simulated licence checks that play and cash-out need.
+  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 1000, ...LICENSED } });
 });
 
 afterAll(() => teardownTestDb());
@@ -30,7 +29,7 @@ describe("POST /game/start-session", () => {
     const res = await request(app)
       .post("/game/start-session")
       .set("Authorization", `Bearer ${authToken}`)
-      .send({ betAmount: 1 });
+      .send({ coins: 1 });
 
     expect(res.status).toBe(201);
     expect(res.body.sessionId).toBeTruthy();
@@ -43,7 +42,7 @@ describe("POST /game/start-session", () => {
     const res = await request(app)
       .post("/game/start-session")
       .set("Authorization", `Bearer ${authToken}`)
-      .send({ betAmount: 5 });
+      .send({ coins: 5 });
     expect(res.status).toBe(402);
     // Restore balance
     await prisma.user.update({ where: { id: userId }, data: { coinBalance: 1000 } });
@@ -57,7 +56,7 @@ describe("full game flow: start → deal → draw", () => {
     const startRes = await request(app)
       .post("/game/start-session")
       .set("Authorization", `Bearer ${authToken}`)
-      .send({ betAmount: 2 });
+      .send({ coins: 2 });
     sessionId = (startRes.body as { sessionId: string }).sessionId;
 
     const balanceBefore = (
@@ -79,7 +78,7 @@ describe("full game flow: start → deal → draw", () => {
     const balanceAfter = balanceRes.body.coinBalance as number;
     expect(balanceAfter).toBe(balanceBefore - 2);
     // Verify signed balance format
-    expect(balanceRes.body.balanceSig).toMatch(/^[0-9a-f]{64}$/);
+    expect(balanceRes.body.balanceSig).toMatch(/^[0-9a-f]{128}$/);
   });
 
   it("draw returns rank, payout, serverSeed, signed balance, and final hand", async () => {
@@ -95,7 +94,7 @@ describe("full game flow: start → deal → draw", () => {
     // Commit-reveal: serverSeed revealed on draw
     expect((drawRes.body as { serverSeed: string }).serverSeed).toBeTruthy();
     // Signed balance: balanceSig + sigTimestamp present
-    expect((drawRes.body as { balanceSig: string }).balanceSig).toMatch(/^[0-9a-f]{64}$/);
+    expect((drawRes.body as { balanceSig: string }).balanceSig).toMatch(/^[0-9a-f]{128}$/);
     expect(typeof (drawRes.body as { sigTimestamp: number }).sigTimestamp).toBe("number");
   });
 
@@ -129,7 +128,7 @@ describe("POST /game/cashout", () => {
     const startRes = await request(app)
       .post("/game/start-session")
       .set("Authorization", `Bearer ${authToken}`)
-      .send({ betAmount: 1 });
+      .send({ coins: 1 });
     cashoutSessionId = (startRes.body as { sessionId: string }).sessionId;
   });
 
@@ -143,7 +142,7 @@ describe("POST /game/cashout", () => {
     expect((res.body as { voucherId: string }).voucherId).toBeTruthy();
     expect((res.body as { mintStatus: string }).mintStatus).toBe("PENDING");
     // Signed balance in cashout response
-    expect((res.body as { balanceSig: string }).balanceSig).toMatch(/^[0-9a-f]{64}$/);
+    expect((res.body as { balanceSig: string }).balanceSig).toMatch(/^[0-9a-f]{128}$/);
     expect(typeof (res.body as { sigTimestamp: number }).sigTimestamp).toBe("number");
     // Post-cashout balance should be 900 (1000 - 100)
     expect((res.body as { coinBalance: number }).coinBalance).toBe(900);

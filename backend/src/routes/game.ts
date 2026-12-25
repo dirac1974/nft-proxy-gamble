@@ -2,72 +2,132 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db/client.js";
 import { requireAuth } from "../middleware/auth.js";
+import { requireCanWager } from "../middleware/responsibleGaming.js";
 import { AppError } from "../middleware/errorHandler.js";
-import { requireAllowedJurisdiction } from "../middleware/jurisdictionBlock.js";
-import { unattestedRateLimit } from "../middleware/attestationRateLimit.js";
-import {
-  generateClientSeed,
-  createHandRecord,
-  resolveHand,
-} from "../services/videoPoker.js";
-import { consumeServerSeed, prismaChainStore } from "../services/serverSeedChain.js";
-import {
-  VARIANT_GAME_TYPE,
-  variantFromGameType,
-  resolveVariantHand,
-} from "../services/pokerVariants.js";
-import { mintVoucher } from "../services/mintOrchestrator.js";
+import { moneyPathRateLimit } from "../middleware/attestationRateLimit.js";
+import { generateClientSeed, generateDeck, picker } from "../services/videoPoker.js";
+import { CLIENT_SEED_MESSAGE, CLIENT_SEED_RE, consumeServerSeed, expectedServerSeedHashSchema, prismaChainStore } from "../services/serverSeedChain.js";
+import { currentTable, pokerSettings } from "../services/pokerSettings.js";
+import { COIN_VALUES, MAX_COINS, MAX_STAKE, MODES, dealTimes, drawRound, gameOf, playId, readPlayId, rulesFor, type Play, type Rules } from "../videopoker/engine.js";
 import { signBalance } from "../services/balanceSigning.js";
-import { recordAnalyticsEvent, getRiskLevel } from "../services/analyticsService.js";
-import { checkDeviceAttestation } from "../services/deviceAttestationService.js";
-import type { HandRecord, AttestationPlatform } from "../types/index.js";
-
-const MIN_COIN_BALANCE = 100;
-const MAX_CASHOUTS_PER_DAY = 5;
+import { lockLedger, recordSettledRound } from "../services/playRecord.js";
+import { queueAnalytics } from "../services/analyticsService.js";
+import {
+  MAX_CASHOUT_COINS,
+  MIN_CASHOUT_COINS,
+  attestationFromHeaders,
+  performCashout,
+} from "../services/cashoutService.js";
+import type { HandRecord } from "../types/index.js";
 
 const router = Router();
 
-// POST /game/start-session
-const startSchema = z.object({
-  betAmount: z.number().int().min(1).max(5),
-  clientSeed: z.string().optional(),
-  // Video poker variant (default Jacks or Better). Same deck derivation + seed
-  // chain; only hand evaluation + paytable differ (see services/pokerVariants.ts).
-  variant: z.enum(["jacks-or-better", "bonus-poker", "deuces-wild"]).optional(),
+const HAND = 0; // one hand per session: afterwards its seed is public
+
+/** The rules a session was opened with. 409 for a session of another game. */
+function rulesOf(gameType: string): { play: Play; rules: Rules } {
+  const play = readPlayId(gameType);
+  const rules = play && rulesFor(play);
+  if (!rules) throw new AppError(409, "Not a video poker session.");
+  return { play, rules };
+}
+
+/** Refuse a bet under a pay table that is no longer the one on offer, or on a closed game. */
+async function requireOffered(play: Pick<Play, "game" | "table">): Promise<void> {
+  const now = await currentTable(play.game);
+  if (!now?.open) throw new AppError(409, "This game is closed at the moment.", { code: "GAME_CLOSED" });
+  if (now.table !== play.table) throw new AppError(409, "The pay table has changed. Look at the new pays before you bet.", { code: "PAY_TABLE_CHANGED" });
+}
+
+const carryKey = (p: Pick<Play, "game" | "lines" | "coinValue">) => `${p.game}:${p.lines}:${p.coinValue}`;
+const none = (lines: number) => new Array<number>(lines).fill(1);
+
+// GET /game/poker: which pay table each video poker game uses now, and which are open.
+router.get("/poker", async (_req, res, next) => {
+  try {
+    res.json({ games: await pokerSettings() });
+  } catch (err) {
+    next(err);
+  }
 });
 
-router.post("/start-session", requireAuth, async (req, res, next) => {
+// GET /game/carry: the Carry X multipliers waiting for this player's next hands.
+const carrySchema = z.object({ game: z.string().max(40), lines: z.coerce.number().int().min(1).max(10), coinValue: z.coerce.number().int().min(1).max(100) });
+router.get("/carry", requireAuth, async (req, res, next) => {
   try {
-    const { betAmount, clientSeed: clientSeedOverride, variant } = startSchema.parse(req.body);
+    const q = carrySchema.parse(req.query);
+    const row = await prisma.pokerCarry.findUnique({ where: { userId_key: { userId: req.user!.userId, key: carryKey(q) } } });
+    res.json({ times: row?.times ?? none(q.lines) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /game/open: a hand that was dealt and paid for but not finished, so that a closed browser or a dead battery does
+// not lose it.
+router.get("/open", requireAuth, async (req, res, next) => {
+  try {
+    const s = await prisma.gameSession.findFirst({
+      where: { userId: req.user!.userId, state: "AWAITING_DRAW", gameType: { startsWith: "vp:" } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!s) return void res.json({ hand: null });
+    const hand = (s.hands as unknown as HandRecord[])[0]!;
+    res.json({ hand: { sessionId: s.id, ...readPlayId(s.gameType)!, stake: s.betAmount, serverSeedHash: s.serverSeedHash, clientSeed: s.clientSeed, dealtCards: hand.deck, times: hand.times } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /game/start-session
+const startSchema = z.object({
+  game: z.string().max(40).default("jacks-or-better"),
+  // The pay table the player is looking at. Left out: whichever is on offer.
+  table: z.string().max(40).optional(),
+  mode: z.enum(MODES.map((m) => m.id) as [Play["mode"], ...Play["mode"][]]).default("hands"),
+  lines: z.number().int().min(1).max(100).default(1),
+  coins: z.number().int().min(1).max(MAX_COINS),
+  coinValue: z.number().int().refine((v) => (COIN_VALUES as readonly number[]).includes(v), `coinValue must be one of ${COIN_VALUES.join(", ")}`).default(1),
+  clientSeed: z.string().regex(CLIENT_SEED_RE, CLIENT_SEED_MESSAGE).optional(),
+  expectedServerSeedHash: expectedServerSeedHashSchema,
+});
+
+router.post("/start-session", requireAuth, requireCanWager, async (req, res, next) => {
+  try {
+    const { clientSeed: clientSeedOverride, expectedServerSeedHash, table, ...bet } = startSchema.parse(req.body);
     const userId = req.user!.userId;
-    const gameType = VARIANT_GAME_TYPE[variant ?? "jacks-or-better"];
+    if (!gameOf(bet.game)) throw new AppError(400, "No such video poker game");
+    const play: Play = { ...bet, table: table ?? (await currentTable(bet.game))!.table };
+    await requireOffered(play);
+    const rules = rulesFor(play);
+    if (!rules) throw new AppError(400, `That bet is not offered. The most a hand can cost is ${MAX_STAKE} coins.`);
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { coinBalance: true },
     });
     if (!user) throw new AppError(404, "User not found");
-    if (user.coinBalance < betAmount) throw new AppError(402, "Insufficient coin balance");
+    if (user.coinBalance < rules.stake) throw new AppError(402, "Insufficient coin balance");
 
     // Consume the pre-committed server seed from the user's chain (FABLE-2026-07
     // H-2). serverSeedHash for this session was published as nextServerSeedHash
     // in the previous session, so it was fixed before this clientSeed exists.
-    const { serverSeed, serverSeedHash, nextServerSeedHash } = await consumeServerSeed(
-      prismaChainStore,
-      userId,
-    );
+    const { serverSeed, serverSeedHash, nextServerSeedHash } = await consumeServerSeed(prismaChainStore, userId, expectedServerSeedHash);
     const clientSeed = clientSeedOverride ?? generateClientSeed();
 
+    // The pay table is part of the game type, so the hand is always settled by the
+    // rules it was dealt under, and the play record says which they were.
     const session = await prisma.gameSession.create({
-      data: { userId, betAmount, serverSeed, serverSeedHash, clientSeed, gameType },
+      data: { userId, betAmount: rules.stake, serverSeed, serverSeedHash, clientSeed, gameType: playId(play) },
     });
 
     res.status(201).json({
       sessionId: session.id,
-      gameType,
+      gameType: session.gameType,
+      table: play.table,
+      stake: rules.stake,
       serverSeedHash,
       clientSeed,
-      betAmount,
       // Commitment for the NEXT session's server seed (H-2 chain continuity).
       nextServerSeedHash,
     });
@@ -77,18 +137,15 @@ router.post("/start-session", requireAuth, async (req, res, next) => {
 });
 
 // POST /game/deal
-router.post("/deal", requireAuth, async (req, res, next) => {
+router.post("/deal", requireAuth, requireCanWager, async (req, res, next) => {
   try {
     const { sessionId } = z.object({ sessionId: z.string() }).parse(req.body);
     const userId = req.user!.userId;
 
     const session = await prisma.gameSession.findUnique({ where: { id: sessionId } });
     if (!session || session.userId !== userId) throw new AppError(404, "Session not found");
-    // Cross-game guard: /game/deal is video poker only (any variant). Roulette /
-    // blackjack sessions resolve via their own routes.
-    if (!variantFromGameType(session.gameType)) {
-      throw new AppError(409, "Not a video poker session.");
-    }
+    // Cross-game guard: every other game has its own routes.
+    const { play, rules } = rulesOf(session.gameType);
     if (session.state !== "ACTIVE") throw new AppError(409, "Session is not in ACTIVE state");
 
     const hands = session.hands as unknown as HandRecord[];
@@ -106,6 +163,9 @@ router.post("/deal", requireAuth, async (req, res, next) => {
       throw new AppError(409, "This session already played its hand. Start a new session for the next hand.");
     }
 
+    // A session opened under a better pay table must not be kept back for later.
+    await requireOffered(play);
+
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { coinBalance: true },
@@ -113,24 +173,47 @@ router.post("/deal", requireAuth, async (req, res, next) => {
     if (!user) throw new AppError(404, "User not found");
     if (user.coinBalance < session.betAmount) throw new AppError(402, "Insufficient coin balance");
 
-    const handNumber = hands.length;
-    const hand = createHandRecord(handNumber, session.serverSeed, session.clientSeed);
-    const newHands = [...hands, hand] as unknown as object[];
+    const dealt = generateDeck(session.serverSeed, session.clientSeed, HAND, rules.game.deck).slice(0, 5);
+    let times = none(rules.lines);
+    if (rules.mode.id === "times") times.fill(dealTimes(picker(session.serverSeed, session.clientSeed, HAND)));
 
     // Atomic conditional decrement closes the race window between the read above
     // and the write here. Without the `coinBalance: { gte: betAmount }` guard,
     // parallel /game/deal calls could each see sufficient balance and all decrement,
     // taking the balance negative.
+    //
+    // Session claim (one deal per session): a single conditional UPDATE that
+    // requires state='ACTIVE' AND hands='[]'. Without it, N parallel /deal calls
+    // on one session all passed the read-side checks above and each debited
+    // betAmount for the same hand. A loser queued on the row lock re-evaluates
+    // the predicate against the winner's committed row (hands=[hand]) → 0 rows → 409.
+    let claimLost = false;
     try {
       await prisma.$transaction(async (tx) => {
+        await lockLedger(tx, userId);
+        if (rules.mode.id === "carry") {
+          // Taken off the shelf as they are used: two hands open at once cannot both have them.
+          const where = { userId_key: { userId, key: carryKey(play) } };
+          const row = await tx.pokerCarry.findUnique({ where });
+          if (row) {
+            times = row.times;
+            await tx.pokerCarry.delete({ where });
+          }
+        }
+        const hand: HandRecord = { handNumber: HAND, deck: dealt, times, holds: [], rank: null, payout: 0 };
+        const claimed = await tx.$executeRaw`
+          UPDATE "GameSession"
+          SET "state" = 'AWAITING_DRAW', "hands" = ${JSON.stringify([hand])}::jsonb, "updatedAt" = NOW()
+          WHERE "id" = ${sessionId} AND "userId" = ${userId}
+            AND "state" = 'ACTIVE' AND "hands" = '[]'::jsonb`;
+        if (claimed !== 1) {
+          claimLost = true;
+          throw Object.assign(new Error("claim lost"), { code: "P2025" });
+        }
         const updated = await tx.user.update({
           where: { id: userId, coinBalance: { gte: session.betAmount } },
           data: { coinBalance: { decrement: session.betAmount } },
           select: { coinBalance: true },
-        });
-        await tx.gameSession.update({
-          where: { id: sessionId },
-          data: { state: "AWAITING_DRAW", hands: newHands },
         });
         await tx.transaction.create({
           data: {
@@ -143,6 +226,7 @@ router.post("/deal", requireAuth, async (req, res, next) => {
         });
       });
     } catch (e) {
+      if (claimLost) throw new AppError(409, "This session already played its hand. Start a new session for the next hand.");
       if ((e as { code?: string }).code === "P2025") {
         // The conditional update found no matching row → balance dropped below
         // betAmount in a parallel call between our read and write.
@@ -152,8 +236,9 @@ router.post("/deal", requireAuth, async (req, res, next) => {
     }
 
     res.json({
-      handNumber,
-      dealtCards: hand.deck.slice(0, 5),
+      handNumber: HAND,
+      dealtCards: dealt,
+      times,
       serverSeedHash: session.serverSeedHash,
     });
   } catch (err) {
@@ -167,6 +252,30 @@ const drawSchema = z.object({
   holds: z.array(z.boolean()).length(5),
 });
 
+/** The hand as the draw settles it: the same every time it is worked out. */
+function settle(session: { serverSeed: string; clientSeed: string }, rules: Rules, holds: boolean[], times: number[]) {
+  const deck = generateDeck(session.serverSeed, session.clientSeed, HAND, rules.game.deck);
+  const round = drawRound(rules, deck, holds, times, picker(session.serverSeed, session.clientSeed, HAND));
+  const lines = round.lines.map((l) => ({ cards: l.cards, rank: rules.game.rows[l.row]?.code ?? "LOSE", times: l.times, win: l.win, next: l.next }));
+  return { drawnCards: lines[0]!.cards, holds, rank: lines[0]!.rank, payout: round.total, lines, window: round.window, serverSeed: session.serverSeed };
+}
+
+// GET /game/settled/:sessionId: a finished hand once more, for a player whose answer to /draw was lost on the way.
+router.get("/settled/:sessionId", requireAuth, async (req, res, next) => {
+  try {
+    const userId = req.user!.userId;
+    const session = await prisma.gameSession.findUnique({ where: { id: String(req.params.sessionId) }, include: { user: { select: { coinBalance: true } } } });
+    if (!session || session.userId !== userId) throw new AppError(404, "Session not found");
+    const { rules } = rulesOf(session.gameType);
+    const hand = (session.hands as unknown as HandRecord[])[0];
+    // The seed is in the answer, so only a hand that has been drawn and paid may be asked for.
+    if (!hand || hand.rank === null || session.state === "AWAITING_DRAW") throw new AppError(409, "This hand is not finished");
+    res.json({ ...settle(session, rules, hand.holds, hand.times), ...signBalance(userId, session.user.coinBalance) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post("/draw", requireAuth, async (req, res, next) => {
   try {
     const { sessionId, holds } = drawSchema.parse(req.body);
@@ -174,23 +283,18 @@ router.post("/draw", requireAuth, async (req, res, next) => {
 
     const session = await prisma.gameSession.findUnique({ where: { id: sessionId } });
     if (!session || session.userId !== userId) throw new AppError(404, "Session not found");
-    const variant = variantFromGameType(session.gameType);
-    if (!variant) throw new AppError(409, "Not a video poker session.");
+    const { play, rules } = rulesOf(session.gameType);
     if (session.state !== "AWAITING_DRAW") throw new AppError(409, "Session is not awaiting draw");
 
     const hands = session.hands as unknown as HandRecord[];
     const currentHand = hands[hands.length - 1];
     if (!currentHand) throw new AppError(500, "No active hand found");
 
-    // Jacks or Better keeps the original code path (unchanged); Bonus Poker and
-    // Deuces Wild dispatch to the variant evaluator (same deck, different rules).
-    const { drawnCards, rank, payout } =
-      variant === "jacks-or-better"
-        ? resolveHand(currentHand, holds, session.betAmount)
-        : resolveVariantHand(currentHand.deck, holds, session.betAmount, variant);
+    const answer = settle(session, rules, holds, currentHand.times);
+    const { lines, payout, rank } = answer;
 
     currentHand.holds = holds;
-    currentHand.rank = rank as HandRecord["rank"];
+    currentHand.rank = rank;
     currentHand.payout = payout;
 
     // Atomic conditional session transition: prevents parallel /draw calls
@@ -201,6 +305,7 @@ router.post("/draw", requireAuth, async (req, res, next) => {
     let updatedUser: { coinBalance: number };
     try {
       const result = await prisma.$transaction(async (tx) => {
+        const now = await lockLedger(tx, userId);
         await tx.gameSession.update({
           where: { id: sessionId, state: "AWAITING_DRAW" },
           data: {
@@ -214,6 +319,10 @@ router.post("/draw", requireAuth, async (req, res, next) => {
           data: { coinBalance: { increment: payout } },
           select: { coinBalance: true },
         });
+        if (rules.mode.id === "carry") {
+          const key = carryKey(play), next = lines.map((l) => l.next);
+          await tx.pokerCarry.upsert({ where: { userId_key: { userId, key } }, create: { userId, key, times: next }, update: { times: next } });
+        }
         if (payout > 0) {
           await tx.transaction.create({
             data: {
@@ -225,6 +334,7 @@ router.post("/draw", requireAuth, async (req, res, next) => {
             },
           });
         }
+        await recordSettledRound(tx, session, { stake: session.betAmount, payout, settledAt: now });
         return u;
       });
       updatedUser = result;
@@ -237,173 +347,43 @@ router.post("/draw", requireAuth, async (req, res, next) => {
     }
 
     // Non-blocking — analytics should never block game play
-    recordAnalyticsEvent(userId, { type: "game_result", win: payout > 0 }).catch(
-      (err) => console.error("[analytics] draw event error:", err),
-    );
+    queueAnalytics(userId, { type: "game_result", win: payout > 0 });
 
-    res.json({
-      drawnCards,
-      holds,
-      rank,
-      payout,
-      serverSeed: session.serverSeed,
-      ...signBalance(userId, updatedUser.coinBalance),
-    });
+    res.json({ ...answer, ...signBalance(userId, updatedUser.coinBalance) });
   } catch (err) {
     next(err);
   }
 });
 
-// POST /game/cashout
+// POST /game/cashout — legacy session-anchored cashout. Kept for backward
+// compatibility (older mobile builds open an empty roulette session just to
+// cash out); new clients use POST /wallet/cashout. Both share
+// services/cashoutService.ts, so limits, gates, atomicity and minting are
+// identical. The anchor must be an ACTIVE session of a real game type —
+// internal "wallet-cashout" rows are rejected, and so is a session whose round is
+// still being played.
 const cashoutSchema = z.object({
-  sessionId: z.string(),
-  coinsToCashout: z.number().int().min(MIN_COIN_BALANCE),
+  sessionId: z.string().min(1).max(64),
+  coinsToCashout: z.number().int().min(MIN_CASHOUT_COINS).max(MAX_CASHOUT_COINS),
 });
 
-router.post("/cashout", requireAuth, requireAllowedJurisdiction, unattestedRateLimit, async (req, res, next) => {
+router.post("/cashout", requireAuth, moneyPathRateLimit, async (req, res, next) => {
   try {
     const { sessionId, coinsToCashout } = cashoutSchema.parse(req.body);
     const userId = req.user!.userId;
-
-    const session = await prisma.gameSession.findUnique({ where: { id: sessionId } });
-    if (!session || session.userId !== userId) throw new AppError(404, "Session not found");
-    if (session.state !== "ACTIVE") throw new AppError(409, "Session must be ACTIVE to cashout");
-
-    // Only fetch the three fields we actually use here — avoid pulling the full
-    // User row (which includes timestamps + future PII) into a money-path read.
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { ageConfirmed: true, coinBalance: true, walletAddress: true },
+    const r = await performCashout({
+      userId,
+      coinsToCashout,
+      anchor: { kind: "session", sessionId },
+      ip: req.ip,
+      attestation: attestationFromHeaders(req),
     });
-    if (!user) throw new AppError(404, "User not found");
-    if (!user.ageConfirmed) throw new AppError(403, "Age confirmation required before cashout.");
-    // Pre-check is a UX early-out — the real guard is the atomic conditional
-    // decrement in the transaction below (B-1 fix). Without this early-out a
-    // user with insufficient balance pays for two findUnique + risk lookup
-    // before getting their 402.
-    if (user.coinBalance < coinsToCashout) throw new AppError(402, "Insufficient coin balance");
-
-    // Block BLOCKED-risk users from cashing out
-    const currentRisk = await getRiskLevel(userId);
-    if (currentRisk === "BLOCKED") {
-      throw new AppError(403, "Account flagged for suspicious activity. Please contact support.");
-    }
-
-    // Device attestation check (shadow mode until DEVICE_ATTESTATION_ENFORCE=true)
-    const attestPlatform = req.headers["x-attestation-platform"] as AttestationPlatform | undefined;
-    const attestToken = req.headers["x-attestation-token"] as string | undefined;
-    const attestChallenge = req.headers["x-attestation-challenge"] as string | undefined;
-    const { allowed: attestOk } = await checkDeviceAttestation(attestPlatform, attestToken, userId, req.ip, attestChallenge);
-    if (!attestOk) {
-      throw new AppError(403, "Device attestation failed. Please update the app.");
-    }
-
-    // Rate limit: max 5 cashouts per calendar day per user
-    const startOfDay = new Date();
-    startOfDay.setUTCHours(0, 0, 0, 0);
-    const cashoutsToday = await prisma.transaction.count({
-      where: {
-        userId,
-        type: "CASHOUT_MINT",
-        createdAt: { gte: startOfDay },
-      },
-    });
-    if (cashoutsToday >= MAX_CASHOUTS_PER_DAY) {
-      throw new AppError(
-        429,
-        `Daily cashout limit reached (${MAX_CASHOUTS_PER_DAY}/day). Try again tomorrow.`,
-      );
-    }
-
-    // Atomic conditional decrement: protects against parallel cashouts on multiple
-    // ACTIVE sessions racing past the user.coinBalance < coinsToCashout check above.
-    // Without this guard, a user with N ACTIVE sessions could fire N parallel
-    // cashouts each draining `coinsToCashout`, taking the balance negative and
-    // minting more vouchers than the balance covers.
-    let voucher: Awaited<ReturnType<typeof prisma.nFTVoucher.create>>;
-    let postBalance: number;
-    try {
-      const result = await prisma.$transaction(async (tx) => {
-        const updatedUser = await tx.user.update({
-          where: { id: userId, coinBalance: { gte: coinsToCashout } },
-          data: { coinBalance: { decrement: coinsToCashout } },
-          select: { coinBalance: true },
-        });
-        await tx.gameSession.update({
-          where: { id: sessionId, state: "ACTIVE" },
-          data: { state: "CASHED_OUT" },
-        });
-        const v = await tx.nFTVoucher.create({
-          data: {
-            userId,
-            sessionId,
-            coinBalance: coinsToCashout,
-            gameType: session.gameType,
-            mintStatus: "PENDING",
-          },
-        });
-        await tx.transaction.create({
-          data: {
-            userId,
-            type: "CASHOUT_MINT",
-            coinDelta: -coinsToCashout,
-            balanceAfter: updatedUser.coinBalance,
-            sessionId,
-          },
-        });
-        return { v, balance: updatedUser.coinBalance };
-      });
-      voucher = result.v;
-      postBalance = result.balance;
-    } catch (e) {
-      if ((e as { code?: string }).code === "P2025") {
-        // Either the user balance dropped below coinsToCashout in a parallel
-        // cashout, or another request transitioned this session out of ACTIVE.
-        throw new AppError(409, "Cashout could not be completed atomically — balance or session state changed.");
-      }
-      throw e;
-    }
-
-    // Non-blocking analytics event for cashout
-    recordAnalyticsEvent(userId, { type: "cashout" }).catch(
-      (err) => console.error("[analytics] cashout event error:", err),
-    );
-
-    // Async mint — client polls /nfts/:id for status
-    triggerMint(voucher.id, user.walletAddress, coinsToCashout, session.gameType, sessionId).catch(
-      (err) => console.error("[mint] failed for voucher", voucher.id, err),
-    );
-
     res.status(202)
-      .header("X-Cashout-Remaining", String(MAX_CASHOUTS_PER_DAY - cashoutsToday - 1))
-      .json({
-        voucherId: voucher.id,
-        mintStatus: "PENDING",
-        ...signBalance(userId, postBalance),
-      });
+      .header("X-Cashout-Remaining", String(r.remainingToday))
+      .json({ voucherId: r.voucherId, mintStatus: r.mintStatus, ...signBalance(userId, r.postBalance) });
   } catch (err) {
     next(err);
   }
 });
-
-async function triggerMint(
-  voucherId: string,
-  walletAddress: string,
-  coinAmount: number,
-  gameType: string,
-  sessionId: string,
-): Promise<void> {
-  await prisma.nFTVoucher.update({ where: { id: voucherId }, data: { mintStatus: "MINTING" } });
-  try {
-    const { txHash, tokenId } = await mintVoucher(walletAddress, coinAmount, gameType, sessionId);
-    await prisma.nFTVoucher.update({
-      where: { id: voucherId },
-      data: { mintStatus: "MINTED", txHash, tokenId },
-    });
-  } catch (err) {
-    await prisma.nFTVoucher.update({ where: { id: voucherId }, data: { mintStatus: "FAILED" } });
-    throw err;
-  }
-}
 
 export default router;

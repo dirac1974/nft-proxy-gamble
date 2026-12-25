@@ -1,111 +1,106 @@
-# NFT Proxy Gamble Platform
+# Aurum: licensed-gaming demo with auditable NFT vouchers
 
-**A secure, fair, cross-platform mobile gaming platform using NFTs as a regulatory-friendly proxy for coin balances and value transfer in select jurisdictions.**
+> **Demo. No real money.** A live version of this product would be gambling and would need a gambling licence
+> wherever it is offered. This branch cannot take payments, use a public blockchain or pay out anything of value.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+Aurum is a working proof of concept of an online casino whose cash-out vouchers are ERC-1155 NFTs. Each voucher
+carries its own on-chain metadata and the hash of a **play record**: every round played, every coin staked and won since
+the last cash-out. Anyone holding the voucher can recompute that hash and check it against the chain.
 
-> **🚨 IMPORTANT FOR CLAUDE**: Start every session by reading these two files in order:
-> 1. `docs/DEVELOPMENT_MEMORY.md` (permanent standards)
-> 2. `docs/GROK_FEEDBACK.md` (live feedback + current action items — updated every 6 hours by Grok)
+It exists to be assessed by a gaming lawyer, a regulator or a licensed operator before any decision about a live product.
 
-## Overview
+## Run it
 
-This platform allows users to:
-- Purchase coins via native iOS App Store and Google Play in-app purchases (IAP).
-- Play skill/entertainment games (starting with **9/6 Jacks or Better Video Poker**).
-- Cash out remaining coin balance as an **ERC-1155 NFT voucher** stored in the user's self-custodial wallet (MetaMask, Trust Wallet, etc.).
-- Redeem the NFT with the platform's "banker" smart contract for equivalent USDC.
-- Transfer NFTs P2P to other players/wallets.
-- Expand to multiple games (Blackjack, Slots, etc.) via modular architecture.
-
-**Key Innovation**: NFTs act as portable, on-chain proof-of-balance vouchers. This design helps navigate certain gambling regulations by framing interactions as collectible NFTs + entertainment software, while providing true self-custody and crypto redemption.
-
-**Tech Stack (to be implemented by Claude)**:
-- **Smart Contracts**: Solidity (ERC-1155 with on-chain coin balance storage + USDC redemption), Hardhat, Polygon (or Base/Optimism for low fees).
-- **Backend**: Node.js + TypeScript + Express + Prisma + PostgreSQL (game sessions, IAP verification, mint orchestration, audit logs).
-- **Mobile App**: React Native + Expo (iOS/Android), TypeScript, react-native-iap, viem + WalletConnect for wallet integration, beautiful casino UI with animations.
-- **Shared**: TypeScript types, paytables, provably-fair RNG utilities.
-
-**Security & Fairness First**: Server-authoritative game logic with verifiable seeds, role-based access control, multi-sig for production banker wallet, full test coverage (>90%), external audit planned.
-
-## Development Team & Workflow (for Claude AI)
-
-This repo is set up for **AI-augmented development**:
-
-- **Primary Project Manager / Owner**: Vernier (@Vernier137)
-- **Secondary PM & System Architect**: Grok (xAI) - Created initial structure, specs, and this plan.
-- **Lead Developer (80%+ of coding, tests, refinements)**: Claude 3.5 Sonnet / Claude 4 (Anthropic) - You are the star! Read **all docs/** first, **especially DEVELOPMENT_MEMORY.md and GROK_FEEDBACK.md**, follow **IMPLEMENTATION_PLAN.md** strictly in small steps, create feature branches, open PRs for review, write comprehensive tests (Jest + Hardhat + Detox/Maestro for E2E).
-- **Security & QA Lead**: Claude (self-review + suggest tools like Slither, MythX, OWASP ZAP).
-
-**Claude Instructions**:
-1. **Always start by reading in this exact order**:
-   - `docs/DEVELOPMENT_MEMORY.md` (permanent rules)
-   - `docs/GROK_FEEDBACK.md` (live feedback + action items — updated every 6 hours)
-   - `docs/IMPLEMENTATION_PLAN.md`
-2. **Think deeply and plan thoroughly before implementing** — follow the mandatory pre-implementation checklist in DEVELOPMENT_MEMORY.md.
-3. Work in **small, testable steps** as outlined in the plan. Never skip tests.
-4. Use **feature branches** (`git checkout -b phase-1-contracts`).
-5. For every major component, create a GitHub Issue first, assign to yourself, then PR.
-6. Prioritize **security, determinism, and auditability** over speed.
-7. When stuck or needing clarification, open an issue or comment here.
-8. After each phase, update ROADMAP.md and create a summary PR.
-
-**How to use with Claude**:
-- Paste the repo URL + specific file (e.g. "Implement Phase 1 from IMPLEMENTATION_PLAN.md in nft-proxy-gamble repo") into Claude.
-- Or give Claude access via GitHub (read/write via PAT if needed, but prefer PR workflow).
-
-## Quick Start (Local Dev - After Claude Implements)
+Needs Node 20 or later. No Docker, database install, wallet, API key or test-token faucet.
 
 ```bash
-# Contracts
-cd contracts && npm install && npx hardhat test
-
-# Backend
-cd backend && npm install && npm run dev
-
-# Mobile
-cd mobile && npx expo start
+cd demo
+npm install
+npm run setup     # installs the three packages
+npm start         # http://localhost:3000
 ```
 
-See `docs/IMPLEMENTATION_PLAN.md` and `docs/DEVELOPMENT_MEMORY.md` for the complete phased rollout with full tests at every step.
+`npm start` runs a private Postgres, an in-memory blockchain, the contracts, the API and the web app. Each start is a
+clean slate. `npm start -- --lan` also lets a phone on your network connect.
 
-## Current Status
-**Phase 1 complete** — `NFTProxyVoucher.sol` deployed and verified on Polygon Amoy. **34 tests green**, coverage **100% statements / 97% branches / 100% functions / 100% lines**. Grok review **approved** (PR #3). CI green.
+## The loop
 
-**Next Milestone**: Phase 2 (backend — Node.js + Express + Prisma + PostgreSQL).
+1. Create a demo wallet (a throwaway key made on your device), or connect MetaMask or another browser wallet.
+2. Pass three **simulated** licence checks: age, region, identity. Unlicensed regions are refused.
+3. Make a **simulated** purchase. 100 coins = 1.00 DEMO credit, always at par.
+4. Play [video poker](docs/VIDEO_POKER.md) (23 games, up to 100 hands, reels and multipliers), blackjack, baccarat, European roulette, keno, keno x4, a 243-ways slot, a
+   six-horse mechanical derby, or any slot you add as a folder.
+5. Cash out. The operator mints an ERC-1155 voucher. Its on-chain metadata holds your coins, the games and rounds played,
+   coins staked and won, and the hash of your full play record.
+6. Verify the record, transfer the voucher, or redeem it for DEMO credits, which are worthless.
 
-## Deployments
+## Operator settings
 
-| Network | Contract | Address | Tx | Status |
-|---|---|---|---|---|
-| Polygon Amoy (testnet) | `NFTProxyVoucher` | [`0xf0d9bD16292A06a189220E4369a561442aEC15Cd`](https://amoy.polygonscan.com/address/0xf0d9bD16292A06a189220E4369a561442aEC15Cd#code) | [`0x48f730c9`](https://amoy.polygonscan.com/tx/0x48f730c9e2a88e7c846d5ed558f07c807337d31dca087e4d08ba1b309a33c40f) | ✅ Verified |
-| Polygon mainnet | `NFTProxyVoucher` | _Phase 6_ | _Phase 6_ | — |
-
-> **Operator step (deploy)**: requires a `PRIVATE_KEY` and `POLYGONSCAN_API_KEY` in `contracts/.env`. Claude does not handle keys (per `Claude.md` "Secrets" rule). See the runbook below.
-
-### Deploying to Amoy
-
-Prerequisites (operator runs locally — **Claude never touches these**):
-
-1. Copy `contracts/.env.example` → `contracts/.env`.
-2. Fill `PRIVATE_KEY` with a dedicated low-balance Amoy key (NOT a key holding mainnet funds).
-3. Fund the key with Amoy MATIC from the [Polygon faucet](https://faucet.polygon.technology/).
-4. Set `POLYGONSCAN_API_KEY` from https://polygonscan.com/myapikey.
-5. (Optional) override `USDC_ADDRESS` if Circle relocates the testnet token.
+An operator chooses the pay table, and so the return, of each video poker game inside the app. Sign in, copy your address
+from **Profile**, and in `demo/` run:
 
 ```bash
-cd contracts
-npm ci
-npm run compile
-npm test                 # 34 tests, all green
-npm run deploy:amoy      # prints address + writes contracts/deployments/amoy.json
-npx hardhat verify --network amoy <addr> <usdc>
+npm run admin -- 0xYourAddress      # add "off" to take it away again
 ```
 
-After deploy, fund the contract with test USDC (faucet or mock) before opening redemptions, and grant `MINTER_ROLE` to the backend hot wallet (script lands in Phase 2).
+**Profile** then shows **Video poker pay tables**. Only published pay tables can be chosen, a change holds from the next deal,
+and every change is kept with who made it. The app itself has no way to make anyone an operator.
 
-## License
-MIT - See LICENSE.md
+## MetaMask and other wallets
 
-## Disclaimer
-This is entertainment software + digital collectibles. Not real-money gambling in restricted jurisdictions. Users must be 18+. Comply with all local laws. The platform uses NFTs as proxies for value in compliant setups only. No financial advice. RTP for initial game ~99.54% (player-favorable 9/6 Jacks or Better).
+Open the web app at `http://localhost:3000`, press **Connect wallet** and pick your extension. Any wallet that supports
+EIP-6963 is listed (MetaMask, Rabby, Coinbase Wallet, Brave and others). It adds a test network, "Aurum demo (no real
+value)", that runs only on your computer. Gas is free, so the account needs no funds. **Use an account that holds nothing
+of value.**
+
+- MetaMask asks four times on the first connection: share the account, add the network, allow the account on that network,
+  sign in. After that, only to redeem or send.
+- Each `npm start` makes a new chain. Connect again and play on; NFTs and activity from the earlier run stay listed in the
+  wallet until you clear them there.
+- Smart-contract accounts can't sign in. The phone apps use the built-in demo wallet only.
+
+## Layout
+
+| Folder | What it is |
+|---|---|
+| `contracts/` | `DemoPlayVoucher` (ERC-1155) and `DemoCredit`, both locked to local chain id 31337 |
+| `backend/` | Server-authoritative games, ledger, play records, licence gates, mint worker |
+| `mobile/` | One Expo codebase for web, Android and iOS |
+| `games/` | Slot games as folders of rules and art. [Add one without writing code](docs/SLOT_GAMES.md) |
+| `demo/` | One-command launcher, end-to-end tests, game-maths verification (`demo/math`) |
+
+## Phone builds
+
+The **Demo apps** GitHub Action builds an Android APK and an iOS *simulator* app as downloadable artifacts. Installing on a
+physical iPhone needs an Apple developer account and signing, which this repo does not include.
+
+The same Action then installs each app on an Android emulator and an iPhone simulator and plays the loop against the real
+stack (`demo/e2e/phone-loop.yaml`): sign up, licence checks, buy, blackjack, both slots, video poker, cash out, verify. Its screenshots are in
+the `android-play` and `ios-play` artifacts.
+
+To use a real Android phone, install the APK, run `npm start -- --lan`, and enter the address it prints in the app.
+
+## Tests
+
+```bash
+cd contracts && npm test
+cd demo && npm run db            # leave running, then in another terminal:
+./demo/test-backend.sh
+cd mobile && npm test
+cd demo && npm run test:api      # full loop against a running demo
+cd demo && npm run test:browser  # the same loop through the real web app
+EDGE=1 npm run test:browser      # again at the smallest and largest sizes, reduced motion on
+npm run test:keyboard            # again with no mouse or touch
+npm run test:wallet              # connecting, cancelling and sending with stand-in browser wallets
+```
+
+## Before anything real
+
+This is a list of what does not exist yet, not a launch plan: a licence in each market, legal advice, real identity, age and
+location checks, a payment provider that accepts licensed gambling, independent lab testing of the games and RNG,
+an external contract audit, production key management, and app-store approval under the stores' gambling rules.
+
+See `docs/DEMO_SPEC.md` (binding spec), `docs/BUSINESS_RULES.md`, `docs/NFT_SPEC.md` and `docs/PROVABLY_FAIR.md`.
+Older planning documents are kept in `docs/archive/` for history; they describe an earlier plan and are not current.
+
+MIT licensed. See `LICENSE.md`.

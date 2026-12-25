@@ -123,6 +123,6 @@ describe("consumeServerSeed", () => {
         return false;
       },
     };
-    await expect(consumeServerSeed(neverWins, "u1", 3)).rejects.toThrow(/CAS attempts/);
+    await expect(consumeServerSeed(neverWins, "u1", undefined, 3)).rejects.toThrow(/CAS attempts/);
   });
 });

@@ -1,0 +1,263 @@
+{
+ "hashes": {
+  "backend/src/services/videoPoker.ts": "194f083747086fa1",
+  "backend/src/services/pokerVariants.ts": "d827a6242221ad94",
+  "backend/src/services/blackjack.ts": "0d41b173bbddd8c0",
+  "backend/src/services/roulette.ts": "0d3799abe1c22725",
+  "backend/src/services/keno.ts": "30ed61f94b268fbf",
+  "backend/src/services/slots.ts": "f0b6ed281aa9c3d9",
+  "backend/src/services/serverSeedChain.ts": "16b161d414c51ba9",
+  "mobile/src/services/provablyFair.ts": "7d64c0ca92dc28aa",
+  "mobile/src/services/kenoFair.ts": "db4d094f7e3f0681",
+  "mobile/src/services/slotFair.ts": "3d2a38337ac708f5",
+  "mobile/src/components/videopoker/handEval.ts": "57d1da9874800793",
+  "mobile/src/components/videopoker/pokerData.ts": "53f61c5079cbe155",
+  "mobile/src/components/slot/slotMath.ts": "4e12f899002406d4",
+  "mobile/src/components/keno/kenoModel.ts": "139794cadcf51a86",
+  "mobile/src/components/blackjack/bjLogic.ts": "ce52e9d1d67d8490",
+  "mobile/src/components/roulette/rouletteModel.ts": "26cc12057ff2880d"
+ },
+ "enumeration": {
+  "cycle": 72979760,
+  "triggerCombos": 523530,
+  "waysPureRtp": 0.18483747274586818,
+  "waysWildRtp": 0.5250371116594519,
+  "scatterRtp": 0.033069744268821935,
+  "hitFrequency": 0.3112001190467055,
+  "ldwShareOfHits": 0.3391813594196019,
+  "baseRtp": 0.742944328674142,
+  "maxBaseX": 273.2,
+  "scatterCounts": [
+   43904000,
+   23637600,
+   4914630,
+   498258,
+   24786,
+   486
+  ],
+  "pTrig": 0.007173632799011671
+ },
+ "constDiff": {
+  "cycle": 0,
+  "waysPureRtp": 2.7755575615628914e-17,
+  "waysWildRtp": 0,
+  "scatterRtp": 6.938893903907228e-18,
+  "baseRtp": 0,
+  "triggerCombos": 0,
+  "hitFrequency": 0,
+  "ldwShareOfHits": 0
+ },
+ "engineCheck": {
+  "grids": 72979760,
+  "mismatches": 0,
+  "ex": []
+ },
+ "exact": [
+  {
+   "id": "jade",
+   "spins": 20,
+   "rtp": 0.9549933863489916,
+   "rtpUncapped": 0.9549933863642138,
+   "stated": 0.95499,
+   "featureAvgX": 29.559508217937417,
+   "featureSdX": 23.939105275665064,
+   "sdPerRoundX": 4.146066900262051,
+   "eSpins": 23.31225622062921,
+   "pRetr": [
+    0.8658966317184991,
+    0.10834975561806873,
+    0.019997782576904564,
+    0.005755830086526639
+   ],
+   "pCapGivenTrigger": 5.538379200117847e-11,
+   "featureZero": 0.0005779114082210775,
+   "probTotal": 1.0000000000000007
+  },
+  {
+   "id": "ruby",
+   "spins": 15,
+   "rtp": 0.9550747032054877,
+   "rtpUncapped": 0.9550748161992669,
+   "stated": 0.9550799999999999,
+   "featureAvgX": 29.57084373771861,
+   "featureSdX": 27.617706840346624,
+   "sdPerRoundX": 4.307651588424673,
+   "eSpins": 16.799680027232874,
+   "pRetr": [
+    0.8976345033945878,
+    0.08732853495058855,
+    0.012460751432872987,
+    0.0025762102219519306
+   ],
+   "pCapGivenTrigger": 4.949501205616571e-7,
+   "featureZero": 0.0037273137445179424,
+   "probTotal": 1.0000000000000038
+  },
+  {
+   "id": "gold",
+   "spins": 10,
+   "rtp": 0.9548958081725154,
+   "rtpUncapped": 0.9549073339203918,
+   "stated": 0.95489,
+   "featureAvgX": 29.545905880152617,
+   "featureSdX": 34.54912418866115,
+   "sdPerRoundX": 4.651282736883232,
+   "eSpins": 10.771633016466021,
+   "pRetr": [
+    0.9305356692349269,
+    0.06256506357059778,
+    0.006099563507411137,
+    0.0007997036870605837
+   ],
+   "pCapGivenTrigger": 0.000007023050386965235,
+   "featureZero": 0.02403978802363027,
+   "probTotal": 0.9999999999999976
+  },
+  {
+   "id": "imperial",
+   "spins": 5,
+   "rtp": 0.9548865205077615,
+   "rtpUncapped": 0.9550580928290757,
+   "stated": 0.95489,
+   "featureAvgX": 29.54461118539835,
+   "featureSdX": 48.63761101758685,
+   "sdPerRoundX": 5.480398753477984,
+   "eSpins": 5.185979763402769,
+   "pRetr": [
+    0.9646427676787561,
+    0.03361776750698757,
+    0.001640209269202051,
+    0.00009925554505443294
+   ],
+   "pCapGivenTrigger": 0.00009467405859164652,
+   "featureZero": 0.15504769596363008,
+   "probTotal": 0.9999999999999989
+  }
+ ],
+ "sim": {
+  "spins": 7058338,
+  "baseRtp": 0.743914133893843,
+  "baseSe": 0.0008388317942861546,
+  "baseZ": 1.1561378887960836,
+  "sdBase": 2.2285691222918693,
+  "events": {
+   "hit": 0.7141047153966081,
+   "ldw": 1.5205625873647515,
+   "trigger": 0.3883614538259883,
+   "scatters": [
+    1.11,
+    -0.93,
+    -0.56,
+    0.53,
+    -0.64,
+    0.44
+   ]
+  },
+  "stopChiZ": [
+   0.89,
+   -1.32,
+   -0.03,
+   0.43,
+   1.09
+  ],
+  "worstStopZ": 2.7529022726827703,
+  "clientVerified": 45426,
+  "clientBad": 0,
+  "betLevelScalingMismatches": 0,
+  "options": [
+   {
+    "id": "jade",
+    "features": 50721,
+    "avgX": 29.461970387019182,
+    "avgSe": 0.10489829744551311,
+    "avgZ": -0.9298323547043108,
+    "rtp": 0.9556269478735646,
+    "se": 0.0015605765611616362,
+    "z": 0.4059791363913965,
+    "retrZ": [
+     -1.34,
+     1.66,
+     0.05,
+     -0.88
+    ],
+    "multZ": [],
+    "capped": 0,
+    "cappedExp": 0.0000028091213140917734,
+    "replayBad": 0
+   },
+   {
+    "id": "ruby",
+    "features": 50721,
+    "avgX": 29.45909583801581,
+    "avgSe": 0.12056099897286728,
+    "avgZ": -0.9268992514565312,
+    "rtp": 0.9556062914527471,
+    "se": 0.0016213969200837902,
+    "z": 0.3278581824566039,
+    "retrZ": [
+     -1.19,
+     0.69,
+     1.84,
+     -0.76
+    ],
+    "multZ": [
+     0.35,
+     0.06,
+     -0.45
+    ],
+    "capped": 0,
+    "cappedExp": 0.025104365065007808,
+    "replayBad": 0
+   },
+   {
+    "id": "gold",
+    "features": 50721,
+    "avgX": 29.501945939551664,
+    "avgSe": 0.15295217509177414,
+    "avgZ": -0.2874097120526464,
+    "rtp": 0.955914210965811,
+    "se": 0.00175073943405422,
+    "z": 0.5816986659957932,
+    "retrZ": [
+     -0.96,
+     0.87,
+     0.66,
+     -0.72
+    ],
+    "multZ": [
+     -0.49,
+     -1.7,
+     2.29
+    ],
+    "capped": 0,
+    "cappedExp": 0.35621613867726365,
+    "replayBad": 0
+   },
+   {
+    "id": "imperial",
+    "features": 50721,
+    "avgX": 29.551057747284162,
+    "avgSe": 0.21598111455227056,
+    "avgZ": 0.029847803587719605,
+    "rtp": 0.9562671269072124,
+    "se": 0.0020628180987520067,
+    "z": 0.669281697831807,
+    "retrZ": [
+     -0.91,
+     0.86,
+     0.53,
+     -0.91
+    ],
+    "multZ": [
+     0.54,
+     -0.01,
+     -0.18,
+     -0.5
+    ],
+    "capped": 5,
+    "cappedExp": 4.801962925826903,
+    "replayBad": 0
+   }
+  ]
+ }
+}

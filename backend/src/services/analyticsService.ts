@@ -1,4 +1,5 @@
 import { prisma } from "../db/client.js";
+import { runInBackground } from "./background.js";
 
 const WIN_RATE_THRESHOLD = 0.42;   // >42% wins in last hour is anomalous for VP
 const COINS_PER_HOUR_THRESHOLD = 10_000;
@@ -9,7 +10,7 @@ export type RiskLevel = "LOW" | "MEDIUM" | "HIGH" | "BLOCKED";
 
 export type AnalyticsEvent =
   | { type: "game_result"; win: boolean }
-  | { type: "iap_purchase"; coinsAdded: number }
+  | { type: "purchase"; coinsAdded: number }
   | { type: "cashout" };
 
 export async function recordAnalyticsEvent(
@@ -37,7 +38,7 @@ export async function recordAnalyticsEvent(
       prisma.transaction.aggregate({
         where: {
           userId,
-          type: { in: ["GAME_WIN", "IAP_PURCHASE"] },
+          type: { in: ["GAME_WIN", "SIMULATED_PURCHASE"] },
           createdAt: { gte: oneHourAgo },
           coinDelta: { gt: 0 },
         },
@@ -107,6 +108,11 @@ export async function recordAnalyticsEvent(
   }
 
   return riskLevel;
+}
+
+/** Record an event without holding up the response. */
+export function queueAnalytics(userId: string, event: AnalyticsEvent): void {
+  runInBackground(`analytics ${event.type}`, () => recordAnalyticsEvent(userId, event));
 }
 
 export async function getRiskLevel(userId: string): Promise<RiskLevel> {

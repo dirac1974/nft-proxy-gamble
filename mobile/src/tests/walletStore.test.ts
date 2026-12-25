@@ -8,7 +8,6 @@ beforeEach(() => {
     jwtToken: null,
     connectionStatus: "idle",
     connectionError: null,
-    networkMismatch: false,
     isAuthenticated: false,
   });
 });
@@ -26,8 +25,8 @@ describe("walletStore — connection status machine", () => {
     act(() => useWalletStore.getState().setStatus("connecting"));
     expect(useWalletStore.getState().connectionStatus).toBe("connecting");
 
-    act(() => useWalletStore.getState().setStatus("authenticating"));
-    expect(useWalletStore.getState().connectionStatus).toBe("authenticating");
+    act(() => useWalletStore.getState().setStatus("connecting"));
+    expect(useWalletStore.getState().connectionStatus).toBe("connecting");
   });
 
   it("connect sets address and transitions to connected", () => {
@@ -61,18 +60,10 @@ describe("walletStore — connection status machine", () => {
     expect(s.connectionStatus).toBe("idle");
   });
 
-  it("setNetworkMismatch sets flag", () => {
-    act(() => useWalletStore.getState().setNetworkMismatch(true));
-    expect(useWalletStore.getState().networkMismatch).toBe(true);
-    act(() => useWalletStore.getState().setNetworkMismatch(false));
-    expect(useWalletStore.getState().networkMismatch).toBe(false);
-  });
-
   it("disconnect resets all state to idle defaults", async () => {
     // Set up an authenticated state first
     act(() => useWalletStore.getState().connect("0xABCD"));
     act(() => useWalletStore.getState().setJwt("jwt_abc"));
-    act(() => useWalletStore.getState().setNetworkMismatch(true));
     act(() => useWalletStore.getState().setConnectionError("old error"));
 
     await useWalletStore.getState().disconnect();
@@ -83,7 +74,6 @@ describe("walletStore — connection status machine", () => {
     expect(s.isAuthenticated).toBe(false);
     expect(s.connectionStatus).toBe("idle");
     expect(s.connectionError).toBeNull();
-    expect(s.networkMismatch).toBe(false);
   });
 
   it("full auth lifecycle: idle → connecting → authenticated", () => {
@@ -93,8 +83,8 @@ describe("walletStore — connection status machine", () => {
     act(() => useWalletStore.getState().connect("0x1234"));
     expect(useWalletStore.getState().connectionStatus).toBe("connected");
 
-    act(() => useWalletStore.getState().setStatus("authenticating"));
-    expect(useWalletStore.getState().connectionStatus).toBe("authenticating");
+    act(() => useWalletStore.getState().setStatus("connecting"));
+    expect(useWalletStore.getState().connectionStatus).toBe("connecting");
 
     act(() => useWalletStore.getState().setJwt("final_jwt"));
     expect(useWalletStore.getState().connectionStatus).toBe("authenticated");

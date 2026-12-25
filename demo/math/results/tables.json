@@ -1,0 +1,140 @@
+{
+ "hashes": {
+  "backend/src/services/videoPoker.ts": "194f083747086fa1",
+  "backend/src/services/pokerVariants.ts": "d827a6242221ad94",
+  "backend/src/services/blackjack.ts": "0d41b173bbddd8c0",
+  "backend/src/services/roulette.ts": "0d3799abe1c22725",
+  "backend/src/services/keno.ts": "30ed61f94b268fbf",
+  "backend/src/services/slots.ts": "f0b6ed281aa9c3d9",
+  "backend/src/services/baccarat.ts": "b8c483c792598ecf",
+  "backend/src/services/derby.ts": "32f3b96420ef30ac",
+  "backend/src/services/serverSeedChain.ts": "16b161d414c51ba9",
+  "mobile/src/services/provablyFair.ts": "ea68b3bfae9fd358",
+  "mobile/src/services/kenoFair.ts": "db4d094f7e3f0681",
+  "mobile/src/services/slotFair.ts": "3d2a38337ac708f5",
+  "mobile/src/services/baccaratFair.ts": "7f1192c79d1d8bf1",
+  "mobile/src/services/derbyFair.ts": "890e8e67095c52f8",
+  "mobile/src/services/blackjackReplay.ts": "a99d2adf66738d5c",
+  "mobile/src/components/videopoker/handEval.ts": "57d1da9874800793",
+  "mobile/src/components/videopoker/pokerData.ts": "53f61c5079cbe155",
+  "mobile/src/components/slot/slotMath.ts": "4e12f899002406d4",
+  "mobile/src/components/keno/kenoModel.ts": "139794cadcf51a86",
+  "mobile/src/components/blackjack/bjLogic.ts": "ce52e9d1d67d8490",
+  "mobile/src/components/roulette/rouletteModel.ts": "26cc12057ff2880d"
+ },
+ "rounds": 6000000,
+ "totalProbability": 0.9999999999834464,
+ "baccaratMismatches": 0,
+ "pairMismatches": 0,
+ "derbyMismatches": 0,
+ "clientMismatches": 0,
+ "clientChecked": 300000,
+ "derbyRange": {
+  "win": [
+   0.9599999999999993,
+   0.9600000000000009
+  ],
+  "quinella": [
+   0.9415727554179572,
+   0.9598056531703595
+  ],
+  "exacta": [
+   0.9549473684210523,
+   0.9600000000000003
+  ]
+ },
+ "fieldChiZ": -0.5215483426728811,
+ "favouriteLaneChiZ": 0.1355550028507657,
+ "orderChiZ": 0.9721779935497654,
+ "ordersSampled": 1200348,
+ "rows": [
+  {
+   "game": "bc",
+   "bet": "player",
+   "exact": 0.9876491867064882,
+   "sim": 0.9874081666666666,
+   "se": 0.00038830647032745503,
+   "z": -0.6206953997399678,
+   "hit": 0.5414025773643816,
+   "sd": 0.9511527161234415,
+   "flag": "ok"
+  },
+  {
+   "game": "bc",
+   "bet": "banker",
+   "exact": 0.989816992423651,
+   "sim": 0.990011,
+   "se": 0.0003834506742453851,
+   "z": 0.5059518456469503,
+   "hit": 0.5537533906525399,
+   "sd": 0.9392584934273644,
+   "flag": "ok"
+  },
+  {
+   "game": "bc",
+   "bet": "tie",
+   "exact": 0.8564037122118946,
+   "sim": 0.8557905,
+   "se": 0.0010781315698632184,
+   "z": -0.5687730783844728,
+   "hit": 0.09515596802363215,
+   "sd": 2.6408722217506786,
+   "flag": "ok"
+  },
+  {
+   "game": "bc",
+   "bet": "playerPair",
+   "exact": 0.8963855421686747,
+   "sim": 0.895602,
+   "se": 0.0012879647682691134,
+   "z": -0.6083568339588263,
+   "hit": 0.0746987951807229,
+   "sd": 3.154856488941306,
+   "flag": "ok"
+  },
+  {
+   "game": "bc",
+   "bet": "bankerPair",
+   "exact": 0.8963855421686747,
+   "sim": 0.897524,
+   "se": 0.0012879647682691134,
+   "z": 0.8839200103704958,
+   "hit": 0.0746987951807229,
+   "sd": 3.154856488941306,
+   "flag": "ok"
+  },
+  {
+   "game": "db",
+   "bet": "win",
+   "exact": 0.9600000000000003,
+   "sim": 0.9590726666666667,
+   "se": 0.0011128342194594845,
+   "z": -0.8333077084779338,
+   "hit": 0.16666666666666663,
+   "sd": 2.7258760059841314,
+   "flag": "ok"
+  },
+  {
+   "game": "db",
+   "bet": "quinella",
+   "exact": 0.9562693636154836,
+   "sim": 0.9576095833333104,
+   "se": 0.0022179910554467543,
+   "z": 0.6042493789754113,
+   "hit": 0.06666666666666665,
+   "sd": 5.432946339901659,
+   "flag": "ok"
+  },
+  {
+   "game": "db",
+   "bet": "exacta",
+   "exact": 0.9591392394785059,
+   "sim": 0.9567431666666985,
+   "se": 0.003174092040950406,
+   "z": -0.7548844774803629,
+   "hit": 0.03333333333333331,
+   "sd": 7.774905896957742,
+   "flag": "ok"
+  }
+ ]
+}

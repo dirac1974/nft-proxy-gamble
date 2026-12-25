@@ -16,12 +16,18 @@ import { keccak256, toUtf8Bytes } from "ethers";
 // revealed, so the session must never deal again — the route enforces this and
 // the per-session seed comes from the committed server-seed chain.
 //
-// House edge ≈ 0.5% with 6 decks, dealer stands/ hits soft 17 (configurable),
-// blackjack 3:2, double any two, split to 4 hands, split-aces one card.
+// Return 99.38% (house edge 0.62%) with total-dependent basic strategy on even
+// bets: 6 decks, dealer hits soft 17, blackjack 3:2, double any two, split to 4
+// hands, split aces get one card, no surrender. The 3:2 payout is rounded down to
+// a whole coin, so odd bets return less (97.12% at 1 coin). Exact figures and
+// method: demo/math/RESULTS.md.
 // ---------------------------------------------------------------------------
 
 export const BLACKJACK_GAME_TYPE = "blackjack-6deck-h17-1-0";
 export const DEFAULT_NUM_DECKS = 6;
+export const BLACKJACK_RTP = 99.38; // percent; see above
+export const BLACKJACK_ROUNDING_NOTE =
+  "Blackjack pays 3:2, rounded down to a whole coin. The stated return assumes basic strategy and an even bet. Odd bets return less: 98.93% at 5 coins, 97.12% at 1 coin.";
 export const MAX_HANDS = 4; // player may split up to 4 total hands
 
 export type BlackjackAction = "hit" | "stand" | "double" | "split";

@@ -8,7 +8,7 @@ export type AttestationPlatform = "ios" | "android";
 // ---------------------------------------------------------------------------
 // FABLE-2026-07 M-1 — REAL device attestation (supersedes the M-1 stubs).
 //
-// Money-path routes (cashout, IAP) call checkDeviceAttestation. When a platform
+// Money-path routes (cash-out) call checkDeviceAttestation. When a platform
 // is configured with real verification keys AND enforcement is on (production or
 // DEVICE_ATTESTATION_ENFORCE=true), the client's attestation is verified
 // cryptographically:
@@ -145,7 +145,7 @@ export async function verifyAttestationToken(
   return { verified: res.verified, reason: res.reason };
 }
 
-// Called by money-path routes (cashout, IAP). Returns whether the request may
+// Called by money-path routes (cash-out). Returns whether the request may
 // proceed. `shadowMode` is true when enforcement is off (result is advisory).
 export async function checkDeviceAttestation(
   platform: AttestationPlatform | undefined,

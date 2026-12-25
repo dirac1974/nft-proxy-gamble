@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "phase-*/**"]
+    branches: [main, "phase-*/**", "demo/**"]
   pull_request:
 
 jobs:
@@ -13,8 +13,8 @@ jobs:
       run:
         working-directory: contracts
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "20"
           cache: npm
@@ -78,7 +78,7 @@ jobs:
         run: npm test
 
       - name: Upload gas report artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gas-report
           path: contracts/gasReport.txt
@@ -90,15 +90,15 @@ jobs:
     needs: contracts
     continue-on-error: true # soft-fail until findings are triaged; tighten after first clean run
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "20"
           cache: npm
           cache-dependency-path: contracts/package-lock.json
       - run: npm ci
         working-directory: contracts
-      - uses: crytic/slither-action@v0.4.0
+      - uses: crytic/slither-action@f197989dea5b53e986d0f88c60a034ddd77ec9a8 # v0.4.0
         with:
           target: contracts/
           solc-version: 0.8.24
@@ -131,8 +131,8 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "20"
           cache: npm
@@ -143,10 +143,12 @@ jobs:
         run: npx prisma generate
       - name: Type-check
         run: npx tsc --noEmit
+      # Some unit tests drive real routes whose middleware (e.g. the
+      # responsible-gaming gate) reads the DB, so the schema must exist first.
+      - name: Push DB schema
+        run: npx prisma db push --force-reset --skip-generate
       - name: Unit tests
         run: npm run test:unit
-      - name: Push DB schema (integration tests)
-        run: npx prisma db push --force-reset --skip-generate
       - name: Integration tests
         run: npm run test:integration
 
@@ -157,8 +159,8 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "20"
           cache: npm
@@ -172,3 +174,69 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+      # Supply chain: fail on CRITICAL advisories in shipped (non-dev) deps.
+      # Allowlist: none needed as of 2026-10-12. If a build-time-only critical
+      # (expo CLI / metro tooling that never ships in the bundle) must be tolerated,
+      # add its GHSA id to AUDIT_ALLOW below with a dated justification.
+      - name: npm audit (prod deps, critical)
+        env:
+          AUDIT_ALLOW: "" # space-separated GHSA ids, e.g. "GHSA-xxxx-xxxx-xxxx"
+        run: |
+          if npm audit --omit=dev --audit-level=critical; then exit 0; fi
+          if [ -z "$AUDIT_ALLOW" ]; then exit 1; fi
+          npm audit --omit=dev --json > audit.json || true
+          node -e '
+            const a = require("./audit.json"); const allow = new Set(process.env.AUDIT_ALLOW.split(/\s+/).filter(Boolean));
+            const bad = [];
+            for (const v of Object.values(a.vulnerabilities || {})) for (const via of v.via)
+              if (typeof via === "object" && via.severity === "critical" && !allow.has(via.url.split("/").pop())) bad.push(v.name + " " + via.url);
+            if (bad.length) { console.error("Critical advisories not allow-listed:\n" + [...new Set(bad)].join("\n")); process.exit(1); }
+            console.log("Only allow-listed critical advisories present.");'
+
+      # The demo must not be able to reach a live chain, a real wallet or a store.
+      - name: Live-money paths stay out
+        run: |
+          npx expo export --platform web --output-dir "$RUNNER_TEMP/web" &
+          npx expo export --platform android --no-bytecode --output-dir "$RUNNER_TEMP/android" &
+          npx expo export --platform ios --no-bytecode --output-dir "$RUNNER_TEMP/ios" &
+          for j in $(jobs -p); do wait "$j"; done
+          fail=0
+          for name in expo-iap react-native-iap '@walletconnect/modal-react-native' '@walletconnect/react-native-compat'; do
+            if node -e 'const p=require("./package.json");process.exit((p.dependencies||{})[process.argv[1]]?0:1)' "$name"; then echo "::error::$name is a dependency"; fail=1; fi
+          done
+          FILES=$(find "$RUNNER_TEMP/web" "$RUNNER_TEMP/android" "$RUNNER_TEMP/ios" -name '*.js')
+          test -n "$FILES"
+          for bad in 'polygon-rpc' 'polygonscan' 'rpc-amoy' '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359' 'walletconnect.com' 'EXPO_PUBLIC_E2E'; do
+            if grep -liF "$bad" $FILES; then echo "::error::'$bad' found in a shipped bundle"; fail=1; fi
+          done
+          exit $fail
+
+  full-loop:
+    name: Full loop on the real stack
+    runs-on: ubuntu-latest
+    needs: [contracts, backend, mobile]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - name: Install
+        working-directory: demo
+        run: npm ci && npm run setup
+      - name: Start the demo and run the end-to-end tests
+        working-directory: demo
+        run: |
+          npm start > "$RUNNER_TEMP/demo.log" 2>&1 &
+          for i in $(seq 180); do curl -fsS http://localhost:3000/demo/config >/dev/null 2>&1 && break; sleep 2; done
+          # They sign people in from one address. The pauses let the sign-in rate limit (per minute) reset.
+          npm run test:api && sleep 61 && npm run test:browser && sleep 61 && EDGE=1 npm run test:browser && npm run test:keyboard && sleep 61 && npm run test:wallet || { tail -200 "$RUNNER_TEMP/demo.log"; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: browser-test-screenshots
+          path: demo/e2e/shots*
+          if-no-files-found: ignore

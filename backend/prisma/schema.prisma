@@ -11,20 +11,49 @@ enum SessionState {
   ACTIVE
   AWAITING_DRAW
   CASHED_OUT
+  // Slot base spin settled, free-games feature awarded but not yet resolved.
+  // serverSeed stays hidden; /slots/feature (or auto-resolve on the next
+  // /slots/start-session) moves it back to ACTIVE.
+  FEATURE_PENDING
 }
 
 enum MintStatus {
   PENDING
   MINTING
   MINTED
+  // Legacy terminal state (pre mint-worker). The mint worker re-checks these
+  // rows on-chain and either marks them MINTED or retries/refunds them.
+  FAILED
+  // Terminal: mint abandoned (terminal revert or MINT_MAX_ATTEMPTS) AND proven
+  // unmintable on-chain; coins credited back via a CASHOUT_REFUND transaction.
+  FAILED_REFUNDED
+}
+
+// On-chain SimulatedPurchaseCommitted audit job state, one per SimulatedPurchase row.
+enum CommitStatus {
+  PENDING
+  SENT
+  COMMITTED
   FAILED
 }
 
 enum TransactionType {
-  IAP_PURCHASE
+  SIMULATED_PURCHASE
   GAME_WIN
   GAME_LOSS
   CASHOUT_MINT
+  // Compensating credit for a cashout whose voucher could not be minted.
+  CASHOUT_REFUND
+}
+
+// Last status read from the voucher contract (statusOf). NONE means the token does
+// not exist on the chain we are looking at (the local chain was reset).
+enum ChainStatus {
+  NONE
+  LIVE
+  REDEEMED
+  VOIDED
+  FROZEN
 }
 
 enum RiskLevel {
@@ -35,29 +64,55 @@ enum RiskLevel {
 }
 
 model User {
-  id            String        @id @default(cuid())
-  walletAddress String        @unique
-  coinBalance   Int           @default(0)
-  ageConfirmed  Boolean       @default(false)
+  id                            String              @id @default(cuid())
+  walletAddress                 String              @unique
+  coinBalance                   Int                 @default(0)
+  // Simulated licence checks (services/compliance.ts). No real identity data is
+  // ever collected: each column only records when the simulated step was passed.
+  identityCheckedAt             DateTime?
+  ageCheckedAt                  DateTime?
+  regionCode                    String?
+  regionCheckedAt               DateTime?
+  // End of the period covered by the user's latest play record. Ledger time never
+  // runs behind it, so consecutive records cannot overlap even if the clock steps.
+  lastRecordAt                  DateTime?
   // Server-side admin authority (FABLE-2026-07 H-3). Admin access is decided by
   // this column, NEVER by a self-asserted JWT claim. Defaults false; granted only
   // out-of-band (DB/ops), so a forged or leaked token cannot self-elevate.
-  isAdmin       Boolean       @default(false)
+  isAdmin                       Boolean             @default(false)
   // Per-user provably-fair server-seed chain (FABLE-2026-07 H-2). nextServerSeed
   // is the secret pre-image consumed by the NEXT session; nextServerSeedHash is
   // its published commitment. Committing the seed before the next clientSeed is
   // known removes the operator's ability to grind the deck. Nullable until the
   // chain is initialized (account creation or first session).
-  nextServerSeed     String?
-  nextServerSeedHash String?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  sessions      GameSession[]
-  nftVouchers   NFTVoucher[]
-  iapReceipts   IAPReceipt[]
-  transactions  Transaction[]
-  analytics     UserAnalytics?
-  adminActions  AdminAuditLog[]
+  nextServerSeed                String?
+  nextServerSeedHash            String?
+  // Responsible gaming (RG) controls — see services/responsibleGaming.ts.
+  // Limits are whole coins per UTC day; null = no limit. Decreases apply
+  // immediately; increases/removals are queued in the pending* columns and
+  // take effect at limitChangePendingAt (now + 24h).
+  dailyDepositLimitCoins        Int?
+  dailyLossLimitCoins           Int?
+  pendingDepositLimitChange     Boolean             @default(false)
+  pendingDailyDepositLimitCoins Int? // null + pendingDepositLimitChange = removal
+  pendingLossLimitChange        Boolean             @default(false)
+  pendingDailyLossLimitCoins    Int? // null + pendingLossLimitChange = removal
+  limitChangePendingAt          DateTime?
+  coolOffUntil                  DateTime?
+  // Permanent self-exclusion = 9999-12-31. Can only be extended, never shortened.
+  selfExcludedUntil             DateTime?
+  createdAt                     DateTime            @default(now())
+  updatedAt                     DateTime            @updatedAt
+  rgEvents                      RgEvent[]
+  sessions                      GameSession[]
+  nftVouchers                   NFTVoucher[]
+  purchases                     SimulatedPurchase[]
+  settledRounds                 SettledRound[]
+  complianceEvents              ComplianceEvent[]
+  transactions                  Transaction[]
+  analytics                     UserAnalytics?
+  adminActions                  AdminAuditLog[]
+  pokerCarries                  PokerCarry[]
 }
 
 // Append-only audit trail of privileged admin actions (FABLE-2026-07 H-3).
@@ -67,8 +122,8 @@ model AdminAuditLog {
   id           String   @id @default(cuid())
   adminUserId  String
   admin        User     @relation(fields: [adminUserId], references: [id])
-  action       String   // e.g. "set-risk", "read-flagged-users"
-  targetUserId String?  // subject of the action, when applicable
+  action       String // e.g. "set-risk", "read-flagged-users"
+  targetUserId String? // subject of the action, when applicable
   detail       Json     @default("{}")
   ip           String?
   createdAt    DateTime @default(now())
@@ -78,94 +133,265 @@ model AdminAuditLog {
 }
 
 model GameSession {
-  id             String       @id @default(cuid())
+  id             String        @id @default(cuid())
   userId         String
-  user           User         @relation(fields: [userId], references: [id])
-  gameType       String       @default("jacks-or-better-9-6")
+  user           User          @relation(fields: [userId], references: [id])
+  gameType       String        @default("jacks-or-better-9-6")
   betAmount      Int
   serverSeed     String
   serverSeedHash String
   clientSeed     String
-  state          SessionState @default(ACTIVE)
-  hands          Json         @default("[]")
-  totalPayout    Int          @default(0)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  state          SessionState  @default(ACTIVE)
+  hands          Json          @default("[]")
+  totalPayout    Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
   nftVoucher     NFTVoucher?
+  settledRound   SettledRound?
   transactions   Transaction[]
 
   @@index([userId, state])
 }
 
-model NFTVoucher {
-  id          String     @id @default(cuid())
-  userId      String
-  user        User       @relation(fields: [userId], references: [id])
-  sessionId   String     @unique
-  session     GameSession @relation(fields: [sessionId], references: [id])
-  tokenId     String?
-  coinBalance Int
-  gameType    String
-  txHash      String?
-  mintStatus  MintStatus @default(PENDING)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  transactions Transaction[]
+// The pay table an operator chose for a video poker game. No row: the game's own
+// starting table (videopoker/catalogue.ts), open for play.
+model PokerSetting {
+  gameId    String   @id
+  tableId   String
+  open      Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
 
+// Carry X: the multipliers a player's last hands left for the next ones, one per
+// hand place. `key` is the game, the number of hands and the coin value, so a
+// multiplier earned with small coins is never used on large ones.
+model PokerCarry {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  key       String
+  times     Int[]
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, key])
+}
+
+// One row per finished game round, written in the same transaction that settles
+// it. This is the source of the play record: voucherId is null until a cash-out
+// claims the round, so every round lands in exactly one record.
+model SettledRound {
+  sessionId      String      @id
+  session        GameSession @relation(fields: [sessionId], references: [id])
+  userId         String
+  user           User        @relation(fields: [userId], references: [id])
+  gameType       String
+  stake          Int // everything debited for the round, including doubles, splits and insurance
+  payout         Int // everything credited for the round, including slot feature wins
+  serverSeedHash String
+  clientSeed     String
+  settledAt      DateTime
+  voucherId      String?
+  voucher        NFTVoucher? @relation(fields: [voucherId], references: [id])
+
+  @@index([userId, voucherId, settledAt])
+}
+
+model NFTVoucher {
+  id               String              @id @default(cuid())
+  userId           String
+  user             User                @relation(fields: [userId], references: [id])
+  sessionId        String              @unique
+  session          GameSession         @relation(fields: [sessionId], references: [id])
+  tokenId          String?
+  coinBalance      Int
+  gameType         String
+  txHash           String?
+  mintStatus       MintStatus          @default(PENDING)
+  // Mint worker job state. Each voucher row is the durable mint job.
+  // bytes32 sessionId sent to mint(). keccak256(utf8(sessionId)) for new rows;
+  // NULL on legacy rows, which keep the legacy encodeBytes32String(sessionId)
+  // so on-chain usedSessionId dedupes against any orphaned legacy tx.
+  onChainSessionId String?
+  mintAttempts     Int                 @default(0)
+  nextAttemptAt    DateTime            @default(now())
+  mintNonce        Int? // highest minter-account nonce used for this voucher's tx
+  txSentAt         DateTime? // broadcast time of txHash (stuck-tx detection)
+  lastMintError    String?
+  refundedAt       DateTime?
+  // Chain view, maintained from contract events (services/chainSync.ts).
+  deploymentId     String? // chain + contract the token was minted on; token ids repeat after a chain reset
+  deployment       ChainDeployment?    @relation(fields: [deploymentId], references: [id])
+  chainStatus      ChainStatus         @default(LIVE)
+  ownerAddress     String? // lowercase; current holder, or last holder once burned
+  transferredAt    DateTime?
+  redeemedAt       DateTime?
+  redeemTxHash     String?
+  eventBlock       Int                 @default(-1) // last ownership event applied, so replays are no-ops
+  eventLogIndex    Int                 @default(-1)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  transactions     Transaction[]
+  record           VoucherRecord?
+  settledRounds    SettledRound[]
+  purchases        SimulatedPurchase[]
+
+  @@unique([deploymentId, tokenId])
+  @@index([mintStatus, nextAttemptAt])
   // /nfts route does `findMany({ where: { userId }, orderBy: { createdAt: 'desc' } })`
   // on every My-NFTs tab render. Compound index supports both filter and sort.
   @@index([userId, createdAt(sort: Desc)])
+  @@index([ownerAddress])
 }
 
-model IAPReceipt {
-  id             String       @id @default(cuid())
-  userId         String
-  user           User         @relation(fields: [userId], references: [id])
-  platform       String
-  receiptHash    String       @unique
-  productId      String
-  coinsGranted   Int
-  onChainTxHash  String?      // Polygon tx hash of PurchaseCommitted event (null until batch flushes)
-  createdAt      DateTime     @default(now())
-  transaction    Transaction?
+// Play record behind a voucher. Written once at cash-out and never changed: a
+// database trigger rejects UPDATE and DELETE (services/playRecord.ts).
+model VoucherRecord {
+  voucherId          String     @id
+  voucher            NFTVoucher @relation(fields: [voucherId], references: [id])
+  recordHash         String     @unique // keccak256(utf8(canonical)), stored on-chain at mint
+  previousRecordHash String?
+  canonical          String // the exact hashed bytes
+  createdAt          DateTime
+}
+
+// A chain + contract pair the backend has seen. The local chain is in memory, so
+// a restart is a different chain: its genesis hash (and so this id) changes.
+model ChainDeployment {
+  id            String       @id // genesisBlockHash:contractAddress
+  current       Boolean      @default(true)
+  lastBlock     Int          @default(-1) // last block whose events are applied
+  lastBlockHash String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  vouchers      NFTVoucher[]
+
+  @@index([current])
+}
+
+// A simulated coin purchase. No payment of any kind takes place.
+model SimulatedPurchase {
+  id                  String       @id @default(cuid())
+  userId              String
+  user                User         @relation(fields: [userId], references: [id])
+  packId              String
+  idempotencyKey      String
+  coinsGranted        Int
+  receiptHash         String       @unique // bytes32 sent to commitPurchase; derived from id
+  voucherId           String? // the play record that covers this purchase
+  voucher             NFTVoucher?  @relation(fields: [voucherId], references: [id])
+  onChainTxHash       String? // latest broadcast commitPurchase tx hash (persisted before awaiting)
+  commitStatus        CommitStatus @default(PENDING)
+  commitAttempts      Int          @default(0)
+  commitNextAttemptAt DateTime     @default(now())
+  commitNonce         Int?
+  commitTxHashes      String[]     @default([]) // every broadcast hash (replacements included)
+  commitSentAt        DateTime?
+  commitLastError     String?
+  createdAt           DateTime     @default(now())
+  transaction         Transaction?
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+  @@index([commitStatus, commitNextAttemptAt])
 }
 
 model UserAnalytics {
-  id                String    @id @default(cuid())
-  userId            String    @unique
-  user              User      @relation(fields: [userId], references: [id])
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  user                 User      @relation(fields: [userId], references: [id])
   // rolling 1-hour window counters (reset by analyticsService on each update)
-  coinsAddedLastHour  Int     @default(0)
-  cashoutsToday       Int     @default(0)
-  handsLastHour       Int     @default(0)
-  winsLastHour        Int     @default(0)
+  coinsAddedLastHour   Int       @default(0)
+  cashoutsToday        Int       @default(0)
+  handsLastHour        Int       @default(0)
+  winsLastHour         Int       @default(0)
   // persistent lifetime counters
-  totalCoinsAdded     Int     @default(0)
-  totalCashoutsAllTime Int    @default(0)
+  totalCoinsAdded      Int       @default(0)
+  totalCashoutsAllTime Int       @default(0)
   // risk assessment
-  riskLevel           RiskLevel @default(LOW)
-  riskFlags           String[]  @default([])
-  lastEvaluatedAt     DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  riskLevel            RiskLevel @default(LOW)
+  riskFlags            String[]  @default([])
+  lastEvaluatedAt      DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 }
 
 model Transaction {
-  id           String          @id @default(cuid())
+  id           String             @id @default(cuid())
   userId       String
-  user         User            @relation(fields: [userId], references: [id])
+  user         User               @relation(fields: [userId], references: [id])
   type         TransactionType
   coinDelta    Int
   balanceAfter Int
   sessionId    String?
-  session      GameSession?    @relation(fields: [sessionId], references: [id])
+  session      GameSession?       @relation(fields: [sessionId], references: [id])
   nftVoucherId String?
-  nftVoucher   NFTVoucher?     @relation(fields: [nftVoucherId], references: [id])
-  iapReceiptId String?         @unique
-  iapReceipt   IAPReceipt?     @relation(fields: [iapReceiptId], references: [id])
-  createdAt    DateTime        @default(now())
+  nftVoucher   NFTVoucher?        @relation(fields: [nftVoucherId], references: [id])
+  purchaseId   String?            @unique
+  purchase     SimulatedPurchase? @relation(fields: [purchaseId], references: [id])
+  createdAt    DateTime           @default(now())
 
   // Compound index for analyticsService rolling-window queries and the cashout
   // daily-limit count. Every game result and cashout triggers 4 filters on
   // (userId, type, createdAt) — without this index those are full table scans.
   @@index([userId, type, createdAt])
+}
+
+// EIP-4361 sign-in nonces. Keyed by the nonce itself (not the address) so a
+// third party requesting a nonce for someone else's address cannot overwrite
+// theirs. Single-use: consumedAt is set atomically on successful /auth/verify.
+model AuthNonce {
+  nonce      String    @id
+  address    String // lowercase 0x address the message was issued for
+  message    String // exact EIP-4361 message issued (verified byte-for-byte)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([address, createdAt])
+  @@index([expiresAt])
+}
+
+// JWT revocation list (POST /auth/logout). Rows can be purged after expiresAt
+// (the token itself is rejected by jwt.verify past its exp anyway).
+model RevokedToken {
+  jti       String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+// Single-leader lease for background workers (mint / commitment sender), so
+// multiple backend instances never broadcast from the minter key concurrently.
+model WorkerLease {
+  name      String   @id
+  holder    String
+  expiresAt DateTime
+  updatedAt DateTime @updatedAt
+}
+
+// Append-only audit trail of the simulated licence checks.
+model ComplianceEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  step      String // identity | age | region
+  region    String?
+  licensed  Boolean?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// Append-only responsible-gaming audit trail: every limit change (requested,
+// applied, queued), cool-off, self-exclusion and RG block is recorded here.
+model RgEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  type      String // LIMIT_DECREASE | LIMIT_INCREASE_QUEUED | LIMIT_APPLIED | COOL_OFF | SELF_EXCLUDE | DEPOSIT_BLOCKED
+  payload   Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }

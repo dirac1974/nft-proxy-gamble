@@ -2,7 +2,7 @@ import request from "supertest";
 import { Wallet } from "ethers";
 import { createHmac } from "crypto";
 import { createApp } from "../../src/app.js";
-import { prisma, setupTestDb, teardownTestDb } from "./setup.js";
+import { LICENSED, prisma, setupTestDb, teardownTestDb } from "./setup.js";
 
 // Independently recompute the provably-fair number the same way the server does,
 // to assert the revealed serverSeed actually produces the returned winningNumber.
@@ -31,7 +31,7 @@ beforeAll(async () => {
   const authRes = await request(app).post("/auth/verify").send({ address: wallet.address, signature });
   token = (authRes.body as { token: string }).token;
   userId = (authRes.body as { userId: string }).userId;
-  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 5000, ageConfirmed: true } });
+  await prisma.user.update({ where: { id: userId }, data: { coinBalance: 5000, ...LICENSED } });
 });
 
 afterAll(() => teardownTestDb());
@@ -73,7 +73,7 @@ describe("POST /roulette/spin", () => {
     const balAfter = (await request(app).get("/balance").set("Authorization", `Bearer ${token}`)).body.coinBalance;
     expect(balAfter).toBe(balBefore - totalWagered + totalReturn);
     // signed balance present
-    expect(res.body.balanceSig).toMatch(/^[0-9a-f]{64}$/);
+    expect(res.body.balanceSig).toMatch(/^[0-9a-f]{128}$/);
   });
 
   it("rejects a second spin on the same session (no seed reuse)", async () => {

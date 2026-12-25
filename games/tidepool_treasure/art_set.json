@@ -1,0 +1,234 @@
+{
+  "schema": "art_set.v1",
+  "theme": "Tidepool Treasure",
+  "grid": {
+    "columns": 5,
+    "rows": 3
+  },
+  "palette": {
+    "background": "#05202e",
+    "surface": "#0b3b4f",
+    "text": "#eafcff",
+    "primary": "#22b5e0",
+    "accent": "#ffcf3f"
+  },
+  "assets": [
+    {
+      "id": "sym_turtle",
+      "kind": "symbol",
+      "file": "art/sym_turtle.webp"
+    },
+    {
+      "id": "sym_seahorse",
+      "kind": "symbol",
+      "file": "art/sym_seahorse.webp"
+    },
+    {
+      "id": "sym_starfish",
+      "kind": "symbol",
+      "file": "art/sym_starfish.webp"
+    },
+    {
+      "id": "sym_shell",
+      "kind": "symbol",
+      "file": "art/sym_shell.webp"
+    },
+    {
+      "id": "sym_coral",
+      "kind": "symbol",
+      "file": "art/sym_coral.webp"
+    },
+    {
+      "id": "sym_a",
+      "kind": "symbol",
+      "file": "art/sym_a.webp"
+    },
+    {
+      "id": "sym_k",
+      "kind": "symbol",
+      "file": "art/sym_k.webp"
+    },
+    {
+      "id": "sym_q",
+      "kind": "symbol",
+      "file": "art/sym_q.webp"
+    },
+    {
+      "id": "sym_j",
+      "kind": "symbol",
+      "file": "art/sym_j.webp"
+    },
+    {
+      "id": "sym_wild",
+      "kind": "symbol",
+      "file": "art/sym_wild.webp"
+    },
+    {
+      "id": "sym_lighthouse",
+      "kind": "symbol",
+      "file": "art/sym_lighthouse.webp"
+    },
+    {
+      "id": "sym_coin",
+      "kind": "symbol",
+      "file": "art/sym_coin.webp"
+    },
+    {
+      "id": "prize_token",
+      "kind": "prize",
+      "file": "art/prize_token.webp"
+    },
+    {
+      "id": "background_9x16",
+      "kind": "background",
+      "file": "art/background_9x16.webp"
+    },
+    {
+      "id": "lobby_tile",
+      "kind": "background",
+      "file": "art/lobby_tile.webp"
+    },
+    {
+      "id": "background_16x9",
+      "kind": "background",
+      "file": "art/background_16x9.webp"
+    },
+    {
+      "id": "background_free_games_9x16",
+      "kind": "background",
+      "file": "art/background_free_games_9x16.webp"
+    },
+    {
+      "id": "background_free_games_16x9",
+      "kind": "background",
+      "file": "art/background_free_games_16x9.webp"
+    },
+    {
+      "id": "tide_chest",
+      "kind": "prize",
+      "file": "art/tide_chest.webp"
+    },
+    {
+      "id": "tide_pearl",
+      "kind": "prize",
+      "file": "art/tide_pearl.webp"
+    },
+    {
+      "id": "anim_sym_turtle",
+      "kind": "animation",
+      "file": "art/anim_sym_turtle.webp",
+      "frames": 16,
+      "ms": 1300
+    },
+    {
+      "id": "anim_sym_seahorse",
+      "kind": "animation",
+      "file": "art/anim_sym_seahorse.webp",
+      "frames": 16,
+      "ms": 1500
+    },
+    {
+      "id": "anim_sym_starfish",
+      "kind": "animation",
+      "file": "art/anim_sym_starfish.webp",
+      "frames": 16,
+      "ms": 1300
+    },
+    {
+      "id": "anim_sym_shell",
+      "kind": "animation",
+      "file": "art/anim_sym_shell.webp",
+      "frames": 16,
+      "ms": 1600
+    },
+    {
+      "id": "anim_sym_coral",
+      "kind": "animation",
+      "file": "art/anim_sym_coral.webp",
+      "frames": 16,
+      "ms": 1700
+    },
+    {
+      "id": "anim_sym_coin",
+      "kind": "animation",
+      "file": "art/anim_sym_coin.webp",
+      "frames": 16,
+      "ms": 1100
+    },
+    {
+      "id": "anim_sym_wild",
+      "kind": "animation",
+      "file": "art/anim_sym_wild.webp",
+      "frames": 16,
+      "ms": 1300
+    },
+    {
+      "id": "anim_sym_lighthouse",
+      "kind": "animation",
+      "file": "art/anim_sym_lighthouse.webp",
+      "frames": 16,
+      "ms": 1900
+    },
+    {
+      "id": "blur_sym_a",
+      "kind": "symbol",
+      "file": "art/blur_sym_a.webp"
+    },
+    {
+      "id": "blur_sym_coin",
+      "kind": "symbol",
+      "file": "art/blur_sym_coin.webp"
+    },
+    {
+      "id": "blur_sym_coral",
+      "kind": "symbol",
+      "file": "art/blur_sym_coral.webp"
+    },
+    {
+      "id": "blur_sym_j",
+      "kind": "symbol",
+      "file": "art/blur_sym_j.webp"
+    },
+    {
+      "id": "blur_sym_k",
+      "kind": "symbol",
+      "file": "art/blur_sym_k.webp"
+    },
+    {
+      "id": "blur_sym_lighthouse",
+      "kind": "symbol",
+      "file": "art/blur_sym_lighthouse.webp"
+    },
+    {
+      "id": "blur_sym_q",
+      "kind": "symbol",
+      "file": "art/blur_sym_q.webp"
+    },
+    {
+      "id": "blur_sym_seahorse",
+      "kind": "symbol",
+      "file": "art/blur_sym_seahorse.webp"
+    },
+    {
+      "id": "blur_sym_shell",
+      "kind": "symbol",
+      "file": "art/blur_sym_shell.webp"
+    },
+    {
+      "id": "blur_sym_starfish",
+      "kind": "symbol",
+      "file": "art/blur_sym_starfish.webp"
+    },
+    {
+      "id": "blur_sym_turtle",
+      "kind": "symbol",
+      "file": "art/blur_sym_turtle.webp"
+    },
+    {
+      "id": "blur_sym_wild",
+      "kind": "symbol",
+      "file": "art/blur_sym_wild.webp"
+    }
+  ],
+  "ambient": "bubbles"
+}

@@ -1,5 +1,7 @@
 import { generateServerSeed, hashServerSeed } from "./videoPoker.js";
+import { z } from "zod";
 import { prisma } from "../db/client.js";
+import { AppError } from "../middleware/errorHandler.js";
 
 // FABLE-2026-07 H-2: per-user server-seed chain with committed client entropy.
 //
@@ -21,6 +23,27 @@ import { prisma } from "../db/client.js";
 // Backward compatible: existing clients that ignore `nextServerSeedHash` and let
 // the server pick clientSeed keep working; the chain still removes cross-session
 // predictability. New clients gain grinding resistance by supplying clientSeed.
+
+// Client-supplied seed charset shared by every start-session route. ':' is
+// excluded because it is the field separator in the HMAC/keccak messages.
+export const CLIENT_SEED_RE = /^[A-Za-z0-9_-]{1,64}$/;
+export const CLIENT_SEED_MESSAGE = "clientSeed must match [A-Za-z0-9_-]{1,64}";
+
+// The commitment rule clients rely on:
+//   * An account has one chain, shared by all games and devices. Every session
+//     start uses the pending seed and publishes the hash of the one after it.
+//   * The pending hash is returned as nextServerSeedHash by every start-session,
+//     by login and by GET /fairness/commitment.
+//   * A start may carry expectedServerSeedHash, the commitment the client holds.
+//     The session then uses exactly that seed, or the start is refused with 409
+//     SEED_COMMITMENT_STALE and the current commitment, and nothing is consumed.
+//     The refused clientSeed is known to the server, so a retry needs a new one.
+// Without expectedServerSeedHash another device, or a parallel start, may use the
+// pending seed first; the session is then valid but its hash is not the one held.
+export const expectedServerSeedHashSchema = z
+  .string()
+  .regex(/^0x[0-9a-f]{64}$/, "expectedServerSeedHash must be a 0x hash")
+  .optional();
 
 export interface ConsumedSeed {
   serverSeed: string; // secret until revealed at draw/spin
@@ -59,13 +82,22 @@ export function deriveConsumption(pending: {
 // guarantees that if two session creations race for the same user, only one wins
 // the rotation and the loser retries against the new pending value — so NO two
 // sessions ever share a serverSeed (which would re-open the C-1 reuse hole).
+// Every lost race means another start succeeded, so attempts are bounded by how
+// many sessions the user starts at once; the limit only stops a broken store.
 export async function consumeServerSeed(
   store: ChainStore,
   userId: string,
-  maxAttempts = 5,
+  expectedHash?: string,
+  maxAttempts = 50,
 ): Promise<ConsumedSeed> {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const pending = await store.read(userId);
+    if (expectedHash !== undefined && pending.nextServerSeedHash !== expectedHash) {
+      throw new AppError(409, "Another session used this seed commitment first. Retry with the current commitment and a new clientSeed.", {
+        code: "SEED_COMMITMENT_STALE",
+        nextServerSeedHash: await currentCommitment(store, userId),
+      });
+    }
     const { serverSeed, serverSeedHash, next } = deriveConsumption(pending);
     const won = await store.cas(userId, pending.nextServerSeed, next);
     if (won) {
@@ -75,6 +107,15 @@ export async function consumeServerSeed(
     // the new pending value (which we'll consume instead).
   }
   throw new Error("serverSeedChain: exhausted CAS attempts allocating a fresh seed");
+}
+
+/** Hash of the seed the next session will use, starting the chain if there is none. */
+export async function currentCommitment(store: ChainStore, userId: string): Promise<string> {
+  const { nextServerSeedHash } = await store.read(userId);
+  if (nextServerSeedHash) return nextServerSeedHash;
+  const first = freshChainInit();
+  await store.cas(userId, null, { seed: first.nextServerSeed, hash: first.nextServerSeedHash });
+  return (await store.read(userId)).nextServerSeedHash!; // ours, or a concurrent caller's
 }
 
 // Prisma-backed store. `updateMany` with the observed value in the WHERE clause

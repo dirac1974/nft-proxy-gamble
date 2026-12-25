@@ -1,15 +1,17 @@
-import Constants from "expo-constants";
+import { useDemoStore } from "@/stores/demoStore";
+import { useUiStore } from "@/stores/uiStore";
 import { useWalletStore } from "@/stores/walletStore";
 import { verifyAndExtractBalance, type SignedBalanceResponse } from "./balanceVerification";
-import { getAttestationHeaders } from "./deviceAttestationService";
+import type { BaccaratBet, BaccaratHand } from "./baccaratFair";
+import type { DerbyBet } from "./derbyFair";
+import { withClientSeed } from "./clientSeed";
+import { expecting, withCommitment } from "./commitment";
+import { rememberBet, type PokerHand, type PokerResult } from "./pokerFair";
+import type { Play } from "./videoPoker/engine";
 
-const BASE_URL =
-  (Constants.expoConfig?.extra?.apiUrl as string | undefined) ??
-  "http://localhost:3000";
-
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = useWalletStore.getState().jwtToken;
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const res = await fetch(`${useDemoStore.getState().apiBase}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -27,18 +29,28 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     if (res.status === 401 && !path.startsWith("/auth/")) {
       // Fire-and-forget: don't block the throw on the disconnect promise.
       void useWalletStore.getState().disconnect();
-      throw new Error("Session expired. Please reconnect your wallet.");
+      throw new Error("Session expired. Please sign in again.");
     }
     const body = await res.json().catch(() => ({}));
     const msg = (body as { error?: string }).error ?? `HTTP ${res.status}`;
-    throw new Error(msg);
+    // Message unchanged for existing callers; machine-readable fields (e.g. RG
+    // `code`/`until`) ride along for screens that need them (see ApiError).
+    const { code, until } = body as { code?: unknown; until?: unknown };
+    // Licence gates: whatever screen hit them, open the simulated checks.
+    if (code === "COMPLIANCE_REQUIRED" || code === "REGION_NOT_LICENSED") useUiStore.getState().openCompliance();
+    throw Object.assign(new Error(msg), {
+      status: res.status,
+      ...(typeof code === "string" ? { code } : {}),
+      ...(typeof until === "string" ? { until } : {}),
+      body,
+    });
   }
   return res.json() as Promise<T>;
 }
 
 // Verify a signed balance response and extract the coin balance.
 // Throws if signature is invalid or expired — prevents showing untrusted balance.
-function extractVerifiedBalance(response: SignedBalanceResponse): number {
+export function extractVerifiedBalance(response: SignedBalanceResponse): number {
   const balance = verifyAndExtractBalance(response);
   if (balance === null) {
     throw new Error("Balance signature verification failed — please reconnect.");
@@ -47,21 +59,30 @@ function extractVerifiedBalance(response: SignedBalanceResponse): number {
 }
 
 // Auth
+const COMMITMENT_PATH = "/fairness/commitment";
+
 export const authApi = {
   nonce: (address: string) =>
-    request<{ nonce: string }>(`/auth/nonce?address=${address}`),
+    request<{ nonce: string; message?: string; expiresAt?: string }>(`/auth/nonce?address=${address}`),
 
-  verify: (address: string, signature: string) =>
-    request<{ token: string; userId: string; ageConfirmed: boolean; serverSeedChainHash: string | null }>(
+  verify: (address: string, signature: string, message?: string) =>
+    request<{ token: string; userId: string; serverSeedChainHash: string | null }>(
       "/auth/verify",
       {
         method: "POST",
-        body: JSON.stringify({ address, signature }),
+        body: JSON.stringify({ address, signature, ...(message ? { message } : {}) }),
       },
     ),
 
-  confirmAge: () =>
-    request<{ ageConfirmed: boolean }>("/auth/confirm-age", { method: "POST" }),
+  /** The seed hash the server has published for this account's next session. */
+  commitment: async (): Promise<string | null> => {
+    const r = await request<{ nextServerSeedHash?: string | null; serverSeedChainHash?: string | null }>(COMMITMENT_PATH);
+    return r.nextServerSeedHash ?? r.serverSeedChainHash ?? null;
+  },
+
+  /** Revokes the current JWT server-side. */
+  logout: () => request<{ loggedOut: boolean; revoked: boolean }>("/auth/logout", { method: "POST" }),
+
 };
 
 // Balance — returns verified balance only
@@ -73,55 +94,88 @@ export const balanceApi = {
 };
 
 // Game
-export type PokerVariant = "jacks-or-better" | "bonus-poker" | "deuces-wild";
+/** Every start-session goes through the commitment check (provably fair). */
+export const committed = <T extends { serverSeedHash: string; nextServerSeedHash?: string | null }>(
+  start: (expected: string | undefined) => Promise<T>,
+): Promise<T> =>
+  withCommitment(useWalletStore.getState().userId ?? "anonymous", authApi.commitment, start);
 
 export const gameApi = {
-  startSession: (betAmount: number, variant: PokerVariant = "jacks-or-better") =>
-    request<{
-      sessionId: string;
-      gameType: string;
-      serverSeedHash: string;
-      clientSeed: string;
-      nextServerSeedHash?: string; // H-2 chain commitment for the next session
-    }>(
-      "/game/start-session",
-      { method: "POST", body: JSON.stringify({ betAmount, variant }) },
-    ),
+  /** The pay table each game uses now, and whether it is open. */
+  tables: async () => (await request<{ games: Record<string, PokerChoice> }>("/game/poker")).games,
 
-  deal: (sessionId: string) =>
-    request<{ dealtCards: number[] }>("/game/deal", {
-      method: "POST",
-      body: JSON.stringify({ sessionId }),
-    }),
+  /** Carry X: multipliers waiting for the next hand of this game. */
+  carry: async (bet: Pick<Play, "game" | "lines" | "coinValue">) =>
+    (await request<{ times: number[] }>(`/game/carry?game=${bet.game}&lines=${bet.lines}&coinValue=${bet.coinValue}`)).times,
 
-  draw: async (
-    sessionId: string,
-    holds: boolean[],
-  ): Promise<{
-    drawnCards: number[];
-    rank: string;
-    payout: number;
-    serverSeed: string;
-    newBalance: number;
-  }> => {
-    const resp = await request<
-      SignedBalanceResponse & { drawnCards: number[]; rank: string; payout: number; serverSeed: string }
-    >("/game/draw", {
-      method: "POST",
-      body: JSON.stringify({ sessionId, holds }),
-    });
-    const newBalance = extractVerifiedBalance(resp);
-    return { drawnCards: resp.drawnCards, rank: resp.rank, payout: resp.payout, serverSeed: resp.serverSeed, newBalance };
+  /** A hand that was dealt but never drawn, to finish it. */
+  open: async (): Promise<PokerHand | null> => {
+    const { hand } = await request<{ hand: (Play & Omit<PokerHand, "bet">) | null }>("/game/open");
+    if (!hand) return null;
+    const { game, table, mode, lines, coins, coinValue, ...rest } = hand;
+    return { ...rest, bet: { game, table, mode, lines, coins, coinValue } };
   },
 
+  startSession: async (bet: Play, clientSeed?: string) => {
+    const s = await committed((expected) => withClientSeed("Video poker", clientSeed, (seed) =>
+      request<{
+        sessionId: string;
+        gameType: string;
+        stake: number;
+        serverSeedHash: string;
+        clientSeed: string;
+        nextServerSeedHash?: string; // H-2 chain commitment for the next session
+      }>("/game/start-session", { method: "POST", body: JSON.stringify({ ...bet, clientSeed: seed, ...expecting(expected) }) }),
+    ));
+    rememberBet(s.serverSeedHash, bet, s.clientSeed); // the echo was compared with the seed sent
+    return s;
+  },
+
+  deal: (sessionId: string) =>
+    request<{ dealtCards: number[]; times: number[] }>("/game/deal", { method: "POST", body: JSON.stringify({ sessionId }) }),
+
+  draw: async (sessionId: string, holds: boolean[]): Promise<PokerResult & { newBalance: number }> => {
+    const r = await request<SignedBalanceResponse & PokerResult>("/game/draw", { method: "POST", body: JSON.stringify({ sessionId, holds }) });
+    return { holds, lines: r.lines, window: r.window, payout: r.payout, serverSeed: r.serverSeed, newBalance: extractVerifiedBalance(r) };
+  },
+
+  /** A finished hand once more, when the answer to the draw never came. */
+  settled: async (sessionId: string): Promise<PokerResult & { newBalance: number }> => {
+    const r = await request<SignedBalanceResponse & PokerResult>(`/game/settled/${sessionId}`);
+    return { holds: r.holds, lines: r.lines, window: r.window, payout: r.payout, serverSeed: r.serverSeed, newBalance: extractVerifiedBalance(r) };
+  },
+};
+
+// Operator controls. The server checks the account's administrator flag on every call.
+export interface PokerChoice { table: string; open: boolean }
+export interface PokerChange { at: string; by: string; game: string; from: PokerChoice; to: PokerChoice }
+export const adminApi = {
+  isAdmin: async () => (await request<{ isAdmin: boolean }>("/admin/me")).isAdmin,
+  poker: () => request<{ games: Record<string, PokerChoice>; history: PokerChange[] }>("/admin/video-poker"),
+  setPoker: (game: string, change: Partial<PokerChoice>) =>
+    request<{ games: Record<string, PokerChoice> }>(`/admin/video-poker/${game}`, { method: "PUT", body: JSON.stringify(change) }),
+  setPokerReturn: (target: number) =>
+    request<{ games: Record<string, PokerChoice> }>("/admin/video-poker/return", { method: "POST", body: JSON.stringify({ target }) }),
+};
+
+// Wallet — session-less cashout (POST /wallet/cashout). Same server gates as
+// /game/cashout. idempotencyKey ([A-Za-z0-9_-]{8,64}) makes a retry of the same
+// request return the original voucher instead of cashing out twice.
+export function newIdempotencyKey(): string {
+  return `co-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+export const walletApi = {
   cashout: async (
-    sessionId: string,
     coinsToCashout: number,
+    idempotencyKey?: string,
   ): Promise<{ voucherId: string; mintStatus: string; newBalance: number }> => {
-    const attestHeaders = await getAttestationHeaders();
     const resp = await request<SignedBalanceResponse & { voucherId: string; mintStatus: string }>(
-      "/game/cashout",
-      { method: "POST", body: JSON.stringify({ sessionId, coinsToCashout }), headers: attestHeaders },
+      "/wallet/cashout",
+      {
+        method: "POST",
+        body: JSON.stringify(idempotencyKey ? { coinsToCashout, idempotencyKey } : { coinsToCashout }),
+      },
     );
     const newBalance = extractVerifiedBalance(resp);
     return { voucherId: resp.voucherId, mintStatus: resp.mintStatus, newBalance };
@@ -160,14 +214,16 @@ export interface RouletteSpinResult {
 }
 
 export const rouletteApi = {
-  startSession: () =>
-    request<{
-      sessionId: string;
-      gameType: string;
-      serverSeedHash: string;
-      clientSeed: string;
-      nextServerSeedHash?: string;
-    }>("/roulette/start-session", { method: "POST", body: JSON.stringify({}) }),
+  startSession: (clientSeed?: string) =>
+    committed((expected) => withClientSeed("Roulette", clientSeed, (seed) =>
+      request<{
+        sessionId: string;
+        gameType: string;
+        serverSeedHash: string;
+        clientSeed: string;
+        nextServerSeedHash?: string;
+      }>("/roulette/start-session", { method: "POST", body: JSON.stringify({ clientSeed: seed, ...expecting(expected) }) }),
+    )),
 
   spin: async (sessionId: string, bets: RouletteBet[]): Promise<RouletteSpinResult> => {
     const resp = await request<
@@ -192,6 +248,44 @@ export const rouletteApi = {
     };
   },
 };
+
+// One-shot table games (backend/src/routes/oneShotGame.ts): place bets, get the settled round back.
+export interface OneShotSession {
+  sessionId: string;
+  gameType: string;
+  serverSeedHash: string;
+  clientSeed: string;
+  nextServerSeedHash?: string;
+  nonce: number;
+}
+export interface OneShotResult {
+  totalWagered: number;
+  totalReturn: number;
+  netProfit: number;
+  serverSeed: string;
+  serverSeedHash: string;
+  clientSeed: string;
+  nonce: number;
+  results: { payout: number }[];
+  newBalance: number;
+}
+
+export const oneShotApi = <Bet, Outcome>(name: string, path: string) => ({
+  startSession: (clientSeed?: string) =>
+    committed((expected) => withClientSeed(name, clientSeed, (seed) =>
+      request<OneShotSession>(`${path}/start-session`, { method: "POST", body: JSON.stringify({ clientSeed: seed, ...expecting(expected) }) }),
+    )),
+  play: async (sessionId: string, bets: Bet[]): Promise<OneShotResult & Outcome> => {
+    const resp = await request<SignedBalanceResponse & Omit<OneShotResult, "newBalance"> & Outcome>(`${path}/play`, {
+      method: "POST",
+      body: JSON.stringify({ sessionId, bets }),
+    });
+    return { ...resp, newBalance: extractVerifiedBalance(resp) };
+  },
+});
+
+export const baccaratApi = oneShotApi<BaccaratBet, BaccaratHand>("Baccarat", "/baccarat");
+export const derbyApi = oneShotApi<DerbyBet, { weights: number[]; finish: number[] }>("Horse racing", "/derby");
 
 // Blackjack
 export type BlackjackActionName = "hit" | "stand" | "double" | "split";
@@ -231,21 +325,23 @@ type RawRound = SignedBalanceResponse & Omit<BlackjackRound, "newBalance">;
 
 function toRound(resp: RawRound): BlackjackRound {
   const newBalance = extractVerifiedBalance(resp); // verifies the signed balance
-  const { coinBalance: _c, balanceSig: _b, sigTimestamp: _t, ...rest } = resp;
+  const { coinBalance: _c, balanceSig: _b, sigTimestamp: _t, sigAlg: _a, ...rest } = resp;
   return { ...(rest as Omit<BlackjackRound, "newBalance">), newBalance };
 }
 
 export const blackjackApi = {
-  startSession: () =>
-    request<{
-      sessionId: string;
-      gameType: string;
-      serverSeedHash: string;
-      clientSeed: string;
-      nextServerSeedHash?: string;
-      numDecks: number;
-      dealerHitsSoft17: boolean;
-    }>("/blackjack/start-session", { method: "POST", body: JSON.stringify({}) }),
+  startSession: (clientSeed?: string) =>
+    committed((expected) => withClientSeed("Blackjack", clientSeed, (seed) =>
+      request<{
+        sessionId: string;
+        gameType: string;
+        serverSeedHash: string;
+        clientSeed: string;
+        nextServerSeedHash?: string;
+        numDecks: number;
+        dealerHitsSoft17: boolean;
+      }>("/blackjack/start-session", { method: "POST", body: JSON.stringify({ clientSeed: seed, ...expecting(expected) }) }),
+    )),
 
   deal: async (sessionId: string, bet: number): Promise<BlackjackRound> =>
     toRound(await request<RawRound>("/blackjack/deal", { method: "POST", body: JSON.stringify({ sessionId, bet }) })),
@@ -257,7 +353,7 @@ export const blackjackApi = {
     toRound(await request<RawRound>("/blackjack/insurance", { method: "POST", body: JSON.stringify({ sessionId, take }) })),
 };
 
-// NFTs
+// Vouchers
 export interface Voucher {
   id: string;
   coinBalance: number;
@@ -266,6 +362,12 @@ export interface Voucher {
   txHash: string | null;
   gameType: string;
   createdAt: string;
+  recordHash?: string | null;
+  /** pending | live | transferred | redeemed | voided | frozen | refunded | chain_reset (from chain events). */
+  status?: string | null;
+  statusError?: { code: string; message: string } | null;
+  /** True when another demo wallet sent it to this one. */
+  received?: boolean;
 }
 
 export const nftApi = {
@@ -273,18 +375,102 @@ export const nftApi = {
   getById: (id: string) => request<Voucher>(`/nfts/${id}`),
 };
 
-// IAP — path corrected to match backend route
-export const iapApi = {
-  verify: async (
-    platform: "apple" | "google",
-    receipt: string,
-  ): Promise<{ coinsGranted: number; newBalance: number }> => {
-    const attestHeaders = await getAttestationHeaders();
-    const resp = await request<SignedBalanceResponse & { coinsGranted: number }>(
-      "/iap/verify-purchase",
-      { method: "POST", body: JSON.stringify({ platform, receiptData: receipt }), headers: attestHeaders },
-    );
-    const newBalance = extractVerifiedBalance(resp);
-    return { coinsGranted: resp.coinsGranted, newBalance };
+export interface VoucherRecordResponse {
+  record: unknown;
+  recordHash: string;
+  canonical: string;
+}
+
+export const voucherApi = {
+  record: (tokenId: string) => request<VoucherRecordResponse>(`/vouchers/${encodeURIComponent(tokenId)}/record`),
+};
+
+// Simulated purchase (no payment of any kind)
+export const demoApi = {
+  purchase: async (packId: string, idempotencyKey: string): Promise<{ coinsGranted: number; newBalance: number }> => {
+    const resp = await request<SignedBalanceResponse & { coinsGranted: number }>("/demo/purchase", {
+      method: "POST",
+      body: JSON.stringify({ packId, idempotencyKey }),
+    });
+    return { coinsGranted: resp.coinsGranted, newBalance: extractVerifiedBalance(resp) };
   },
+};
+
+// Licence gates (simulated)
+export type ComplianceStep = "identity" | "age" | "region";
+
+export interface ComplianceStatus {
+  identity: boolean;
+  age: boolean;
+  /** Selected region code, or null. */
+  region: string | null;
+  regionLicensed: boolean;
+}
+
+type Raw = Record<string, unknown>;
+
+export function normalizeCompliance(raw: unknown): ComplianceStatus {
+  const r = (raw ?? {}) as Raw;
+  const src = (r.status && typeof r.status === "object" ? r.status : r) as Raw;
+  const done = (v: unknown) =>
+    !!(v && typeof v === "object" ? ((v as Raw).passed ?? (v as Raw).verified ?? (v as Raw).done) : v);
+  const region = src.region;
+  const regionObj = (region && typeof region === "object" ? region : {}) as Raw;
+  const code = typeof region === "string" ? region : typeof regionObj.code === "string" ? regionObj.code : null;
+  const licensed = src.regionLicensed ?? src.licensed ?? regionObj.licensed;
+  const configured = useDemoStore.getState().config?.regions.find((x) => x.code === code)?.licensed;
+  return {
+    identity: done(src.identity ?? src.identityVerified),
+    age: done(src.age ?? src.ageVerified),
+    region: code,
+    // Fail closed: a region counts only when it is known to be licensed.
+    regionLicensed: !!code && (typeof licensed === "boolean" ? licensed : configured === true),
+  };
+}
+
+export const complianceApi = {
+  status: async (): Promise<ComplianceStatus> => normalizeCompliance(await request<Raw>("/compliance/status")),
+  simulate: async (step: ComplianceStep, region?: string): Promise<void> => {
+    await request("/compliance/simulate", { method: "POST", body: JSON.stringify(region ? { step, region } : { step }) });
+  },
+};
+
+/** Shape of errors thrown by `request` (an Error with optional server fields). */
+export type ApiError = Error & { status?: number; code?: string; until?: string; body?: unknown };
+
+// Responsible gaming (GET/POST /rg). Limits are whole coins per UTC day; null = no limit.
+export interface RgLimits {
+  dailyDepositLimitCoins: number | null;
+  dailyLossLimitCoins: number | null;
+}
+
+export interface RgStatus {
+  limits: RgLimits;
+  /** Queued increases/removals; a key is present only for a limit that is changing. */
+  pending: (Partial<RgLimits> & { effectiveAt: string }) | null;
+  coolOffUntil: string | null;
+  selfExcludedUntil: string | null;
+  selfExclusionPermanent: boolean;
+  today: { depositsCoins: number; netLossCoins: number; resetsAt: string };
+  options: { coolOffHours: number[]; selfExcludeMonths: number[] };
+}
+
+export type CoolOffHours = 24 | 72 | 168 | 720;
+export type SelfExcludeMonths = 6 | 12 | 60 | "permanent";
+export const SELF_EXCLUDE_CONFIRM = "SELF-EXCLUDE";
+
+export const rgApi = {
+  get: () => request<RgStatus>("/rg"),
+  setLimits: (limits: Partial<RgLimits>) =>
+    request<RgStatus & { applied: string[]; queued: string[] }>("/rg/limits", {
+      method: "POST",
+      body: JSON.stringify(limits),
+    }),
+  coolOff: (hours: CoolOffHours) =>
+    request<RgStatus>("/rg/cool-off", { method: "POST", body: JSON.stringify({ hours }) }),
+  selfExclude: (months: SelfExcludeMonths) =>
+    request<RgStatus>("/rg/self-exclude", {
+      method: "POST",
+      body: JSON.stringify({ months, confirm: SELF_EXCLUDE_CONFIRM }),
+    }),
 };
